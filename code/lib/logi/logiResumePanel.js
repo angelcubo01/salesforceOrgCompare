@@ -20,6 +20,7 @@ import {
   writeLogiSummary
 } from '../../../shared/logi/logiSummaryCache.js';
 import { hashLogiSessionKey } from '../../../shared/logi/logiAiMetrics.js';
+import { resolveLogiErrorKey } from './logiErrorText.js';
 
 const LOGI_RESUME_AI_ICON = `<svg class="apex-log-summary-hero-logi-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.5l1.2 3.6 3.6 1.2-3.6 1.2L12 12l-1.2-3.5-3.6-1.2 3.6-1.2L12 2.5zm6.5 7.5l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8.8-2.4zM6.5 13l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z"/></svg>`;
 
@@ -450,19 +451,17 @@ function wireResumeLineRefs(el) {
  */
 function mapResumeError(reason) {
   const r = String(reason || '');
-  const map = {
-    LOGI_DISABLED: 'apexLogViewer.logi.error.disabled',
-    TELEMETRY_REQUIRED: 'apexLogViewer.logi.error.telemetry',
-    MAX_CHATS_DAY: 'apexLogViewer.logi.error.maxChatsDay',
-    MAX_CHATS_MONTH: 'apexLogViewer.logi.error.maxChatsMonth',
-    MAX_CHATS_USER: 'apexLogViewer.logi.error.maxChatsUser',
-    MAX_ITERATIONS: 'apexLogViewer.logi.error.maxIterations',
+  // Local (non-backend) reasons of this panel.
+  const local = {
     CANCELLED: 'apexLogViewer.logi.resumeCancelled',
-    TIMEOUT: 'apexLogViewer.logi.error.timeout',
-    NETWORK: 'apexLogViewer.logi.error.network'
+    TIMEOUT: 'logi.error.timeout',
+    NETWORK: 'logi.error.network'
   };
-  const key = map[r];
-  if (key) return t(key);
+  if (local[r]) return t(local[r]);
+  // Backend reasons go through the shared mapper (es/en texts in logi.error.*); the raw
+  // code is never shown. Anything it cannot place keeps the panel's own generic message.
+  const key = resolveLogiErrorKey(r, '', '');
+  if (key && key !== 'logi.error.generic') return t(key);
   return t('apexLogViewer.logi.resumeError');
 }
 

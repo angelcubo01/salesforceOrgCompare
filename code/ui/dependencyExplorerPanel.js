@@ -575,7 +575,8 @@ async function runAnalyze() {
       left,
       right,
       selectedComponent: { ...selectedComponent },
-      orgId: state.leftOrgId
+      orgId: state.leftOrgId,
+      options: optionFlags
     };
     if (moreBtn) moreBtn.disabled = false;
 
@@ -784,4 +785,21 @@ export function setupDependencyExplorerPanel() {
   document.addEventListener('click', () => moreMenu?.classList.add('hidden'));
 
   refreshDependencyExplorerPanel();
+}
+
+/**
+ * Read-only snapshot for Logi (last analysis result, never DOM text).
+ * @returns {{ orgId: string, rightOrgId: string, component: object | null, options: { transitive: boolean, includeReferencedBy: boolean }, left: object | null, right: object | null, compared: object[] | null } | null}
+ */
+export function getDependencyExplorerLogiState() {
+  if (!lastAnalysis?.left) return null;
+  return {
+    orgId: String(lastAnalysis.orgId || state.leftOrgId || ''),
+    rightOrgId: lastAnalysis.right ? String(state.rightOrgId || '') : '',
+    component: lastAnalysis.selectedComponent ? { ...lastAnalysis.selectedComponent } : null,
+    options: lastAnalysis.options || readAnalyzeOptionFlags(),
+    left: lastAnalysis.left,
+    right: lastAnalysis.right || null,
+    compared: Array.isArray(lastAnalysis.compared) ? lastAnalysis.compared : null
+  };
 }

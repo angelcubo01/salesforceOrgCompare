@@ -56,6 +56,7 @@ import { normalizeLogiUserMode } from './logiUserSettings.js';
  * @property {boolean} allowedOrgQuery
  * @property {string[]} quickActions
  * @property {LogiQuickActionPreset[]} quickActionPresets
+ * @property {Record<string, { enabled?: boolean }>} surfaces Remote per-surface switches (`surfaces.<id>.enabled`); absent = enabled.
  */
 
 /**
@@ -167,7 +168,8 @@ export const DEFAULT_LOGI_ADVISOR_CONFIG = Object.freeze({
   personaName: 'Logi',
   allowedOrgQuery: true,
   quickActions: [...LOGI_QUICK_ACTION_IDS],
-  quickActionPresets: []
+  quickActionPresets: [],
+  surfaces: {}
 });
 
 /**
@@ -465,6 +467,36 @@ export function getLogiModelPickerOptions(config, mode, runtime, userSettings = 
   return out;
 }
 
+const LOGI_SURFACE_ID_RE = /^logi\.[a-z0-9-]+$/;
+const LOGI_SURFACES_MAX = 64;
+
+/**
+ * Remote per-surface switches. Only `{ enabled: boolean }` entries (or a bare
+ * boolean) under ids shaped like `logi.<tool>` survive; everything else is dropped
+ * so a malformed payload can neither crash nor smuggle data into the UI config.
+ * @param {unknown} raw
+ * @returns {Record<string, { enabled?: boolean }>}
+ */
+export function parseLogiSurfacesConfig(raw) {
+  /** @type {Record<string, { enabled?: boolean }>} */
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  let count = 0;
+  for (const [id, entry] of Object.entries(/** @type {Record<string, unknown>} */ (raw))) {
+    if (!LOGI_SURFACE_ID_RE.test(id)) continue;
+    const enabled =
+      typeof entry === 'boolean'
+        ? entry
+        : entry && typeof entry === 'object' && typeof /** @type {any} */ (entry).enabled === 'boolean'
+          ? /** @type {any} */ (entry).enabled
+          : undefined;
+    out[id] = enabled === undefined ? {} : { enabled };
+    count += 1;
+    if (count >= LOGI_SURFACES_MAX) break;
+  }
+  return out;
+}
+
 /**
  * @param {unknown} raw
  * @returns {LogiQuickActionPreset[]}
@@ -566,7 +598,8 @@ export function parseLogiAdvisorConfig(raw) {
         : 'Logi',
     allowedOrgQuery: o.allowedOrgQuery !== false,
     quickActions: quickActions.length ? quickActions : [...LOGI_QUICK_ACTION_IDS],
-    quickActionPresets: parseQuickActionPresets(o.quickActionPresets)
+    quickActionPresets: parseQuickActionPresets(o.quickActionPresets),
+    surfaces: parseLogiSurfacesConfig(o.surfaces)
   };
 }
 

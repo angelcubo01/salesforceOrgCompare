@@ -3,6 +3,7 @@ import { getDisplayFileName } from '../lib/itemLabels.js';
 import { t } from '../../shared/i18n.js';
 import { showToast } from '../ui/toast.js';
 import { splitSummaryByFile } from '../../shared/packageDiffSummary.js';
+import { computeComparatorDiff } from '../../shared/logi/prompts/wave2Context.js';
 
 function getOrgLabel(selectId) {
   try {
@@ -132,4 +133,52 @@ export async function copyUnifiedDiffToClipboard(state) {
   const ok = await copyTextToClipboard(patch);
   if (ok) showToast(t('code.copyUnifiedDiffDone'), 'info');
   else showToast(t('code.copyUnifiedDiffFailed'), 'error');
+}
+
+/**
+ * Structured comparator state for Logi (no Monaco DOM): the unified diff built from the texts
+ * currently loaded in the viewer plus hunk / line counts. Returns null when nothing is loaded.
+ * @param {object} state Estado global (`code/core/state.js`).
+ * @returns {{
+ *   artifactType: string, name: string, leftOrg: string, rightOrg: string,
+ *   unifiedDiff: string, hunks: number, added: number, removed: number,
+ *   tooLarge: boolean, countsUnknown: boolean, partial: boolean, approximate: boolean,
+ *   leftText: string, rightText: string
+ * } | null}
+ */
+export function getComparatorLogiState(state) {
+  const item = state?.selectedItem;
+  if (!item) return null;
+  // Single view / a missing org means there is no comparison to explain.
+  if (state.comparatorSingleView || !state.leftOrgId || !state.rightOrgId) return null;
+  const leftText = state.lastLeftContent || '';
+  const rightText = state.lastRightContent || '';
+  if (!leftText && !rightText) return null;
+  const chunk = state.viewerChunk;
+  const diff = computeComparatorDiff({
+    leftText,
+    rightText,
+    // Chunked / skipped-heavy-diff viewers hold aligned (padded) text; the native diff holds raw text.
+    aligned: chunk?.mode === 'diffAligned',
+    skipDiff: chunk?.mode === 'diffParallel',
+    diffChanges: state.diffChanges,
+    name: getDisplayFileName(item)
+  });
+  return {
+    artifactType: String(item.type || ''),
+    name: getDisplayFileName(item),
+    leftOrg: getOrgLabel('leftOrg'),
+    rightOrg: getOrgLabel('rightOrg'),
+    unifiedDiff: diff.unifiedDiff,
+    hunks: diff.hunks,
+    added: diff.added,
+    removed: diff.removed,
+    tooLarge: diff.tooLarge,
+    countsUnknown: !!diff.countsUnknown,
+    // A chunked viewer only holds a slice of the file.
+    partial: !!chunk,
+    approximate: diff.approximate,
+    leftText: diff.leftText,
+    rightText: diff.rightText
+  };
 }

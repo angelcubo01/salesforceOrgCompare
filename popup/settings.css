@@ -1150,20 +1150,100 @@ html[data-ui-theme='light'] .settings-secondary:hover {
   margin: 12px 0;
 }
 
-.settings-logi-mode-card {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 10px;
-  padding: 10px 12px;
+/* One option row = header card + (when selected) its settings directly underneath. */
+.settings-logi-mode {
+  display: flex;
+  flex-direction: column;
   border: 1px solid #334155;
-  border-radius: 8px;
-  cursor: pointer;
+  border-radius: 10px;
+  overflow: hidden;
+  background: transparent;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.settings-logi-mode[data-expanded='true'] {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.05);
 }
 
-.settings-logi-mode-card:has(input:checked) {
-  border-color: #38bdf8;
-  background: rgba(56, 189, 248, 0.08);
+.settings-logi-mode-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 12px 14px;
+  cursor: pointer;
 }
+.settings-logi-mode-card:focus-within { outline: 2px solid #38bdf8; outline-offset: -2px; border-radius: 10px; }
+.settings-logi-mode-card input[type='radio'] { margin: 0; accent-color: #38bdf8; }
+.settings-logi-mode-state { display: inline-flex; align-items: center; }
+
+.settings-logi-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  border-radius: 999px;
+  border: 1px solid #475569;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.settings-logi-badge--inUse { border-color: #34d399; color: #6ee7b7; background: rgba(52, 211, 153, 0.12); }
+.settings-logi-badge--verified { border-color: #38bdf8; color: #7dd3fc; background: rgba(56, 189, 248, 0.12); }
+.settings-logi-badge--configured { border-color: #94a3b8; color: #e2e8f0; }
+.settings-logi-badge--free { border-color: #64748b; color: #94a3b8; }
+.settings-logi-badge--notConfigured { border-style: dashed; color: #94a3b8; }
+
+.settings-logi-row-status {
+  margin: 0;
+  padding: 0 14px 8px 40px;
+  font-size: 0.82rem;
+  color: #94a3b8;
+  min-height: 1.2em;
+}
+.settings-logi-row-status[hidden] { display: none; }
+.settings-logi-row-status[data-tone='ok'] { color: #6ee7b7; }
+.settings-logi-row-status[data-tone='error'] { color: #fca5a5; }
+
+.settings-logi-free { padding: 0 14px 14px 40px; }
+
+/* Provider settings, expanded right below its option. */
+.settings-logi-form {
+  display: grid;
+  gap: 12px;
+  padding: 4px 14px 16px 40px;
+  border-top: 1px dashed #334155;
+  padding-top: 14px;
+  margin: 0 14px 0 0;
+  animation: settings-logi-expand 0.16s ease-out;
+}
+@keyframes settings-logi-expand {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .settings-logi-form { animation: none; } }
+.settings-logi-field { display: grid; gap: 4px; }
+.settings-logi-field .settings-label { margin: 0; }
+.settings-logi-field[hidden] { display: none; }
+.settings-logi-origin[data-tone='error'] { color: #fca5a5; }
+.settings-logi-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.settings-logi-actions button:disabled { opacity: 0.6; cursor: not-allowed; }
+html[data-ui-theme='light'] .settings-logi-actions button:disabled {
+  opacity: 1;
+  color: var(--sfoc-light-text-muted);
+  background: var(--sfoc-light-bg-surface, #f1f5f9);
+  border-color: var(--sfoc-light-border);
+}
+.settings-logi-danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); }
+.settings-logi-danger:hover:not(:disabled) { background: rgba(248, 113, 113, 0.12); }
+.settings-logi-link { font-size: 0.85rem; color: #7dd3fc; }
+.settings-logi-confirm {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 10px 12px; border: 1px solid rgba(248, 113, 113, 0.45); border-radius: 8px;
+  background: rgba(248, 113, 113, 0.08);
+}
+.settings-logi-confirm[hidden] { display: none; }
+.settings-logi-confirm p { flex: 1 1 100%; }
 
 .settings-logi-mode-title {
   font-weight: 600;
@@ -1171,7 +1251,7 @@ html[data-ui-theme='light'] .settings-secondary:hover {
 }
 
 .settings-logi-mode-desc {
-  grid-column: 2;
+  grid-column: 2 / -1;
   font-size: 0.82rem;
   color: #94a3b8;
 }
@@ -1392,15 +1472,27 @@ html[data-ui-theme='light'] .settings-logi-usage-track {
   margin-bottom: 10px;
 }
 
-html[data-ui-theme='light'] .settings-logi-mode-card {
+html[data-ui-theme='light'] .settings-logi-mode {
   border-color: var(--sfoc-light-border);
   background: var(--sfoc-light-bg-elevated);
 }
-
-html[data-ui-theme='light'] .settings-logi-mode-card:has(input:checked) {
+html[data-ui-theme='light'] .settings-logi-mode[data-expanded='true'] {
   border-color: #0284c7;
-  background: rgba(14, 165, 233, 0.08);
+  background: rgba(14, 165, 233, 0.06);
 }
+html[data-ui-theme='light'] .settings-logi-form { border-top-color: var(--sfoc-light-border); }
+html[data-ui-theme='light'] .settings-logi-row-status { color: var(--sfoc-light-text-muted); }
+html[data-ui-theme='light'] .settings-logi-row-status[data-tone='ok'] { color: #047857; }
+html[data-ui-theme='light'] .settings-logi-row-status[data-tone='error'],
+html[data-ui-theme='light'] .settings-logi-origin[data-tone='error'] { color: #b91c1c; }
+html[data-ui-theme='light'] .settings-logi-badge { border-color: var(--sfoc-light-border); color: var(--sfoc-light-text-muted); }
+html[data-ui-theme='light'] .settings-logi-badge--inUse { border-color: #059669; color: #047857; background: rgba(5, 150, 105, 0.1); }
+html[data-ui-theme='light'] .settings-logi-badge--verified { border-color: #0284c7; color: #0369a1; background: rgba(2, 132, 199, 0.1); }
+html[data-ui-theme='light'] .settings-logi-badge--configured { color: var(--sfoc-light-text); }
+html[data-ui-theme='light'] .settings-logi-danger { color: #b91c1c; border-color: rgba(185, 28, 28, 0.4); }
+html[data-ui-theme='light'] .settings-logi-danger:hover:not(:disabled) { background: rgba(185, 28, 28, 0.08); }
+html[data-ui-theme='light'] .settings-logi-link { color: #0369a1; }
+html[data-ui-theme='light'] .settings-logi-confirm { border-color: rgba(185, 28, 28, 0.4); background: rgba(185, 28, 28, 0.06); }
 
 html[data-ui-theme='light'] .settings-logi-mode-title {
   color: var(--sfoc-light-text);

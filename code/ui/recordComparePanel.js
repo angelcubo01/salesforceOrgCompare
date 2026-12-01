@@ -602,3 +602,25 @@ export function setupRecordComparePanel() {
 
   syncFieldSearchI18n();
 }
+
+/**
+ * Structured state for Logi (no DOM): the field-by-field comparison currently shown.
+ * Contains record-data (field values): the framework must gate it behind user confirmation.
+ * @returns {{
+ *   objectApiName: string, objectLabel: string, dual: boolean,
+ *   rows: ReturnType<typeof buildRecordCompareRows>
+ * } | null}
+ */
+export function getRecordCompareLogiState() {
+  if (!currentCompare) return null;
+  return {
+    objectApiName: currentCompare.objectApiName,
+    objectLabel: currentCompare.objectLabel,
+    dual: isDualOrgMode(),
+    rows: buildRecordCompareRows(
+      /** @type {Record<string, unknown>} */ (currentCompare.left),
+      /** @type {Record<string, unknown>} */ (currentCompare.right),
+      /** @type {import('../../shared/recordCompareCore.js').RecordCompareFieldMeta[]} */ (currentCompare.fieldMeta)
+    )
+  };
+}

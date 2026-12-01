@@ -38,6 +38,7 @@ import { resolveTelemetryUserLabel, resolveSfUserContextForOrg } from './telemet
 import { orgFieldsForTelemetry } from '../shared/telemetryOrgContext.js';
 import { buildSfocAiUserProperties } from '../shared/posthogAiUserContext.js';
 import { LOGI_USAGE_EVENT } from '../shared/logi/logiTelemetryConstants.js';
+import { sanitizeLogiTelemetryProps } from '../shared/logi/logiTelemetrySanitize.js';
 
 function posthogDebugLog(...args) {
   if (POSTHOG_DEBUG) console.log('[posthog]', ...args);
@@ -282,7 +283,20 @@ export async function sendPosthogAiGeneration(opts) {
   if (opts.promptTokens != null) props.$ai_input_tokens = Number(opts.promptTokens);
   if (opts.completionTokens != null) props.$ai_output_tokens = Number(opts.completionTokens);
   if (opts.totalCostUsd != null) props.$ai_total_cost_usd = Number(opts.totalCostUsd);
-  if (opts.transport) props.sfoc_transport = String(opts.transport).slice(0, 16);
+  // Full transport label (`provider:openai-compatible` is 26 chars): never cut it to 16.
+  if (opts.transport) props.sfoc_transport = String(opts.transport).slice(0, 32);
+  if (opts.provider) {
+    props.sfoc_provider = String(opts.provider).slice(0, 32);
+    props.$ai_provider = String(opts.provider).slice(0, 32);
+  }
+  // Additive caller-supplied props (sfoc_surface, sfoc_action_id, ...). Only
+  // content-free `sfoc_*` / `$ai_*` primitives pass and the base keys above can
+  // never be overridden.
+  if (opts.extraProps && typeof opts.extraProps === 'object') {
+    for (const [key, value] of Object.entries(sanitizeLogiTelemetryProps(opts.extraProps))) {
+      if (!(key in props)) props[key] = value;
+    }
+  }
 
   return postCapture('$ai_generation', props, {
     installId,
@@ -314,7 +328,8 @@ export async function sendPosthogLogiUsage(opts) {
     {
       action: String(opts.action || '').slice(0, 64),
       ...audienceParamsForEvent(ctx.audience),
-      ...opts.properties,
+      // Defence in depth: whatever the caller built, only content-free props leave.
+      ...sanitizeLogiTelemetryProps(opts.properties),
       ...aiUserProps,
       ...sfProps
     },

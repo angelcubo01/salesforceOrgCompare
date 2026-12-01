@@ -419,13 +419,33 @@ export function highlightLogLines(startLine, endLine, _reason) {
 }
 
 /**
+ * Hints and default quick-action texts exist in Spanish and English only. Spanish
+ * is used for `es` (any `es-*`); EVERY other language (en, fr, de, ja, ...) gets
+ * English. This used to be inverted: `const es = lang === 'en'` and non-English
+ * users such as fr/de silently received Spanish.
+ * @param {unknown} lang
+ */
+export function isSpanishLang(lang) {
+  return String(lang || '').trim().toLowerCase().split(/[-_]/)[0] === 'es';
+}
+
+/**
+ * Storage/lookup bucket for per-language quick-action prompts (`es` or `en`).
+ * @param {unknown} lang
+ * @returns {'es' | 'en'}
+ */
+export function toPromptBucket(lang) {
+  return isSpanishLang(lang) ? 'es' : 'en';
+}
+
+/**
  * Añade señales de reintento a resultados de herramientas locales del log.
  * @param {string} toolName
  * @param {unknown} result
  * @param {'es' | 'en'} [lang]
  */
 export function enrichLocalToolResult(toolName, result, lang = 'es') {
-  const es = lang === 'en';
+  const en = !isSpanishLang(lang);
   /** @type {Record<string, unknown>} */
   const out =
     result && typeof result === 'object' && !Array.isArray(result)
@@ -437,18 +457,18 @@ export function enrichLocalToolResult(toolName, result, lang = 'es') {
       out.ok = false;
       out.retryable = true;
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'Invalid section. Valid values: soql, dml, issues, timeline, profiling, callouts, validations, limits, userDebug, executions. Call fetch_parsed_section again with a valid section.'
         : 'Sección inválida. Valores válidos: soql, dml, issues, timeline, profiling, callouts, validations, limits, userDebug, executions. Vuelve a llamar fetch_parsed_section con una sección válida.';
     } else if (out.count === 0 || (Array.isArray(out.items) && out.items.length === 0)) {
       out.ok = true;
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'Section is empty. Try another section, fetch_log_lines around relevant lines, or broaden your search before answering.'
         : 'La sección está vacía. Prueba otra sección, fetch_log_lines en líneas relevantes o amplía la búsqueda antes de responder.';
     } else if (out.truncated === true) {
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'Section truncated. Call fetch_log_lines for specific line ranges or fetch_parsed_section on a narrower slice if you need more detail.'
         : 'Sección truncada. Usa fetch_log_lines en rangos concretos o profundiza con líneas adyacentes si necesitas más detalle.';
     } else {
@@ -463,13 +483,13 @@ export function enrichLocalToolResult(toolName, result, lang = 'es') {
       out.ok = false;
       out.retryable = true;
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'No lines returned. Check start_line/end_line (1-based) and try an adjacent or wider range with fetch_log_lines.'
         : 'No se devolvieron líneas. Revisa start_line/end_line (base 1) y prueba un rango adyacente o más amplio con fetch_log_lines.';
     } else if (out.truncated === true) {
       out.ok = true;
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'Line range truncated (max 80). Fetch the next chunk or a narrower range around the key stack trace.'
         : 'Rango truncado (máx. 80 líneas). Pide el siguiente bloque o un rango más estrecho alrededor del stack trace.';
     } else {
@@ -483,19 +503,19 @@ export function enrichLocalToolResult(toolName, result, lang = 'es') {
       out.ok = false;
       out.retryable = true;
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'Empty query. Call search_log again with a non-empty query string (exception type, class name, SOQL fragment, etc.).'
         : 'Consulta vacía. Vuelve a llamar search_log con un query no vacío (tipo de excepción, clase, fragmento SOQL, etc.).';
     } else if (!Array.isArray(out.matches) || out.matches.length === 0) {
       out.ok = true;
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'No matches. Try a shorter substring, toggle case_sensitive, or use fetch_parsed_section / get_hotspots before answering.'
         : 'Sin coincidencias. Prueba un substring más corto, case_sensitive, o usa fetch_parsed_section / get_hotspots antes de responder.';
     } else if (out.truncated === true) {
       out.ok = true;
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'Results truncated. Narrow the query or call get_stack_around / fetch_log_lines on specific match lines.'
         : 'Resultados truncados. Acota el query o usa get_stack_around / fetch_log_lines en líneas concretas.';
     } else {
@@ -510,7 +530,7 @@ export function enrichLocalToolResult(toolName, result, lang = 'es') {
       out.ok = false;
       out.retryable = true;
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'No lines around center. Check line (1-based) and retry get_stack_around with a valid line or larger radius.'
         : 'Sin líneas alrededor del centro. Revisa line (base 1) y reintenta get_stack_around con una línea válida o mayor radius.';
     } else {
@@ -520,7 +540,7 @@ export function enrichLocalToolResult(toolName, result, lang = 'es') {
         (!Array.isArray(out.nearby_executions) || out.nearby_executions.length === 0)
       ) {
         out.insufficient = true;
-        out.retry_hint = es
+        out.retry_hint = en
           ? 'No overlapping issues/executions. Widen radius, search_log for EXCEPTION, or fetch_parsed_section → issues.'
           : 'Sin issues/executions solapados. Amplía radius, usa search_log para EXCEPTION o fetch_parsed_section → issues.';
       }
@@ -536,7 +556,7 @@ export function enrichLocalToolResult(toolName, result, lang = 'es') {
     if (out.empty || (soql.length === 0 && dml.length === 0 && profiling.length === 0 && dups.length === 0)) {
       out.ok = true;
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'No hotspots found. Use fetch_parsed_section on soql/dml/limits or search_log for SOQL_EXECUTE / DML_BEGIN.'
         : 'Sin hotspots. Usa fetch_parsed_section en soql/dml/limits o search_log para SOQL_EXECUTE / DML_BEGIN.';
     } else {
@@ -552,7 +572,7 @@ export function enrichLocalToolResult(toolName, result, lang = 'es') {
       out.ok = false;
       out.retryable = true;
       out.insufficient = true;
-      out.retry_hint = es
+      out.retry_hint = en
         ? 'Highlight failed. Pass valid start_line and end_line (1-based) and call highlight_log_lines again.'
         : 'Highlight fallido. Pasa start_line y end_line válidos (base 1) y vuelve a llamar highlight_log_lines.';
     }
@@ -568,14 +588,14 @@ export function enrichLocalToolResult(toolName, result, lang = 'es') {
  * @param {'es' | 'en'} [lang]
  */
 export function formatOrgQueryToolResult(queryRes, lang = 'es') {
-  const es = lang === 'en';
+  const en = !isSpanishLang(lang);
   const errText = queryRes?.error || queryRes?.reason || 'query_failed';
   if (errText === 'user_denied' || queryRes?.reason === 'user_denied') {
     return {
       ok: false,
       retryable: false,
       error: 'user_denied',
-      message: es
+      message: en
         ? 'The user denied this org query. Continue with log context only; do not propose the same query again unless the user asks.'
         : 'El usuario rechazó esta consulta. Continúa solo con el log; no propongas la misma consulta salvo que el usuario lo pida.'
     };
@@ -587,7 +607,7 @@ export function formatOrgQueryToolResult(queryRes, lang = 'es') {
       insufficient: true,
       error: queryRes?.error || queryRes?.reason || 'query_failed',
       errorCode: queryRes?.errorCode || undefined,
-      retry_hint: es
+      retry_hint: en
         ? 'Query failed. Read the Salesforce error, fix query_text or variant (rest-soql, tooling-soql, rest-sosl), and call org_query again. Do not answer the user until you retried or explain why not.'
         : 'Consulta fallida. Lee el error de Salesforce, corrige query_text o variant (rest-soql, tooling-soql, rest-sosl) y vuelve a llamar org_query. No respondas al usuario hasta reintentar o explicar por qué no.'
     };
@@ -606,12 +626,12 @@ export function formatOrgQueryToolResult(queryRes, lang = 'es') {
   if (totalSize === 0 || records.length === 0) {
     out.insufficient = true;
     out.retryable = true;
-    out.retry_hint = es
+    out.retry_hint = en
       ? 'Zero records. Broaden filters, fix object/field API names, or switch variant, then call org_query again.'
       : 'Cero registros. Amplía filtros, corrige API names de objeto/campo o cambia variant, y vuelve a llamar org_query.';
   } else if (queryRes.done === false) {
     out.insufficient = true;
-    out.retry_hint = es
+    out.retry_hint = en
       ? 'Partial result set. Narrow the query with filters or LIMIT, then call org_query again if needed.'
       : 'Resultado parcial. Acota la consulta con filtros o LIMIT y vuelve a llamar org_query si hace falta.';
   }
@@ -1089,7 +1109,7 @@ Respond with:
  */
 export function getDefaultQuickActionUserMessage(actionId, lang = 'es') {
   if (isLogiCustomQuickActionId(actionId)) return '';
-  const map = lang === 'en' ? QUICK_ACTION_USER_MESSAGES.en : QUICK_ACTION_USER_MESSAGES.es;
+  const map = isSpanishLang(lang) ? QUICK_ACTION_USER_MESSAGES.es : QUICK_ACTION_USER_MESSAGES.en;
   return map[actionId] || map.debug_errors;
 }
 
@@ -1101,7 +1121,7 @@ export function getDefaultQuickActionUserMessage(actionId, lang = 'es') {
  */
 export function quickActionUserMessage(actionId, lang = 'es', customPrompts = null) {
   const custom =
-    customPrompts?.[lang === 'en' ? 'en' : 'es']?.[actionId] ??
+    customPrompts?.[toPromptBucket(lang)]?.[actionId] ??
     customPrompts?.es?.[actionId] ??
     customPrompts?.en?.[actionId];
   if (typeof custom === 'string' && custom.trim()) return custom.trim();

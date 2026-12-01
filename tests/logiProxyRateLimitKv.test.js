@@ -56,8 +56,8 @@ describe('rateLimitKv write-safe miss', () => {
 });
 
 describe('sessionRateLimitKey 2h window', () => {
-  it('exports JWT TTL of 2 hours', () => {
-    expect(JWT_TTL_SECONDS).toBe(7200);
+  it('exports a 15-minute JWT TTL', () => {
+    expect(JWT_TTL_SECONDS).toBe(900);
   });
 
   it('uses even UTC hour blocks', () => {

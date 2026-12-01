@@ -1011,3 +1011,32 @@ export async function setQueryExplorerEditorValue(value) {
     /* ignore */
   }
 }
+
+/**
+ * Esquema para Logi (NL→SOQL / explicar error): reutiliza las cachés de describe del editor.
+ * Solo lectura de metadatos; devuelve `null` si no hay org o la org no responde.
+ * @param {(names: string[], labels: Record<string,string>) => string[]} pickObjects objetos cuyos campos se describen
+ * @returns {Promise<{ objectNames: string[], labels: Record<string,string>, objects: { name: string, label: string, fields: FieldLite[] }[] } | null>}
+ */
+export async function loadQueryExplorerSchemaForLogi(pickObjects) {
+  const orgId = getQueryExplorerSchemaOrgId();
+  if (!orgId) return null;
+  let global;
+  try {
+    global = await fetchGlobalObjects(orgId);
+  } catch {
+    return null;
+  }
+  const names = global.fromNames?.length ? global.fromNames : global.names;
+  const picked = typeof pickObjects === 'function' ? pickObjects(names, global.labels) : [];
+  const objects = [];
+  for (const name of picked) {
+    try {
+      const fields = await fetchFields(orgId, name);
+      objects.push({ name, label: global.labels[name] || '', fields });
+    } catch {
+      /* objeto sin describe: se omite */
+    }
+  }
+  return { objectNames: names, labels: global.labels, objects };
+}

@@ -514,3 +514,39 @@ export const CUSTOM_SETTINGS_COMPARE_CONFIG = {
   diffOnlyId: 'customSettingsCompareDiffOnly',
   i18nPrefix: 'customSettingsCompare'
 };
+
+/**
+ * Structured state for Logi (no DOM): the record comparison currently loaded for a config.
+ * @param {SetupRecordsCompareConfig} config
+ * @returns {{
+ *   typeApiName: string, alignment: string, truncatedLeft: boolean, truncatedRight: boolean,
+ *   rows: Array<{ key: string, label: string, status: string, diffs: Array<{ field: string, left: unknown, right: unknown }> }>
+ * } | null}
+ */
+export function getSetupRecordsCompareLogiState(config) {
+  const merged = mergedByConfig.get(config.artifactType);
+  if (!merged?.length) return null;
+  const meta = metaByConfig.get(config.artifactType);
+  const typeApiName = document.getElementById(config.typeSelectId)?.value?.trim() || '';
+  const rows = merged
+    // Matching records carry no drift: send the differing and one-sided ones only.
+    .filter((row) => row.status !== 'match')
+    .map((row) => ({
+      key: row.key,
+      label: row.label,
+      status: row.status,
+      diffs: (row.diffFields || []).map((field) => ({
+        field,
+        left: row.left ? row.left[field] : null,
+        right: row.right ? row.right[field] : null
+      }))
+    }));
+  return {
+    typeApiName,
+    alignment: meta?.alignment || '',
+    truncatedLeft: !!meta?.truncatedLeft,
+    truncatedRight: !!meta?.truncatedRight,
+    totalRecords: merged.length,
+    rows
+  };
+}

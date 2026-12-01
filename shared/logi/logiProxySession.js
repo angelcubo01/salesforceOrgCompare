@@ -1,9 +1,12 @@
 /**
  * JWT session cache for logi-proxy (extension client).
- * Lease local 2h en chrome.storage.local (tipo cookie) para no spamear /v1/session.
+ * Lease local de 15 minutos en chrome.storage.local. El proxy vuelve a comprobar
+ * la cohorte al emitir cada JWT, por lo que no se conserva una autorización larga.
  */
 
-export const LOGI_REMOTE_LEASE_MS = 2 * 60 * 60 * 1000;
+import { createLogiDenialError } from './logiErrors.js';
+
+export const LOGI_REMOTE_LEASE_MS = 15 * 60 * 1000;
 export const SESSION_STORAGE_KEY = 'sfocLogiProxyJwtByBase';
 const RENEW_BEFORE_MS = 60_000;
 
@@ -162,6 +165,23 @@ async function writeCachedSession(baseUrl, entry) {
   }
 }
 
+/** Drops a (now revoked) token so it can never be replayed against the chat endpoint. */
+async function clearCachedSession(baseUrl) {
+  const base = resolveProxyBaseUrl(baseUrl);
+  memoryByBase.delete(base);
+  try {
+    const local = typeof chrome !== 'undefined' ? chrome.storage?.local : null;
+    if (!local) return;
+    const map = await readLocalMap();
+    if (base in map) {
+      delete map[base];
+      await local.set({ [SESSION_STORAGE_KEY]: map });
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 /**
  * @param {ProxyJwtEntry | null | undefined} entry
  * @returns {boolean}
@@ -232,6 +252,12 @@ async function acquireProxyJwtOnce(proxyUrl, installId, opts = {}) {
   if (!res.ok) {
     const code = data?.code || '';
     const msg = data?.error || data?.message || res.statusText;
+    // 403 LOGI_NOT_ENTITLED = this installation is not in the cohort (any more).
+    // Surface it as a denial so callers cache it instead of re-asking the proxy.
+    if (res.status === 403 && (code === 'LOGI_NOT_ENTITLED' || data?.error === 'flag_disabled')) {
+      await clearCachedSession(proxyUrl);
+      throw createLogiDenialError(String(msg || ''));
+    }
     if (res.status === 429 || code === 'SESSION_RATE_LIMIT') {
       await writeSessionBackoff(proxyUrl, Date.now() + LOGI_REMOTE_LEASE_MS);
     }

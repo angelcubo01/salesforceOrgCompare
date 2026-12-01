@@ -1,0 +1,349 @@
+/**
+ * Shared one-shot Logi flow for any page (app tools AND standalone pages such as
+ * Health Monitor):
+ *
+ *   action -> context (def.getContext) -> "What will be sent" disclosure
+ *   (+ one-time, per-org record-data consent) -> bg('logi:runAction') -> insight card.
+ *
+ * It depends only on a surface definition (LogiSurfaceDefinition) and a couple of
+ * injectable collaborators, so it never imports the app's tool panels.
+ */
+import { bg } from '../core/bridge.js';
+import { t } from '../../shared/i18n.js';
+import { createIcon, LOGI_ICON } from '../workbench/iconRegistry.js';
+import { getLogiPrompt } from '../../shared/logi/logiPromptRegistry.js';
+import { budgetLogiContext, LOGI_RECORD_ROW_CAP } from '../../shared/logi/logiContextBudget.js';
+import { showToast } from './toast.js';
+import { renderLogiError, renderLogiInsight, renderLogiLoading } from './logiInsightCard.js';
+import {
+  buildChatSessionPayload,
+  buildSendPreview,
+  createRecordDataConsent,
+  isNoContextError,
+  needsRecordDataConfirmation
+} from './logiSurfaceLogic.js';
+
+/** Per-page, in-memory only: consent never survives a reload and never crosses orgs. */
+const consent = createRecordDataConsent();
+/** @type {Map<string, AbortController>} */
+const inflight = new Map();
+let openMenuClose = /** @type {null | (() => void)} */ (null);
+
+/** @param {string} tag @param {string} [className] @param {string} [text] */
+function el(tag, className = '', text = '') {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function notify(message, kind = 'info') {
+  try { showToast(message, kind === 'success' ? 'success' : kind === 'error' ? 'error' : 'info'); } catch { /* cosmetic */ }
+}
+
+/** @param {import('../../shared/logi/logiContract.js').LogiSurfaceDefinition} surface */
+export function orgIdFor(surface) {
+  try { return String(surface.getOrgId?.() || '').trim() || null; } catch { return null; }
+}
+
+function surfaceTitle(surface) {
+  const key = `logi.framework.title.${surface.id}`;
+  return t(key) !== key ? t(key) : surface.toolId;
+}
+
+/**
+ * Opens the existing chat modal with this surface's context (session isolated per org).
+ * The chat sends `getComparisonContext()` to the provider, so the context goes through the
+ * SAME budget as `logi:runAction`: record rows are only included when the user confirmed
+ * record data for this surface and org in this session, and always masked and capped.
+ * @param {import('../../shared/logi/logiContract.js').LogiSurfaceDefinition} surface
+ * @param {string} actionId
+ * @param {object} context raw `getContext` output
+ */
+export async function openChatFor(surface, actionId, context) {
+  const { openLogiAdvisor } = await import('../lib/logi/logiAdvisorModal.js');
+  const prompt = getLogiPrompt(surface.id, actionId);
+  const dataClass = prompt?.dataClass || surface.dataClass || 'metadata';
+  const confirmed = dataClass === 'record-data' && consent.has(surface.id, orgIdFor(surface));
+  const safe = budgetLogiContext(context, { dataClass, confirmedRecordData: confirmed }).context;
+  await openLogiAdvisor({
+    getParsed: () => ({}),
+    getRawContent: () => '',
+    getComparisonContext: () => ({ surface: { id: surface.id, actionId }, context: safe }),
+    payload: buildChatSessionPayload({
+      surface, actionId, orgId: orgIdFor(surface), title: surfaceTitle(surface), context: safe
+    })
+  });
+}
+
+/**
+ * "What will be sent" disclosure. Resolves with the user's choice:
+ * `{ send: true, confirmedRecordData }` or `{ send: false }`.
+ */
+function showDisclosure(host, { surface, prompt, preview, needsConsent }) {
+  return new Promise((resolve) => {
+    const box = el('section', 'logi-disclosure');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', t('logi.framework.preview.title'));
+    box.appendChild(el('h3', '', t('logi.framework.preview.title')));
+    const action = el('p', 'logi-disclosure-action');
+    action.append(`${t('logi.privacy.actionHeading')}: `, el('span', '', t(prompt.labelKey)));
+    box.appendChild(action);
+    box.appendChild(el('p', '', t(prompt.descriptionKey)));
+    box.appendChild(el('p', '', t('logi.framework.preview.intro')));
+
+    if (needsConsent) {
+      const consentBox = el('div', 'logi-consent');
+      consentBox.appendChild(el('strong', '', t('logi.privacy.recordData.title')));
+      consentBox.appendChild(el('p', '', t('logi.privacy.recordData.body', { max: LOGI_RECORD_ROW_CAP })));
+      box.appendChild(consentBox);
+    }
+
+    // The disclosure shows EXACTLY what the background will receive (same budget function).
+    const details = document.createElement('details');
+    details.appendChild(el('summary', '', t('logi.privacy.whatWillBeSent')));
+    const pre = el('pre', '');
+    pre.tabIndex = 0;
+    pre.setAttribute('aria-label', t('logi.privacy.contextHeading'));
+    details.appendChild(pre);
+    box.appendChild(details);
+    const notes = el('p', '');
+    const showPreview = (withRows) => {
+      const value = preview(withRows);
+      pre.textContent = value.json;
+      const parts = [t('logi.privacy.noExecute'), t('logi.privacy.provider')];
+      if (value.maskedRows) parts.push(t('logi.privacy.masked'));
+      if (value.droppedRecordData) parts.push(t('logi.privacy.recordData.dropped'));
+      else if (value.truncated) parts.push(t('logi.privacy.truncated'));
+      notes.textContent = parts.join(' ');
+    };
+    showPreview(false);
+    box.appendChild(notes);
+
+    const buttons = el('div', 'logi-disclosure-buttons');
+    const cancel = el('button', 'logi-btn logi-btn--ghost', t('common.cancel'));
+    cancel.type = 'button';
+    const done = (value) => { box.remove(); resolve(value); };
+    cancel.addEventListener('click', () => done({ send: false }));
+    buttons.appendChild(cancel);
+    if (needsConsent) {
+      const schemaOnly = el('button', 'logi-btn', t('logi.privacy.recordData.skip'));
+      schemaOnly.type = 'button';
+      schemaOnly.addEventListener('click', () => done({ send: true, confirmedRecordData: false }));
+      const withRows = el('button', 'logi-btn logi-btn--primary', t('logi.privacy.recordData.confirm'));
+      withRows.type = 'button';
+      withRows.addEventListener('click', () => done({ send: true, confirmedRecordData: true }));
+      buttons.append(schemaOnly, withRows);
+      // Let the user inspect BOTH payloads before choosing: schema/aggregates vs masked rows.
+      const toggle = el('div', 'logi-preview-toggle');
+      toggle.setAttribute('role', 'group');
+      toggle.setAttribute('aria-label', t('logi.privacy.whatWillBeSent'));
+      const optionSchema = el('button', 'logi-btn logi-btn--ghost', t('logi.privacy.recordData.skip'));
+      const optionRows = el('button', 'logi-btn logi-btn--ghost', t('logi.privacy.recordData.confirm'));
+      for (const option of [optionSchema, optionRows]) option.type = 'button';
+      const select = (rows) => {
+        optionSchema.setAttribute('aria-pressed', String(!rows));
+        optionRows.setAttribute('aria-pressed', String(rows));
+        showPreview(rows);
+        details.open = true;
+      };
+      optionSchema.addEventListener('click', () => select(false));
+      optionRows.addEventListener('click', () => select(true));
+      optionSchema.setAttribute('aria-pressed', 'true');
+      optionRows.setAttribute('aria-pressed', 'false');
+      toggle.append(optionSchema, optionRows);
+      details.insertBefore(toggle, pre);
+    } else {
+      const send = el('button', 'logi-btn logi-btn--primary', t('logi.framework.action.send'));
+      send.type = 'button';
+      send.addEventListener('click', () => done({ send: true, confirmedRecordData: false }));
+      buttons.appendChild(send);
+    }
+    box.appendChild(buttons);
+    host.replaceChildren(box);
+    /** @type {HTMLElement | null} */ (box.querySelector('.logi-btn--primary') || box.querySelector('button'))?.focus?.();
+  });
+}
+
+/**
+ * Runs one action end to end inside `resultHost`.
+ * @param {import('../../shared/logi/logiContract.js').LogiSurfaceDefinition} surface
+ * @param {string} actionId
+ * @param {HTMLElement} resultHost
+ */
+export async function runSurfaceAction(surface, actionId, resultHost) {
+  const prompt = getLogiPrompt(surface.id, actionId);
+  if (!prompt) { renderLogiError(resultHost, { reason: 'LOGI_ACTION_UNKNOWN' }); return; }
+  inflight.get(surface.id)?.abort();
+  const controller = new AbortController();
+  inflight.set(surface.id, controller);
+  const requestId = `logi-${surface.id}-${Date.now().toString(36)}`;
+  const orgId = orgIdFor(surface);
+
+  /** @type {object} */
+  let context;
+  try {
+    context = await surface.getContext({ actionId });
+  } catch (err) {
+    if (isNoContextError(err)) {
+      const hint = /** @type {any} */ (err).hintKey;
+      renderLogiError(resultHost, { message: hint ? t(hint) : t('logi.framework.noContext') });
+    } else {
+      renderLogiError(resultHost, { message: t('logi.framework.contextError') });
+    }
+    return;
+  }
+  if (!context || typeof context !== 'object') {
+    renderLogiError(resultHost, { message: t('logi.framework.noContext') });
+    return;
+  }
+
+  // Transparency + consent (record data) before anything leaves the page.
+  let confirmedRecordData = consent.has(surface.id, orgId);
+  const needsConsent = needsRecordDataConfirmation(prompt, confirmedRecordData);
+  const preview = (withRows) => buildSendPreview(context, {
+    dataClass: prompt.dataClass,
+    confirmedRecordData: withRows || confirmedRecordData
+  });
+  const choice = await showDisclosure(resultHost, { surface, prompt, preview, needsConsent });
+  if (controller.signal.aborted) return;
+  if (!choice.send) { resultHost.replaceChildren(); inflight.delete(surface.id); return; }
+  if (prompt.dataClass === 'record-data' && choice.confirmedRecordData) {
+    consent.grant(surface.id, orgId);
+    confirmedRecordData = true;
+  }
+
+  const run = async () => {
+    renderLogiLoading(resultHost, {
+      onCancel: () => { controller.abort(); void bg({ type: 'aiAdvisor:cancel', requestId }); resultHost.replaceChildren(); }
+    });
+    const response = await bg({
+      type: 'logi:runAction',
+      surfaceId: surface.id,
+      actionId,
+      context,
+      confirmedRecordData: prompt.dataClass === 'record-data' && confirmedRecordData,
+      orgId: orgId || undefined,
+      requestId
+    });
+    if (controller.signal.aborted) return;
+    inflight.delete(surface.id);
+    if (!response?.ok) {
+      renderLogiError(resultHost, { reason: response?.reason || 'LLM_ERROR', onRetry: () => { void run(); } });
+      return;
+    }
+    const sentPreview = buildSendPreview(context, {
+      dataClass: prompt.dataClass,
+      confirmedRecordData: confirmedRecordData && prompt.dataClass === 'record-data'
+    });
+    renderLogiInsight(resultHost, {
+      result: response.result,
+      outputMode: response.outputMode,
+      title: t(prompt.labelKey),
+      model: response.model,
+      truncated: response.meta?.truncated,
+      droppedRecordData: response.meta?.droppedRecordData,
+      // `apply` gets the full result plus the step so the tool can pick the payload itself.
+      onApply: typeof surface.onApply === 'function'
+        ? (payload, step) => {
+            try { void surface.onApply(response.result, { actionId, payload, step }); } catch { /* the tool reports its own apply errors */ }
+          }
+        : undefined,
+      onAsk: () => { void openChatFor(surface, actionId, context); },
+      onShowSent: () => {
+        const dialog = el('div', 'logi-disclosure');
+        dialog.appendChild(el('h3', '', t('logi.privacy.whatWasSent')));
+        const pre = el('pre', '', sentPreview.json);
+        pre.tabIndex = 0;
+        dialog.appendChild(pre);
+        const close = el('button', 'logi-btn logi-btn--ghost', t('common.close'));
+        close.type = 'button';
+        close.addEventListener('click', () => dialog.remove());
+        dialog.appendChild(close);
+        resultHost.appendChild(dialog);
+      },
+      onDismiss: () => resultHost.replaceChildren(),
+      notify
+    });
+  };
+  await run();
+}
+
+/** Closes whichever action menu is open (single menu at a time). */
+export function closeOpenLogiMenu() {
+  if (openMenuClose) { openMenuClose(); openMenuClose = null; }
+}
+
+/** Aborts and forgets any in-flight action of a surface. */
+export function cancelSurfaceAction(surfaceId) {
+  inflight.get(surfaceId)?.abort();
+  inflight.delete(surfaceId);
+}
+
+/**
+ * Builds the compact entry (button + menu of the surface's actions).
+ * A surface with a single action runs it directly (no menu).
+ * @param {import('../../shared/logi/logiContract.js').LogiSurfaceDefinition} surface
+ * @param {HTMLElement} resultHost
+ * @param {{ iconSize?: 16 | 20, label?: string }} [opts]
+ */
+export function buildSurfaceEntry(surface, resultHost, opts = {}) {
+  const wrap = el('div', 'logi-entry');
+  wrap.dataset.logiSurface = surface.id;
+  const button = el('button', 'logi-entry-btn');
+  button.type = 'button';
+  button.setAttribute('aria-haspopup', 'menu');
+  button.setAttribute('aria-expanded', 'false');
+  button.title = t('logi.framework.entry.title');
+  button.appendChild(createIcon(LOGI_ICON, { size: opts.iconSize || 16 }));
+  button.appendChild(el('span', 'logi-entry-label', opts.label || t('logi.framework.entry.label')));
+  const menu = el('div', 'logi-menu');
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', t('logi.framework.menu.label'));
+  menu.hidden = true;
+
+  const actions = surface.actionIds.map((id) => getLogiPrompt(surface.id, id)).filter(Boolean);
+  const close = () => { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); };
+  const open = () => {
+    closeOpenLogiMenu();
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    openMenuClose = close;
+    /** @type {HTMLElement | null} */ (menu.querySelector('button'))?.focus();
+  };
+  for (const prompt of actions) {
+    const item = el('button', 'logi-menu-item');
+    item.type = 'button';
+    item.setAttribute('role', 'menuitem');
+    item.append(el('span', 'logi-menu-item-label', t(prompt.labelKey)), el('span', 'logi-menu-item-desc', t(prompt.descriptionKey)));
+    item.addEventListener('click', () => { close(); void runSurfaceAction(surface, prompt.id, resultHost); });
+    menu.appendChild(item);
+  }
+  button.addEventListener('click', () => {
+    if (!actions.length) return;
+    if (actions.length === 1) { void runSurfaceAction(surface, actions[0].id, resultHost); return; }
+    if (menu.hidden) open(); else close();
+  });
+  menu.addEventListener('keydown', (event) => {
+    const items = /** @type {HTMLElement[]} */ ([...menu.querySelectorAll('button')]);
+    const index = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+    if (event.key === 'Escape') { event.preventDefault(); close(); button.focus(); }
+    else if (event.key === 'ArrowDown') { event.preventDefault(); items[(index + 1) % items.length]?.focus(); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); items[(index - 1 + items.length) % items.length]?.focus(); }
+  });
+  wrap.append(button, menu);
+  return { wrap, hasActions: actions.length > 0 };
+}
+
+/** One document-level listener closes the open menu on an outside click. */
+let outsideClickInstalled = false;
+export function installLogiMenuOutsideClick() {
+  if (outsideClickInstalled) return;
+  outsideClickInstalled = true;
+  document.addEventListener('pointerdown', (event) => {
+    if (!openMenuClose) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('.logi-entry')) return;
+    closeOpenLogiMenu();
+  }, true);
+}

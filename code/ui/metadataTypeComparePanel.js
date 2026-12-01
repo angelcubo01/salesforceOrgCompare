@@ -802,3 +802,15 @@ export function setupMetadataTypeComparePanel() {
     if (status) status.textContent = t('metadataTypeCompare.cancelled');
   });
 }
+
+/**
+ * Structured state for Logi (no DOM): the member comparison currently shown.
+ * @returns {{ metadataType: string, rows: Array<{ key: string, label: string, status: string, detail?: string }> } | null}
+ */
+export function getMetadataTypeCompareLogiState() {
+  if (!mergedRows.length) return null;
+  return {
+    metadataType: currentMetadataType,
+    rows: mergedRows.map((row) => ({ key: row.key, label: row.label, status: row.status, ...(row.detail ? { detail: row.detail } : {}) }))
+  };
+}

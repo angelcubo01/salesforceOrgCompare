@@ -1,10 +1,63 @@
 import { mountLogiResume, setLogiResumeButtonVisible } from './logiResumePanel.js';
 import { escapeHtml } from '../../../shared/htmlEscape.js';
 import { renderLogiMarkdown, exportChatAsPlainText, logiMarkdownToPlainText } from '../../../shared/logi/logiMarkdown.js';
-import { getCurrentLang, t } from '../../../shared/i18n.js';
+import {
+  LOGI_AVATAR_SVG,
+  PENCIL_ICON_SVG,
+  QUICK_ACTIONS_ICON_SVG,
+  CUSTOM_ACTION_ICON_SVG,
+  QUICK_ACTION_META
+} from './logiIcons.js';
+import {
+  buildQueuedMessageLlmText,
+  normalizeLineRef,
+  normalizeQuoteRef,
+  normalizeSummaryRef
+} from './logiAttachments.js';
+import {
+  buildAssistantActionsHtml,
+  buildAssistantMessageHtml,
+  buildComposerAttachmentsHtml,
+  buildEmptySuggestHtml,
+  buildFollowUpChipsHtml,
+  buildStreamingBubbleHtml,
+  buildThinkingBubbleHtml,
+  buildToolsUnsupportedNoticeHtml,
+  buildUserMessageHtml,
+  parseToolArguments,
+  stripInvisibleChars
+} from './logiMessageView.js';
+import {
+  LOGI_PANEL_WIDTH_DEFAULT,
+  clampPanelWidth,
+  readPanelLayout,
+  readPrivacyAck,
+  readQuickActionsCollapsed,
+  writePanelLayout,
+  writePrivacyAck,
+  writeQuickActionsCollapsed
+} from './logiPanelPrefs.js';
+import { requestLogiChat as requestLogiChatTransport } from './logiTransport.js';
+import { buildLogiErrorMessage } from './logiErrorText.js';
+import { tForLang } from './logiI18n.js';
+import { createStreamRenderScheduler } from './logiStreamRender.js';
+import {
+  computeLogiAvailability,
+  isLogiShortcut,
+  isRealAdvisorButton,
+  resolveShortcutContext,
+  setLogiContextProvider,
+  shouldRevealAdvisorButton
+} from './logiAvailability.js';
+
+/**
+ * Lets the host page provide the ACTIVE context for Ctrl/Cmd+Shift+L (otherwise the
+ * context captured at mount time is used). See logiAvailability.js.
+ */
+export { setLogiContextProvider };
+import { t } from '../../../shared/i18n.js';
 import { showToast } from '../../ui/toast.js';
 import { bg } from '../../core/bridge.js';
-import { LOGI_ADVISOR_READY_EVENT } from '../../../shared/logi/posthogLogiAdvisorFlag.js';
 import { formatLogiModelLabel } from '../../../shared/logi/logiModelLabels.js';
 import { LOGI_ADVISOR_STORAGE_KEY } from '../../../shared/logi/logiAdvisorCache.js';
 import {
@@ -15,17 +68,8 @@ import {
 } from '../../../shared/logi/logiAdvisorSession.js';
 import {
   buildInitialLogContext,
-  enrichLocalToolResult,
-  fetchLogLines,
-  fetchParsedSection,
-  formatOrgQueryToolResult,
   getDefaultQuickActionUserMessage,
-  getHotspots,
-  getStackAround,
-  highlightLogLines,
-  quickActionUserMessage,
-  searchLog,
-  truncateText
+  quickActionUserMessage
 } from '../../../shared/logi/apexLogAiContext.js';
 import { resolveLogiPromptLang } from '../../../shared/logi/logiPromptLang.js';
 import { hashLogiSessionKey } from '../../../shared/logi/logiAiMetrics.js';
@@ -75,7 +119,11 @@ function trackLogiUi(action, props = {}) {
  * @param {object | null | undefined} res
  */
 function rememberTurnAiMetrics(sessionKey, res) {
-  if (!res?.ok || !res.aiMetrics || typeof res.aiMetrics !== 'object') return;
+  if (!res?.ok) return;
+  // Core returns toolsSupported:false when the model cannot use the log tools; the chat then
+  // shows a notice ("answering from the context only"). Absent = unknown = supported.
+  getRuntime(sessionKey).toolsSupported = res.toolsSupported !== false;
+  if (!res.aiMetrics || typeof res.aiMetrics !== 'object') return;
   getRuntime(sessionKey).lastAiMetrics = /** @type {Record<string, string | number | boolean>} */ (
     res.aiMetrics
   );
@@ -98,84 +146,8 @@ function emitChatTurnSuccess(sessionKey, payload = {}) {
   rt.lastAiMetrics = null;
 }
 
-const LOGI_AVATAR_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 5a2 2 0 0 1 2-2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5zm10 0v4h4M8 13h8M8 17h5"/></svg>`;
-
-function getThinkingBubbleHtml() {
-  return `<div class="logi-advisor-msg logi-advisor-msg--assistant logi-advisor-msg--thinking" aria-live="polite">
-    <span class="logi-advisor-msg-avatar">${LOGI_AVATAR_SVG}</span>
-    <div class="logi-advisor-msg-wrap">
-      <span class="logi-advisor-msg-name">Logi</span>
-      <details class="logi-advisor-thinking-card" open>
-        <summary class="logi-advisor-msg-body logi-advisor-msg-body--thinking">
-          <span class="logi-advisor-thinking-spinner" aria-hidden="true"></span>
-          <span class="logi-advisor-thinking-text"></span>
-          <span class="logi-advisor-thinking-elapsed" data-logi-thinking-elapsed aria-label="${escapeHtml(t('apexLogViewer.logi.thinkingElapsed'))}">0:00</span>
-        </summary>
-        <div class="logi-advisor-thinking-trace">
-          <span class="logi-advisor-thinking-trace-label">${escapeHtml(t('apexLogViewer.logi.thinkingStep'))}</span>
-          <strong data-logi-thinking-status></strong>
-          <span data-logi-thinking-reason></span>
-        </div>
-      </details>
-    </div>
-  </div>`;
-}
-
-const QUICK_ACTIONS_COLLAPSED_KEY = 'sfocLogiQuickActionsCollapsed';
-const LOGI_PANEL_LAYOUT_KEY = 'sfocLogiPanelLayout';
-const LOGI_PRIVACY_ACK_KEY = 'sfocLogiPrivacyAck';
 /** Tiempo máximo de un turno Logi (ms) antes de mostrar disculpa al usuario. */
 const LOGI_TURN_TIMEOUT_MS = 120_000;
-const LOGI_PANEL_WIDTH_DEFAULT = 480;
-const LOGI_PANEL_WIDTH_MIN = 360;
-const LOGI_PANEL_WIDTH_MAX = 1400;
-
-const PENCIL_ICON_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L10.086 4.5l1.414 1.414 1.988-1.988a.25.25 0 0 0 0-.354l-1.061-1.06Z"/></svg>`;
-const QUICK_ACTIONS_ICON_SVG = `<svg class="logi-advisor-quick-toggle-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M13 2 4.5 13.5h6L9 22l10-14h-6L13 2z"/></svg>`;
-
-const CUSTOM_ACTION_ICON_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2.5a1.25 1.25 0 0 1 1.18.83l.55 1.54 1.54.55a1.25 1.25 0 0 1 0 2.36l-1.54.55-.55 1.54a1.25 1.25 0 0 1-2.36 0l-.55-1.54-1.54-.55a1.25 1.25 0 0 1 0-2.36l1.54-.55.55-1.54A1.25 1.25 0 0 1 12 2.5Z"/><path fill="currentColor" opacity="0.45" d="M6.5 14.5h11v7h-11z"/></svg>`;
-
-const LADYBUG_ICON_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 3.5c-.9 0-1.65.55-1.94 1.32C8.4 4.45 7.05 4.8 5.8 5.55 4.55 6.3 3.65 7.45 3.2 8.85 2.45 9.2 1.9 9.95 1.9 10.85c0 .95.65 1.75 1.55 1.98.75 2.35 2.95 4.07 5.55 4.07h6c2.6 0 4.8-1.72 5.55-4.07.9-.23 1.55-1.03 1.55-1.98 0-.9-.55-1.65-1.3-2-.45-1.4-1.35-2.55-2.6-3.3-1.25-.75-2.6-1.1-4.26-1.27C13.65 4.05 12.9 3.5 12 3.5Z"/><path fill="currentColor" opacity="0.35" d="M12 7.5v11"/><circle cx="8.25" cy="11.25" r="1.35" fill="currentColor" opacity="0.45"/><circle cx="15.75" cy="11.25" r="1.35" fill="currentColor" opacity="0.45"/><circle cx="9.75" cy="14.75" r="1.1" fill="currentColor" opacity="0.45"/><circle cx="14.25" cy="14.75" r="1.1" fill="currentColor" opacity="0.45"/><circle cx="12" cy="17.25" r="1.1" fill="currentColor" opacity="0.45"/></svg>`;
-
-const QUICK_ACTION_META = {
-  debug_errors: {
-    tone: 'rose',
-    icon: LADYBUG_ICON_SVG
-  },
-  explain_flow: {
-    tone: 'sky',
-    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M22 11V3h-7v3H9V3H2v8h7V8h2v10h4v3h7v-8h-7v3h-2V8h2v3h7z"/></svg>`
-  },
-  soql_dml: {
-    tone: 'violet',
-    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 3C7.58 3 4 4.79 4 7s3.58 4 8 4 8-1.79 8-4-3.58-4-8-4zM4 9v3c0 2.21 3.58 4 8 4s8-1.79 8-4V9c0 2.21-3.58 4-8 4s-8-1.79-8-4zm0 5v3c0 2.21 3.58 4 8 4s8-1.79 8-4v-3c0 2.21-3.58 4-8 4s-8-1.79-8-4z"/></svg>`
-  },
-  test_failure: {
-    tone: 'orange',
-    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z"/></svg>`
-  },
-  limits: {
-    tone: 'amber',
-    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>`
-  },
-  suggest_fix: {
-    tone: 'emerald',
-    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>`
-  },
-  callouts: {
-    tone: 'sky',
-    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.5 6h-2.2l-1-2H6.7l-1 2H3.5C2.67 6 2 6.67 2 7.5v11c0 .83.67 1.5 1.5 1.5h17c.83 0 1.5-.67 1.5-1.5v-11c0-.83-.67-1.5-1.5-1.5zM12 17.5A4.5 4.5 0 1 1 12 8.5a4.5 4.5 0 0 1 0 9zm0-7.2a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z"/></svg>`
-  },
-  validations: {
-    tone: 'amber',
-    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 14.54L7.4 13l1.41-1.41 2.12 2.12 4.24-4.24L16.6 11l-5.66 5.54z"/></svg>`
-  },
-  hotspots: {
-    tone: 'orange',
-    icon: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2C8.5 6.2 7 9.2 7 12a5 5 0 0 0 10 0c0-2.8-1.5-5.8-5-10zm0 14.5A2.5 2.5 0 0 1 9.5 14c0-1.2.7-2.6 2.5-5.1 1.8 2.5 2.5 3.9 2.5 5.1A2.5 2.5 0 0 1 12 16.5z"/></svg>`
-  }
-};
-
 /** @typedef {{ startLine: number, endLine: number, logId: string }} LogiLineRef */
 
 /** @typedef {{ content: string }} LogiQuoteRef */
@@ -252,6 +224,18 @@ let boundSessionKey = null;
 let sessionPollTimer = null;
 /** @type {object | null} */
 let currentAdvisorPayload = null;
+/** @type {import('./logiAvailability.js').LogiAvailability} */
+let logiAvailability = { config: null, available: false, showButton: false, telemetryRequired: false };
+
+/** Display name of the assistant (config.personaName); "Logi" when none is configured. */
+function getPersonaName() {
+  const name = String(advisorConfig?.personaName || '').trim();
+  return name || 'Logi';
+}
+
+function getMessageViewDeps() {
+  return { t, persona: getPersonaName(), getQuickActionLabels };
+}
 
 function getQueueDeps() {
   return {
@@ -348,7 +332,9 @@ function createRuntime() {
     usageLimitReason: null,
     lastCtx: null,
     lastAiMetrics: null,
-    resumeSummary: null
+    resumeSummary: null,
+    /** false once a chat result reports that the active model cannot use the log tools. */
+    toolsSupported: true
   };
 }
 
@@ -381,148 +367,6 @@ function bindSession(sessionKey) {
 }
 
 /**
- * @param {unknown} raw
- * @returns {LogiLineRef | null}
- */
-function normalizeLineRef(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const o = /** @type {Record<string, unknown>} */ (raw);
-  const startLine = Math.floor(Number(o.startLine));
-  const endLine = Math.floor(Number(o.endLine));
-  if (!Number.isFinite(startLine) || !Number.isFinite(endLine) || startLine < 1 || endLine < 1) {
-    return null;
-  }
-  const a = Math.min(startLine, endLine);
-  const b = Math.max(startLine, endLine);
-  return {
-    startLine: a,
-    endLine: b,
-    logId: String(o.logId || 'log').trim().slice(0, 64) || 'log'
-  };
-}
-
-/**
- * @param {LogiLineRef} ref
- */
-function formatLineRefBadgeLabel(ref) {
-  const logId = String(ref.logId || 'log').slice(0, 28);
-  if (ref.startLine === ref.endLine) {
-    return t('apexLogViewer.logi.lineBadgeSingle', { logId, line: ref.startLine });
-  }
-  return t('apexLogViewer.logi.lineBadgeRange', {
-    logId,
-    start: ref.startLine,
-    end: ref.endLine
-  });
-}
-
-/**
- * @param {unknown} raw
- * @returns {LogiQuoteRef | null}
- */
-function normalizeQuoteRef(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const content = String(/** @type {Record<string, unknown>} */ (raw).content || '').trim();
-  return content ? { content } : null;
-}
-
-/**
- * @param {string} content
- */
-function formatQuotePreview(content) {
-  const flat = String(content || '').replace(/\s+/g, ' ').trim();
-  if (!flat) return '';
-  const max = 56;
-  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
-}
-
-/**
- * @param {string} content
- */
-function formatQuoteBadgeLabel(content) {
-  return t('apexLogViewer.logi.quoteBadge', { preview: formatQuotePreview(content) });
-}
-
-/**
- * @param {unknown} raw
- * @returns {LogiSummaryRef | null}
- */
-function normalizeSummaryRef(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const content = String(/** @type {Record<string, unknown>} */ (raw).content || '').trim();
-  return content ? { content } : null;
-}
-
-/**
- * @param {string} content
- */
-function formatSummaryBadgeLabel(content) {
-  return t('apexLogViewer.logi.summaryBadge', { preview: formatQuotePreview(content) });
-}
-
-/**
- * @param {LogiQuoteRef} ref
- * @param {string} [userNote]
- */
-function buildQuoteAttachmentLlmText(ref, userNote = '') {
-  const note = String(userNote || '').trim();
-  const quoted = String(ref.content || '').trim();
-  const base = `The user quoted this previous assistant message:\n\n---\n${quoted}\n---`;
-  return note ? `${base}\n\nUser follow-up: ${note}` : base;
-}
-
-/**
- * @param {LogiSummaryRef} ref
- * @param {string} [userNote]
- */
-function buildSummaryAttachmentLlmText(ref, userNote = '') {
-  const note = String(userNote || '').trim();
-  const summary = String(ref.content || '').trim();
-  const base = `The user opened Ask Logi from a Logi summary and wants to investigate further.\n\n---\n${summary}\n---`;
-  if (note) return `${base}\n\nUser follow-up: ${note}`;
-  return `${base}\n\nPlease go deeper on this summary and help investigate.`;
-}
-
-/**
- * @param {string} trimmed
- * @param {LogiLineRef | null} lineRef
- * @param {LogiQuoteRef | null} quoteRef
- * @param {LogiSummaryRef | null} [summaryRef]
- */
-function buildQueuedMessageLlmText(trimmed, lineRef, quoteRef, summaryRef = null) {
-  if (!lineRef && !quoteRef && !summaryRef) return trimmed;
-  if (summaryRef && !lineRef && !quoteRef) {
-    return buildSummaryAttachmentLlmText(summaryRef, trimmed);
-  }
-  /** @type {string[]} */
-  const parts = [];
-  if (summaryRef) {
-    const summary = String(summaryRef.content || '').trim();
-    if (summary) {
-      parts.push(
-        `The user opened Ask Logi from a Logi summary and wants to investigate further.\n\n---\n${summary}\n---`
-      );
-    }
-  }
-  if (lineRef) parts.push(buildLineAttachmentLlmText(lineRef, ''));
-  if (quoteRef) parts.push(buildQuoteAttachmentLlmText(quoteRef, ''));
-  if (trimmed) parts.push(`User follow-up: ${trimmed}`);
-  return parts.join('\n\n');
-}
-
-/**
- * @param {LogiLineRef} ref
- * @param {string} [userNote]
- */
-function buildLineAttachmentLlmText(ref, userNote = '') {
-  const note = String(userNote || '').trim();
-  const range =
-    ref.startLine === ref.endLine ? `L${ref.startLine}` : `L${ref.startLine}–L${ref.endLine}`;
-  const base = `Analyze these Apex debug log lines: ${range} (log id: ${ref.logId}). Use fetch_log_lines for that range before answering.`;
-  return note ? `${base}\n\nUser note: ${note}` : base;
-}
-
-/**
  * @param {HTMLElement} modal
  */
 function updateInputPlaceholder(modal) {
@@ -541,47 +385,18 @@ function renderInputAttachments(modal) {
   const mount = modal.querySelector('#logiAdvisorLineAttach');
   if (!mount) return;
 
-  /** @type {string[]} */
-  const badges = [];
-
-  if (pendingSummaryAttachment) {
-    const label = formatSummaryBadgeLabel(pendingSummaryAttachment.content);
-    const removeLabel = t('apexLogViewer.logi.summaryBadgeRemove');
-    badges.push(`
-      <span class="logi-advisor-line-badge logi-advisor-summary-badge" title="${escapeHtml(label)}">
-        <span class="logi-advisor-line-badge-label">${escapeHtml(label)}</span>
-        <button type="button" class="logi-advisor-line-badge-remove" id="logiAdvisorSummaryAttachClear" aria-label="${escapeHtml(removeLabel)}" title="${escapeHtml(removeLabel)}">×</button>
-      </span>`);
-  }
-
-  if (pendingLineAttachment) {
-    const label = formatLineRefBadgeLabel(pendingLineAttachment);
-    const removeLabel = t('apexLogViewer.logi.lineBadgeRemove');
-    badges.push(`
-      <span class="logi-advisor-line-badge" title="${escapeHtml(label)}">
-        <span class="logi-advisor-line-badge-label">${escapeHtml(label)}</span>
-        <button type="button" class="logi-advisor-line-badge-remove" id="logiAdvisorLineAttachClear" aria-label="${escapeHtml(removeLabel)}" title="${escapeHtml(removeLabel)}">×</button>
-      </span>`);
-  }
-
-  if (pendingQuoteAttachment) {
-    const label = formatQuoteBadgeLabel(pendingQuoteAttachment.content);
-    const removeLabel = t('apexLogViewer.logi.quoteBadgeRemove');
-    badges.push(`
-      <span class="logi-advisor-line-badge logi-advisor-quote-badge" title="${escapeHtml(label)}">
-        <span class="logi-advisor-line-badge-label">${escapeHtml(label)}</span>
-        <button type="button" class="logi-advisor-line-badge-remove" id="logiAdvisorQuoteAttachClear" aria-label="${escapeHtml(removeLabel)}" title="${escapeHtml(removeLabel)}">×</button>
-      </span>`);
-  }
-
-  if (!badges.length) {
+  const badgesHtml = buildComposerAttachmentsHtml(
+    { summary: pendingSummaryAttachment, line: pendingLineAttachment, quote: pendingQuoteAttachment },
+    getMessageViewDeps()
+  );
+  if (!badgesHtml) {
     mount.hidden = true;
     mount.innerHTML = '';
     return;
   }
 
   mount.hidden = false;
-  mount.innerHTML = badges.join('');
+  mount.innerHTML = badgesHtml;
   mount.querySelector('#logiAdvisorSummaryAttachClear')?.addEventListener('click', () => {
     pendingSummaryAttachment = null;
     const rt = getModalRuntime(modal);
@@ -939,10 +754,6 @@ export async function mountLogiAdvisor(opts) {
     await refreshConfig();
   }
 
-  document.addEventListener(LOGI_ADVISOR_READY_EVENT, () => {
-    void refreshConfig();
-  });
-
   if (chrome?.storage?.onChanged) {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes[LOGI_ADVISOR_STORAGE_KEY]) {
@@ -971,22 +782,28 @@ export async function mountLogiAdvisor(opts) {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.key.toLowerCase() !== 'l') return;
-    if (!btnEl || btnEl.hidden) return;
+    if (!isLogiShortcut(e)) return;
+    // The real button (apex-log-viewer) must be visible; on helper pages the shortcut works
+    // as soon as Logi is available (the helper button itself stays hidden).
+    const canOpen = isRealAdvisorButton(btnEl) ? Boolean(btnEl && !btnEl.hidden) : logiAvailability.available;
+    if (!canOpen) return;
     e.preventDefault();
-    void openLogiModal({
+    void resolveShortcutContext({
       getParsed,
       getRawContent,
       getComparisonContext,
       payload: payload || {}
-    }).catch((err) => {
-      console.error('[logi] open modal failed', err);
-    });
+    })
+      .then((ctx) => openLogiModal(/** @type {any} */ (ctx)))
+      .catch((err) => {
+        console.error('[logi] open modal failed', err);
+      });
   });
 }
 
 /**
- * Public entry to open Ask Logi (used by resume CTA and selection).
+ * Public entry to open Ask Logi (used by resume CTA, selection, tool entry points).
+ * Does nothing (renders nothing) when Logi is not available for this installation.
  * @param {object} ctx
  */
 export async function openLogiAdvisor(ctx) {
@@ -995,30 +812,32 @@ export async function openLogiAdvisor(ctx) {
 
 async function refreshConfig() {
   const res = await bg({ type: 'aiAdvisor:getConfig' });
-  advisorConfig = res?.config || null;
+  logiAvailability = computeLogiAvailability(res);
+  advisorConfig = logiAvailability.config;
   if (advisorConfig?.quickActionPresets?.length) {
     await applyLogiQuickActionPresets(advisorConfig.quickActionPresets);
     customQuickActionPrompts = getLogiQuickActionPromptsSnapshot();
     customQuickActions = getLogiCustomQuickActionsSnapshot();
   }
 
-  const telemetryRequired = res?.telemetryRequired === true;
-  // Require operational + enabled + showButton. Never show on stale/disabled payloads.
-  const show = Boolean(
-    advisorConfig?.enabled === true &&
-      advisorConfig?.showButton === true &&
-      advisorConfig?.operational === true &&
-      !telemetryRequired
-  );
-
   if (!btnEl) {
     btnEl = document.getElementById('logiAdvisorBtn');
   }
   if (btnEl) {
-    btnEl.hidden = !show;
-    btnEl.textContent = t('apexLogViewer.logi.button');
+    // code.html / health-monitor.html only create a HIDDEN bootstrap helper with this id;
+    // un-hiding it left a stray "Ask Logi" button at the bottom of <body>. Only the real
+    // button of apex-log-viewer.html (class .logi-advisor-btn) may ever be shown.
+    if (isRealAdvisorButton(btnEl)) {
+      btnEl.hidden = !shouldRevealAdvisorButton(logiAvailability, btnEl);
+      btnEl.textContent = t('apexLogViewer.logi.button');
+    } else {
+      btnEl.hidden = true;
+    }
   }
-  setLogiResumeButtonVisible(show);
+  setLogiResumeButtonVisible(logiAvailability.showButton);
+
+  // Entitlement or config revoked while the panel is open: close it and render nothing.
+  if (!logiAvailability.available && modalEl && !modalEl.hidden) closeLogiModal();
 }
 
 function getSelectedLogiModel() {
@@ -1157,7 +976,7 @@ function ensureModal() {
         <div class="logi-advisor-header-actions">
           <button type="button" class="logi-advisor-header-btn" id="logiAdvisorExportChat" hidden></button>
           <button type="button" class="logi-advisor-header-btn" id="logiAdvisorDockToggle"></button>
-          <button type="button" class="logi-advisor-close" data-close="1" aria-label="Close">×</button>
+          <button type="button" class="logi-advisor-close" data-close="1" aria-label="${escapeHtml(t('logi.ui.close'))}">×</button>
         </div>
       </header>
       <div class="logi-advisor-quick-section" id="logiAdvisorQuickSection">
@@ -1339,39 +1158,22 @@ export function isLogiAdvisorButtonVisible() {
   return Boolean(btnEl && !btnEl.hidden);
 }
 
+/**
+ * Whether Logi may be opened right now (last aiAdvisor:getConfig: enabled + operational).
+ * Host pages can use it to decide whether to show their own Logi entry points.
+ * @returns {boolean}
+ */
+export function isLogiAdvisorAvailable() {
+  return logiAvailability.available;
+}
+
 async function loadPanelLayout() {
-  try {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      const bag = await chrome.storage.local.get(LOGI_PANEL_LAYOUT_KEY);
-      const raw = bag[LOGI_PANEL_LAYOUT_KEY];
-      if (raw && typeof raw === 'object') {
-        const mode = raw.mode === 'float' ? 'float' : 'docked';
-        const width = clampPanelWidth(Number(raw.width) || LOGI_PANEL_WIDTH_DEFAULT);
-        panelLayout = { mode, width };
-      }
-    }
-  } catch {
-    /* ignore */
-  }
+  const stored = await readPanelLayout();
+  if (stored) panelLayout = stored;
 }
 
 async function savePanelLayout() {
-  try {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      await chrome.storage.local.set({ [LOGI_PANEL_LAYOUT_KEY]: { ...panelLayout } });
-    }
-  } catch {
-    /* ignore */
-  }
-}
-
-/**
- * @param {number} width
- */
-function clampPanelWidth(width) {
-  const n = Number(width);
-  if (!Number.isFinite(n)) return LOGI_PANEL_WIDTH_DEFAULT;
-  return Math.min(LOGI_PANEL_WIDTH_MAX, Math.max(LOGI_PANEL_WIDTH_MIN, Math.round(n)));
+  await writePanelLayout(panelLayout);
 }
 
 /**
@@ -1648,28 +1450,6 @@ function isGreetingOnlyChat(sessionMessages) {
   return !sessionMessages.some((m) => m.role === 'user');
 }
 
-async function readPrivacyAck() {
-  try {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      const bag = await chrome.storage.local.get(LOGI_PRIVACY_ACK_KEY);
-      return bag[LOGI_PRIVACY_ACK_KEY] === true;
-    }
-  } catch {
-    /* ignore */
-  }
-  return false;
-}
-
-async function writePrivacyAck(acked) {
-  try {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      await chrome.storage.local.set({ [LOGI_PRIVACY_ACK_KEY]: Boolean(acked) });
-    }
-  } catch {
-    /* ignore */
-  }
-}
-
 /**
  * @param {HTMLElement} modal
  */
@@ -1717,6 +1497,11 @@ async function persistSession(modal, sessionKey) {
  */
 async function openLogiModal(ctx) {
   await refreshConfig();
+  // Gate: no entitlement / disabled / not operational => render nothing at all.
+  if (!logiAvailability.available) {
+    if (modalEl) modalEl.hidden = true;
+    return;
+  }
   const modal = ensureModal();
   modal.removeAttribute('aria-hidden');
   closeQuickActionEditModal();
@@ -1860,25 +1645,6 @@ function isLogiWelcomeGreeting(content) {
     raw === 'Hola, soy Logi. Puedo ayudarte a entender errores, SOQL, límites y el flujo de este log.' ||
     raw === "Hi, I'm Logi. I can help you understand errors, SOQL, limits, and the flow of this log."
   );
-}
-
-function readQuickActionsCollapsed() {
-  try {
-    return localStorage.getItem(QUICK_ACTIONS_COLLAPSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * @param {boolean} collapsed
- */
-function writeQuickActionsCollapsed(collapsed) {
-  try {
-    localStorage.setItem(QUICK_ACTIONS_COLLAPSED_KEY, collapsed ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
 }
 
 /**
@@ -2090,7 +1856,7 @@ function ensureQuickActionEditModal() {
     <div class="logi-advisor-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="logiQuickActionEditTitle">
       <header class="logi-advisor-edit-header">
         <h3 id="logiQuickActionEditTitle"></h3>
-        <button type="button" class="logi-advisor-close" data-close-edit="1" aria-label="Close">×</button>
+        <button type="button" class="logi-advisor-close" data-close-edit="1" aria-label="${escapeHtml(t('logi.ui.closeEdit'))}">×</button>
       </header>
       <p class="logi-advisor-edit-hint" id="logiQuickActionEditHint"></p>
       <label class="logi-advisor-edit-label-row" id="logiQuickActionEditLabelRow" hidden>
@@ -2288,73 +2054,6 @@ function getQuickActionLabels() {
 }
 
 /**
- * @param {ChatMessage} message
- */
-function renderUserMessageHtml(message) {
-  const actionId = message.quickActionId;
-  if (actionId && QUICK_ACTION_META[actionId]) {
-    const meta = QUICK_ACTION_META[actionId];
-    const label = getQuickActionLabels()[actionId] || actionId;
-    return `<div class="logi-advisor-msg logi-advisor-msg--user logi-advisor-msg--quick-action">
-      <div class="logi-advisor-msg-body logi-advisor-msg-body--quick-action logi-advisor-chip--${meta.tone}">
-        <em class="logi-advisor-quick-run">
-          <span class="logi-advisor-quick-run-prefix">${escapeHtml(t('apexLogViewer.logi.quickActionRan'))}</span>
-          <span class="logi-advisor-quick-run-icon" aria-hidden="true">${meta.icon}</span>
-          <span class="logi-advisor-quick-run-label">${escapeHtml(label)}</span>
-        </em>
-      </div>
-    </div>`;
-  }
-
-  const lineRef = normalizeLineRef(message.lineRef);
-  const quoteRef = normalizeQuoteRef(message.quoteRef);
-  const summaryRef = normalizeSummaryRef(message.summaryRef);
-  if (lineRef || quoteRef || summaryRef) {
-    const note = String(message.displayText || '').trim();
-    const badges = [];
-    if (summaryRef) {
-      badges.push(
-        `<span class="logi-advisor-line-badge logi-advisor-line-badge--msg logi-advisor-summary-badge">${escapeHtml(formatSummaryBadgeLabel(summaryRef.content))}</span>`
-      );
-    }
-    if (lineRef) {
-      badges.push(
-        `<span class="logi-advisor-line-badge logi-advisor-line-badge--msg">${escapeHtml(formatLineRefBadgeLabel(lineRef))}</span>`
-      );
-    }
-    if (quoteRef) {
-      badges.push(
-        `<span class="logi-advisor-line-badge logi-advisor-line-badge--msg logi-advisor-quote-badge">${escapeHtml(formatQuoteBadgeLabel(quoteRef.content))}</span>`
-      );
-    }
-    return `<div class="logi-advisor-msg logi-advisor-msg--user logi-advisor-msg--line-ref">
-      <div class="logi-advisor-msg-body logi-advisor-msg-body--line-ref">
-        ${badges.join('')}
-        ${note ? `<span class="logi-advisor-line-note">${escapeHtml(note)}</span>` : ''}
-      </div>
-    </div>`;
-  }
-
-  return `<div class="logi-advisor-msg logi-advisor-msg--user"><div class="logi-advisor-msg-body">${escapeHtml(message.content || '')}</div></div>`;
-}
-
-/**
- * @param {unknown} raw
- * @returns {Record<string, unknown>}
- */
-function parseToolArguments(raw) {
-  if (!raw || typeof raw !== 'string') return {};
-  try {
-    const value = JSON.parse(raw);
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? /** @type {Record<string, unknown>} */ (value)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-/**
  * Una traza breve, desplegable y segura. Enseñamos la operación que Logi ha
  * realizado, no argumentos en bruto, respuestas de herramientas ni razonamiento
  * interno del modelo.
@@ -2412,8 +2111,7 @@ function renderMessages(modal) {
   const parsed = modal._ctx?.getParsed?.() || null;
   const greetingOnly = isGreetingOnlyChat(sessionMessages);
   const copyLabel = t('apexLogViewer.logi.copy');
-  const regenerateLabel = t('apexLogViewer.logi.regenerate');
-  const quoteLabel = t('apexLogViewer.logi.quote');
+  const viewDeps = getMessageViewDeps();
 
   /** @type {number} */
   let lastVisibleAssistantIndex = -1;
@@ -2430,7 +2128,7 @@ function renderMessages(modal) {
   mount.innerHTML = sessionMessages
     .map((m, idx) => {
       if (m.role === 'user') {
-        return renderUserMessageHtml(m);
+        return buildUserMessageHtml(m, viewDeps);
       }
       if (m.role === 'assistant') {
         // Las actividades son un estado temporal del turno activo. No deben
@@ -2441,35 +2139,16 @@ function renderMessages(modal) {
         if (isLogiWelcomeGreeting(m.content || '')) return toolTrace;
         const bodyHtml = formatAssistantHtml(m.content || '', modal);
         if (!isVisibleAssistantContent(m.content || '') || !bodyHtml.trim()) return toolTrace;
-        const actions = `<div class="logi-advisor-msg-actions">
-          <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="copy" data-msg-index="${idx}">${escapeHtml(copyLabel)}</button>
-          <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="regenerate" data-msg-index="${idx}">${escapeHtml(regenerateLabel)}</button>
-          <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="quote" data-msg-index="${idx}">${escapeHtml(quoteLabel)}</button>
-        </div>`;
-        let followUps = '';
+        const actionsHtml = buildAssistantActionsHtml(idx, viewDeps);
+        let followUpsHtml = '';
         if (!showThinking && idx === lastVisibleAssistantIndex && !greetingOnly) {
           const ids = getFollowUpActionIds(m.content || '', parsed);
-          if (ids.length) {
-            followUps = `<div class="logi-advisor-followup-chips">
-              <span class="logi-advisor-suggest-label">${escapeHtml(t('apexLogViewer.logi.followUpTitle'))}</span>
-              ${ids
-                .map(
-                  (id) =>
-                    `<button type="button" class="logi-advisor-suggest-chip" data-logi-suggest-action="${escapeHtml(id)}">${escapeHtml(getSuggestChipLabel(id, 'followUp'))}</button>`
-                )
-                .join('')}
-            </div>`;
-          }
+          followUpsHtml = buildFollowUpChipsHtml(
+            ids.map((id) => ({ id, label: getSuggestChipLabel(id, 'followUp') })),
+            t('apexLogViewer.logi.followUpTitle')
+          );
         }
-        return `${toolTrace}<div class="logi-advisor-msg logi-advisor-msg--assistant">
-          <span class="logi-advisor-msg-avatar">${LOGI_AVATAR_SVG}</span>
-          <div class="logi-advisor-msg-wrap">
-            <span class="logi-advisor-msg-name">Logi</span>
-            <div class="logi-advisor-msg-body logi-advisor-msg-body--md">${bodyHtml}</div>
-            ${actions}
-            ${followUps}
-          </div>
-        </div>`;
+        return buildAssistantMessageHtml({ bodyHtml, toolTrace, actionsHtml, followUpsHtml }, viewDeps);
       }
       if (m.role === 'system') {
         return `<div class="logi-advisor-msg logi-advisor-msg--system">${escapeHtml(m.content || '')}</div>`;
@@ -2483,17 +2162,16 @@ function renderMessages(modal) {
     if (ids.length) {
       mount.insertAdjacentHTML(
         'beforeend',
-        `<div class="logi-advisor-suggest-chips" id="logiAdvisorEmptySuggest">
-          <span class="logi-advisor-suggest-label">${escapeHtml(t('apexLogViewer.logi.emptySuggestTitle'))}</span>
-          ${ids
-            .map(
-              (id) =>
-                `<button type="button" class="logi-advisor-suggest-chip" data-logi-suggest-action="${escapeHtml(id)}">${escapeHtml(getSuggestChipLabel(id, 'empty'))}</button>`
-            )
-            .join('')}
-        </div>`
+        buildEmptySuggestHtml(
+          ids.map((id) => ({ id, label: getSuggestChipLabel(id, 'empty') })),
+          t('apexLogViewer.logi.emptySuggestTitle')
+        )
       );
     }
+  }
+
+  if (rt?.toolsSupported === false && !showThinking && sessionMessages.some((m) => m.role === 'assistant')) {
+    mount.insertAdjacentHTML('beforeend', buildToolsUnsupportedNoticeHtml(viewDeps));
   }
 
   mount.querySelectorAll('.logi-md-pre-copy').forEach((btn) => {
@@ -2502,7 +2180,7 @@ function renderMessages(modal) {
   });
 
   if (showThinking) {
-    mount.insertAdjacentHTML('beforeend', getThinkingBubbleHtml());
+    mount.insertAdjacentHTML('beforeend', buildThinkingBubbleHtml(getMessageViewDeps()));
     ensureThinkingRotation(modal, getThinkingDeps());
   } else {
     stopThinkingRotation();
@@ -2542,13 +2220,6 @@ function syncBusyUi(modal) {
 function formatAssistantHtml(text, modal) {
   const instanceUrl = modal?._ctx?.payload?.instanceUrl || '';
   return renderLogiMarkdown(text, { instanceUrl });
-}
-
-/**
- * @param {string} text
- */
-function stripInvisibleChars(text) {
-  return String(text || '').replace(/[\u200B-\u200D\uFEFF]/g, '');
 }
 
 /**
@@ -2929,69 +2600,13 @@ async function onSendFromInput() {
 }
 
 /**
- * Chat via streaming port when available; falls back to one-shot bg message.
+ * Chat via the streaming port when available; falls back to a one-shot bg message.
+ * (Implementation lives in logiTransport.js.)
  * @param {object} payload
  * @param {{ onDelta?: (text: string) => void }} [hooks]
  */
 function requestLogiChat(payload, hooks = {}) {
-  const onDelta = typeof hooks.onDelta === 'function' ? hooks.onDelta : null;
-  if (!onDelta || typeof chrome === 'undefined' || !chrome.runtime?.connect) {
-    return bg({ type: 'aiAdvisor:chat', ...payload });
-  }
-
-  return new Promise((resolve) => {
-    let settled = false;
-    /** @type {chrome.runtime.Port | null} */
-    let port = null;
-    const finish = (res) => {
-      if (settled) return;
-      settled = true;
-      try {
-        port?.disconnect();
-      } catch {
-        /* ignore */
-      }
-      resolve(res);
-    };
-
-    try {
-      port = chrome.runtime.connect({ name: 'logi-chat-stream' });
-    } catch {
-      void bg({ type: 'aiAdvisor:chat', ...payload }).then(finish);
-      return;
-    }
-
-    port.onMessage.addListener((msg) => {
-      if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'delta' && typeof msg.text === 'string') {
-        onDelta(msg.text);
-        return;
-      }
-      if (msg.type === 'done') {
-        finish(msg.result || { ok: false, reason: 'LLM_ERROR' });
-        return;
-      }
-      if (msg.type === 'error') {
-        finish({
-          ok: false,
-          reason: msg.reason || 'LLM_ERROR',
-          error: msg.error || 'LLM_ERROR'
-        });
-      }
-    });
-
-    port.onDisconnect.addListener(() => {
-      if (settled) return;
-      // Port died mid-stream — fall back to non-streaming chat.
-      void bg({ type: 'aiAdvisor:chat', ...payload }).then(finish);
-    });
-
-    try {
-      port.postMessage({ type: 'aiAdvisor:chatStream', payload });
-    } catch {
-      void bg({ type: 'aiAdvisor:chat', ...payload }).then(finish);
-    }
-  });
+  return requestLogiChatTransport(payload, hooks, { bg });
 }
 
 /**
@@ -3024,26 +2639,47 @@ function appendStreamDelta(modal, sessionKey, delta) {
     stopThinkingRotation();
     bubble = document.createElement('div');
     bubble.className = 'logi-advisor-msg logi-advisor-msg--assistant logi-advisor-msg--streaming';
-    bubble.innerHTML = `
-      <span class="logi-advisor-msg-avatar">${LOGI_AVATAR_SVG}</span>
-      <div class="logi-advisor-msg-wrap">
-        <span class="logi-advisor-msg-name">Logi</span>
-        <div class="logi-advisor-msg-body logi-advisor-msg-body--md" data-stream-body="1"></div>
-      </div>`;
+    bubble.innerHTML = buildStreamingBubbleHtml(getMessageViewDeps());
     mount.appendChild(bubble);
   }
 
   const body = bubble.querySelector('[data-stream-body]');
   if (!body) return;
+  // The raw text is updated on every delta (nothing is lost); the markdown render is
+  // coalesced to one per animation frame. The final render stays exact: runChatTurn
+  // calls clearStreamBubble() (which drops the pending frame) and then renders the
+  // finished message through renderMessages().
   body.dataset.raw = next;
-  body.innerHTML = formatAssistantHtml(visible, modal);
-  mount.scrollTop = mount.scrollHeight;
+  const scheduler = getStreamScheduler(modal);
+  if (!body.firstChild) {
+    // First visible chunk: paint right away so the new bubble is never an empty box.
+    scheduler.flush();
+  } else {
+    scheduler.schedule();
+  }
+}
+
+/** @param {HTMLElement} modal */
+function getStreamScheduler(modal) {
+  if (modal._logiStreamScheduler) return modal._logiStreamScheduler;
+  modal._logiStreamScheduler = createStreamRenderScheduler({
+    render: () => {
+      const body = modal.querySelector('.logi-advisor-msg--streaming [data-stream-body]');
+      const mountEl = modal.querySelector('#logiAdvisorMessages');
+      if (!body || !mountEl) return;
+      const raw = String(body.dataset.raw || modal._logiStreamRaw || '');
+      body.innerHTML = formatAssistantHtml(getVisibleAssistantContent(raw), modal);
+      mountEl.scrollTop = mountEl.scrollHeight;
+    }
+  });
+  return modal._logiStreamScheduler;
 }
 
 /**
  * @param {HTMLElement} modal
  */
 function clearStreamBubble(modal) {
+  modal?._logiStreamScheduler?.cancel();
   if (modal) modal._logiStreamRaw = '';
   modal?.querySelector('.logi-advisor-msg--streaming')?.remove();
 }
@@ -3114,7 +2750,7 @@ async function runChatTurn(modal, sessionKey, requestId, turnId) {
       clearTurnTimeout(sessionKey);
     }
     appendAssistantMessageForSession(
-      mapErrorReason(reason, res?.error),
+      mapErrorReason(reason, res?.error, res?.errorKey),
       modal,
       sessionKey
     );
@@ -3216,7 +2852,7 @@ async function processLlmResponse(res, modal, sessionKey, ctx, parsed, raw, payl
         clearTurnTimeout(sessionKey);
       }
       appendAssistantMessageForSession(
-        mapErrorReason(followUp?.reason, followUp?.error),
+        mapErrorReason(followUp?.reason, followUp?.error, followUp?.errorKey),
         modal,
         sessionKey
       );
@@ -3265,34 +2901,15 @@ function inferBridgeFailureReason(res) {
 }
 
 /**
+ * User-visible text for a failed turn. Reasons map to i18n keys through core's
+ * `mapLogiErrorToI18nKey`; the raw (English) backend string is never shown.
  * @param {string} [reason]
- * @param {string} [error]
+ * @param {string} [error] hint for the mapper only
+ * @param {string} [errorKey] key already mapped by the service worker
  */
-function mapErrorReason(reason, error) {
-  const map = {
-    LOGI_DISABLED: 'apexLogViewer.logi.error.disabled',
-    TELEMETRY_REQUIRED: 'apexLogViewer.logi.error.telemetry',
-    MAX_ITERATIONS: 'apexLogViewer.logi.error.maxIterations',
-    MAX_CHATS_USER: 'apexLogViewer.logi.error.maxChatsUser',
-    MAX_CHATS_DAY: 'apexLogViewer.logi.error.maxChatsDay',
-    MAX_CHATS_MONTH: 'apexLogViewer.logi.error.maxChatsMonth',
-    LLM_PROXY_BLOCKED: 'apexLogViewer.logi.error.proxyBlocked',
-    LLM_TIMEOUT: 'apexLogViewer.logi.error.timeout',
-    LLM_NETWORK: 'apexLogViewer.logi.error.network',
-    CANCELLED: 'apexLogViewer.logi.cancelled',
-    LLM_ERROR: 'apexLogViewer.logi.error.llm'
-  };
-  const key = map[reason] || 'apexLogViewer.logi.error.generic';
-  let base = t(key);
-  if ((reason === 'TELEMETRY_REQUIRED' || reason === 'LLM_PROXY_BLOCKED') && typeof chrome !== 'undefined') {
-    const settingsUrl = getLogiSettingsUrl();
-    const linkLabel = t('apexLogViewer.logi.error.openSettings');
-    base = `${base} [${linkLabel}](${settingsUrl})`;
-  }
-  if ((reason === 'LLM_ERROR' || reason === 'LLM_NETWORK') && error) {
-    return `${base} (${error})`;
-  }
-  return base;
+function mapErrorReason(reason, error, errorKey) {
+  const settingsUrl = typeof chrome !== 'undefined' ? getLogiSettingsUrl() : '';
+  return buildLogiErrorMessage({ reason, error, errorKey }, { t, settingsUrl });
 }
 
 function getLogiSettingsUrl() {
@@ -3324,8 +2941,8 @@ function buildLogContextForModal(modal, parsed, payload, sessionKey) {
   const withComparison = comparison && typeof comparison === 'object' ? { ...base, ...comparison } : base;
   if (!summary || !rt.isNewChat) return withComparison;
   const lang = getPromptLang(rt.messages);
-  const header =
-    lang === 'en' ? 'Prior Logi summary (user opened chat from resume):' : 'Resumen previo de Logi (el usuario abrió el chat desde el resumen):';
+  // Model-facing header: follows the chat language and lives in the i18n catalogue.
+  const header = tForLang(lang, 'logi.ui.contextHeader.resume');
   return { ...withComparison, resumeSummary: `${header}\n${summary}` };
 }
 
@@ -3345,7 +2962,10 @@ async function runQuickAction(modal, actionId) {
 function exportCurrentChat(modal) {
   const rt = getModalRuntime(modal);
   if (!rt?.messages?.length) return;
-  const plain = exportChatAsPlainText(rt.messages);
+  const plain = exportChatAsPlainText(rt.messages, {
+    userLabel: t('logi.ui.export.userLabel'),
+    assistantLabel: getPersonaName()
+  });
   if (plain && navigator.clipboard?.writeText) {
     void navigator.clipboard.writeText(plain);
   }

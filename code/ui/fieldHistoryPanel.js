@@ -716,3 +716,18 @@ export function setupFieldHistoryPanel() {
   void ensureDefaultDateRange().then(updateFilterActionState);
   renderTrackedFields();
 }
+
+/**
+ * Read-only snapshot for Logi: the history rows the user is looking at (after the client filters).
+ * @returns {{ orgId: string, objectApiName: string, recordId: string, trackedFields: Array<{ apiName: string, label: string }>, rows: Array<Record<string, any>> }}
+ */
+export function getFieldHistoryLogiState() {
+  const { recordId } = getFilterElements();
+  return {
+    orgId: String(state.leftOrgId || ''),
+    objectApiName: String(historyContext?.objectApiName || ''),
+    recordId: String(recordId?.value || '').trim(),
+    trackedFields: Array.isArray(historyContext?.trackedFields) ? historyContext.trackedFields : [],
+    rows: applyClientFilters(lastRows)
+  };
+}

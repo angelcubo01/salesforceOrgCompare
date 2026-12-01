@@ -1609,3 +1609,41 @@ export function refreshLightningQuickEditPersistenceUi() {
   updateEditorActionButtons();
   updateCurrentFileDisplay();
 }
+
+/**
+ * Read-only snapshot for Logi: the files of the open LWC / Aura bundle as they are in the editor
+ * and, when the user came back from a deploy / validation, a reference to it (`deployRef`).
+ * @returns {{ kind: 'lwc' | 'aura', orgId: string, name: string, activeFileName: string, files: Array<{ fileName: string, content: string }>, deployRef: { orgId: string, asyncId: string, checkOnly: boolean, draftFiles: Array<{ fileName: string, content: string }> } | null } | null}
+ */
+export function getLightningQuickEditLogiState() {
+  if (!bundleState || bundleState.files.size === 0) return null;
+  const tab = getActiveTab();
+  if (tab && isTabContentBlockedByAuth(tab, 'bundle')) return null;
+  persistActiveEditorContent();
+  const files = sortFileNames([...bundleState.files.keys()]).map((fileName) => ({
+    fileName,
+    content: String(bundleState.files.get(fileName)?.content ?? '')
+  }));
+  const ctx = getReturnContext();
+  const draft = ctx?.tool === 'LightningQuickEdit' ? ctx.draft : null;
+  const sameComponent = !!draft && String(draft.bundleName) === String(bundleState.bundleName);
+  return {
+    kind: bundleState.artifactType === 'Aura' ? 'aura' : 'lwc',
+    orgId: String(bundleState.sourceOrgId || editorSession.orgId || state.leftOrgId || ''),
+    name: String(bundleState.bundleName || ''),
+    activeFileName: String(bundleState.activeFileName || ''),
+    files,
+    deployRef:
+      sameComponent && ctx?.asyncId
+        ? {
+            orgId: String(ctx.orgId || ''),
+            asyncId: String(ctx.asyncId),
+            checkOnly: !!ctx.checkOnly,
+            draftFiles: (Array.isArray(draft.files) ? draft.files : []).map((file) => ({
+              fileName: String(file.fileName || ''),
+              content: String(file.content ?? '')
+            }))
+          }
+        : null
+  };
+}

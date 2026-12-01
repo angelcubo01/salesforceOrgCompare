@@ -3810,3 +3810,87 @@ function shouldStopPollingAfterRuns(runs, storedJobs = []) {
   }
   return true;
 }
+
+// ── Logi (estado estructurado) ───────────────────────────────────────────────────────────
+
+/**
+ * Run que Logi analiza: el run expandido en el hub o, si no hay ninguno, el primero terminado
+ * con fallos del último poll.
+ * @returns {{ orgId: string, jobId: string } | null}
+ */
+function resolveLogiTargetRun() {
+  const expanded = parseRunExpandKey(expandedRunKey);
+  if (expanded?.orgId && expanded?.jobId) return expanded;
+  const polls = lastPollResult?.pollsByOrgId || {};
+  let fallback = null;
+  for (const [orgId, poll] of Object.entries(polls)) {
+    if (!poll?.ok) continue;
+    for (const run of poll.runs || []) {
+      if (!run?.job || !isApexTestTerminalJobStatus(run.job.Status)) continue;
+      const jobId = String(run.job.Id || run.canonicalJobId || run.jobId || '');
+      if (!jobId) continue;
+      if (apexTestRunHasFailures(run.outcomeCounts, run.job)) return { orgId, jobId };
+      if (!fallback) fallback = { orgId, jobId };
+    }
+  }
+  return fallback;
+}
+
+/**
+ * Estado estructurado para Logi: resultados `ApexTestResult` (mensaje + stack + método) del run
+ * expandido o del último run con fallos. Opcionalmente trae el código de la clase de test que
+ * falla (`withSource`) y la clase con menos cobertura (`withCoverage`), solo lecturas.
+ * @param {{ withSource?: boolean, withCoverage?: boolean }} [opts]
+ */
+export async function getApexTestsLogiState(opts = {}) {
+  const empty = { orgId: String(state.leftOrgId || ''), jobId: '', methods: [], failures: [], source: null, coverage: null };
+  const target = resolveLogiTargetRun();
+  if (!target) return empty;
+  const { orgId, jobId } = target;
+  const methodsRes = await loadRunMethods(orgId, jobId);
+  let methods = Array.isArray(methodsRes.rows) ? methodsRes.rows : [];
+  if (methods.length) methods = await enrichMethodsWithStackTraces(orgId, jobId, methods, { terminal: true });
+  const failuresRes = await loadFailures(orgId, jobId);
+  const failures = Array.isArray(failuresRes.rows) ? failuresRes.rows : [];
+  const result = { orgId, jobId, methods, failures, source: null, coverage: null };
+
+  if (opts.withSource) {
+    const first = (failures.length ? failures : methods.filter((r) => isFailedApexTestOutcome(r.Outcome)))[0];
+    const className = first ? apexClassNameFromResult(first) : '';
+    if (className && className !== '—') {
+      const res = await bg({ type: 'apexTests:getTestClassSource', orgId, className });
+      if (res?.ok && res.body) result.source = { className: String(res.name || className), body: String(res.body) };
+    }
+  }
+
+  if (opts.withCoverage) {
+    const testClasses = new Set(methods.map((r) => apexClassNameFromResult(r)).filter((n) => n && n !== '—'));
+    const covRes = await bg({ type: 'apexTests:getRunCoverage', orgId, jobId, minCoveragePercent: 0 });
+    const candidates = (covRes?.ok ? covRes.classes || [] : [])
+      .filter((c) => c?.id && c.name && !testClasses.has(c.name) && Number(c.covered) < Number(c.total))
+      .sort((a, b) => a.percent - b.percent);
+    const worst = candidates[0];
+    if (worst) {
+      const lines = await bg({
+        type: 'apexTests:getCoverageLineView',
+        orgId,
+        jobId,
+        classOrTriggerId: worst.id,
+        className: worst.name
+      });
+      if (lines?.ok && Array.isArray(lines.uncoveredLines) && lines.uncoveredLines.length && lines.body) {
+        result.coverage = {
+          className: worst.name,
+          percent: worst.percent,
+          covered: worst.covered,
+          total: worst.total,
+          uncoveredLines: lines.uncoveredLines,
+          body: String(lines.body),
+          others: candidates.slice(1, 9).map((c) => ({ name: c.name, percent: c.percent })),
+          testClasses: [...testClasses]
+        };
+      }
+    }
+  }
+  return result;
+}

@@ -3,6 +3,8 @@
  * benign → descartar | operational → analytics | bug → $exception
  */
 
+import { extractLogiReasonCode, isLogiExpectedError } from './logi/logiErrors.js';
+
 /** @typedef {'benign' | 'operational' | 'bug'} ErrorTelemetryCategory */
 
 /** @param {unknown} error */
@@ -239,6 +241,14 @@ function hasSfocAppStack(error) {
  */
 export function classifyError(error, context = {}) {
   if (context.force_bug) return 'bug';
+  // Logi entitlement outcomes are EXPECTED, never bugs: a user outside the PostHog
+  // cohort (LogiEntitlementError / LOGI_NOT_ENTITLED) or with telemetry off is not an
+  // incident, and must not become an $exception. A transient "check unavailable" is
+  // operational (analytics only).
+  if (isLogiExpectedError(error) || isLogiExpectedError(String(context.reason || ''))) {
+    const code = extractLogiReasonCode(error) || extractLogiReasonCode(String(context.reason || ''));
+    return code === 'LOGI_ENTITLEMENT_UNAVAILABLE' ? 'operational' : 'benign';
+  }
   const hay = errorText(error, context);
   if (isBenignErrorText(hay, context)) return 'benign';
   if (isOperationalError(error, context)) return 'operational';

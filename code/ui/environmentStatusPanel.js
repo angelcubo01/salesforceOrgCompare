@@ -299,3 +299,17 @@ export async function refreshEnvironmentStatusPanel() {
 }
 export function setupEnvironmentStatusPanel() { document.getElementById('environmentStatusRefreshBtn')?.addEventListener('click', () => void runLoad()); document.querySelectorAll('[data-env-status-filter]').forEach((button) => button.addEventListener('click', () => { activeFilter = button.getAttribute('data-env-status-filter') || 'all'; syncFilters(); void renderTable(); })); syncFilters(); }
 export async function reloadEnvironmentStatusIfActive() { if (getSelectedArtifactType() === 'EnvironmentStatus') void runLoad(); }
+
+/**
+ * Estado estructurado para Logi: filas de Trust ya cargadas (`environmentStatus:getAll`) que el
+ * panel muestra (solo sesiones activas) y el detalle Trust de los entornos expandidos.
+ */
+export function getEnvironmentStatusLogiState() {
+  const rows = lastRows.filter(filterRow);
+  const details = {};
+  for (const id of expandedOrgIds) {
+    const detail = trustDetailCache.get(id);
+    if (detail) details[id] = detail;
+  }
+  return { rows, fetchedAt: lastFetchedAt, filter: activeFilter, details };
+}

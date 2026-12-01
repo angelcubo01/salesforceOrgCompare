@@ -1,0 +1,306 @@
+/*
+ * Logi framework UI: entry button/menu, "what will be sent" disclosure and insight card.
+ * Tokens come from shared/sfoc-design-system.css (--sfoc-*); every var() has a fallback so
+ * the same file works in Classic (no tokens), v2 dark and v2/standalone light themes.
+ * Dark is the default; light overrides live at the bottom under [data-ui-theme='light'].
+ */
+.logi-entry,
+.logi-insight,
+.logi-disclosure,
+.logi-consent,
+.logi-surface-host {
+  --logi-bg: var(--sfoc-color-surface, #111c2e);
+  --logi-bg-subtle: var(--sfoc-color-surface-subtle, #17243a);
+  --logi-bg-elevated: var(--sfoc-color-surface-elevated, #1d2c45);
+  --logi-border: var(--sfoc-color-border, #354760);
+  --logi-border-strong: var(--sfoc-color-border-strong, #4b607b);
+  --logi-text: var(--sfoc-color-text, #f3f6fb);
+  --logi-text-muted: var(--sfoc-color-text-secondary, #b7c3d4);
+  --logi-accent: var(--sfoc-color-info, #5eb4ff);
+  --logi-accent-soft: var(--sfoc-color-primary-soft, #163a5f);
+  --logi-focus: var(--sfoc-color-focus, #1b96ff);
+  --logi-ok: var(--sfoc-color-success, #45c65a);
+  --logi-warn: var(--sfoc-color-warning, #f9b642);
+  --logi-critical: var(--sfoc-color-danger, #fe5c5c);
+  --logi-radius: var(--sfoc-radius-md, 8px);
+  --logi-radius-sm: var(--sfoc-radius-sm, 4px);
+  --logi-font: var(--sfoc-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif);
+  --logi-mono: var(--sfoc-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  --logi-gap: var(--sfoc-space-3, 12px);
+  font-family: var(--logi-font);
+  color: var(--logi-text);
+}
+
+html[data-ui-theme='light'] .logi-entry,
+html[data-ui-theme='light'] .logi-insight,
+html[data-ui-theme='light'] .logi-disclosure,
+html[data-ui-theme='light'] .logi-consent,
+html[data-ui-theme='light'] .logi-surface-host {
+  --logi-bg: var(--sfoc-color-surface, #ffffff);
+  --logi-bg-subtle: var(--sfoc-color-surface-subtle, #f4f7fb);
+  --logi-bg-elevated: var(--sfoc-color-surface-elevated, #ffffff);
+  --logi-border: var(--sfoc-color-border, #cbd5e1);
+  --logi-border-strong: var(--sfoc-color-border-strong, #94a3b8);
+  --logi-text: var(--sfoc-color-text, #14202f);
+  --logi-text-muted: var(--sfoc-color-text-secondary, #475569);
+  --logi-accent: var(--sfoc-color-primary, #0b5cab);
+  --logi-accent-soft: var(--sfoc-color-primary-soft, #dbeafe);
+  --logi-ok: var(--sfoc-color-success, #1b7f3b);
+  --logi-warn: var(--sfoc-color-warning, #9a5b00);
+  --logi-critical: var(--sfoc-color-danger, #b3261e);
+}
+
+/* ---- Surface host (mount point inside a tool) ---- */
+.logi-surface-host {
+  display: flex;
+  flex-direction: column;
+  /* Children keep their own width: stretching the entry made the action menu (anchored
+     to its right edge) land at the far edge of the screen instead of under the button. */
+  align-items: flex-start;
+  gap: var(--logi-gap);
+  margin: 8px 0;
+  min-width: 0;
+}
+/* Result cards still use the whole row. */
+.logi-surface-host > .logi-surface-result { align-self: stretch; }
+.logi-surface-host[hidden] { display: none; }
+.logi-surface-result:empty { display: none; }
+
+/* ---- Entry button + action menu ---- */
+.logi-entry { position: relative; display: inline-flex; align-items: center; width: fit-content; max-width: 100%; }
+.logi-entry[hidden] { display: none; }
+.logi-entry-btn,
+.logi-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--sfoc-control-height-sm, 32px);
+  padding: 4px 12px;
+  border: 1px solid var(--logi-border-strong);
+  border-radius: var(--logi-radius);
+  background: var(--logi-bg-subtle);
+  color: var(--logi-text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background var(--sfoc-transition-fast, 120ms ease), border-color var(--sfoc-transition-fast, 120ms ease);
+}
+.logi-entry-btn { border-color: var(--logi-accent); background: var(--logi-accent-soft); }
+.logi-entry-btn:hover,
+.logi-btn:hover { border-color: var(--logi-accent); background: var(--logi-bg-elevated); }
+.logi-entry-btn:focus-visible,
+.logi-btn:focus-visible,
+.logi-icon-btn:focus-visible,
+.logi-menu-item:focus-visible,
+.logi-disclosure summary:focus-visible {
+  outline: 2px solid var(--logi-focus);
+  outline-offset: 2px;
+}
+.logi-entry-btn[aria-expanded='true'] { background: var(--logi-bg-elevated); }
+.logi-entry-btn[disabled],
+.logi-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+.logi-btn--ghost { background: transparent; border-color: var(--logi-border); color: var(--logi-text-muted); }
+.logi-btn--ghost:hover { color: var(--logi-text); }
+
+.logi-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: auto;
+  z-index: var(--sfoc-z-logi, 1502);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 260px;
+  max-width: 340px;
+  padding: 6px;
+  border: 1px solid var(--logi-border-strong);
+  border-radius: var(--logi-radius);
+  background: var(--logi-bg-elevated);
+  box-shadow: var(--sfoc-shadow-md, 0 8px 24px rgb(0 0 0 / 0.35));
+}
+.logi-menu[hidden] { display: none; }
+.logi-menu-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--logi-radius-sm);
+  background: transparent;
+  color: var(--logi-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.logi-menu-item:hover,
+.logi-menu-item[aria-selected='true'] { background: var(--logi-bg-subtle); }
+.logi-menu-item-label { font-size: 0.85rem; font-weight: 650; }
+.logi-menu-item-desc { color: var(--logi-text-muted); font-size: 0.75rem; line-height: 1.35; }
+
+/* Global entry (header): replaces the legacy #appLogiBtn and works in classic AND v2. */
+.logi-global-entry { margin: 0 4px; }
+.logi-global-entry .logi-entry-btn { min-height: 32px; }
+body[data-ui-mode='v2'] .logi-global-entry .logi-entry-btn {
+  width: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  justify-content: center;
+}
+body[data-ui-mode='v2'] .logi-global-entry .logi-entry-label { display: none; }
+@media (max-width: 760px) {
+  .logi-global-entry .logi-entry-label { display: none; }
+}
+/* The legacy toolbar button is never shown: the dynamic entry replaces it in both UI modes. */
+#appLogiBtn[hidden],
+#appLogiBtn.logi-legacy-hidden { display: none !important; }
+
+/* ---- Disclosure ("what will be sent") ---- */
+.logi-disclosure {
+  border: 1px solid var(--logi-border);
+  border-radius: var(--logi-radius);
+  background: var(--logi-bg);
+  padding: var(--logi-gap);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.logi-disclosure h3 { margin: 0; font-size: 0.95rem; }
+.logi-disclosure p { margin: 0; color: var(--logi-text-muted); font-size: 0.8rem; line-height: 1.4; }
+.logi-disclosure-action { color: var(--logi-text); font-weight: 650; }
+.logi-disclosure summary { cursor: pointer; font-size: 0.82rem; font-weight: 650; color: var(--logi-accent); }
+.logi-disclosure pre {
+  margin: 8px 0 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--logi-border);
+  border-radius: var(--logi-radius-sm);
+  background: var(--logi-bg-subtle);
+  color: var(--logi-text);
+  font: 0.75rem/1.45 var(--logi-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.logi-preview-toggle { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.logi-preview-toggle .logi-btn[aria-pressed='true'] { border-color: var(--logi-accent); background: var(--logi-accent-soft); color: var(--logi-text); }
+.logi-disclosure-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.logi-btn--primary { background: var(--logi-accent); border-color: var(--logi-accent); color: #fff; }
+html[data-ui-theme='light'] .logi-btn--primary { color: #fff; }
+.logi-btn--primary:hover { filter: brightness(1.08); background: var(--logi-accent); }
+.logi-consent { border-left: 3px solid var(--logi-warn); padding-left: 10px; }
+.logi-consent strong { font-size: 0.85rem; }
+
+/* ---- Insight card ---- */
+.logi-insight {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--logi-gap);
+  border: 1px solid var(--logi-border);
+  border-left-width: 4px;
+  border-radius: var(--logi-radius);
+  background: var(--logi-bg);
+  min-width: 0;
+}
+.logi-insight--ok { border-left-color: var(--logi-ok); }
+.logi-insight--info { border-left-color: var(--logi-accent); }
+.logi-insight--warn { border-left-color: var(--logi-warn); }
+.logi-insight--critical { border-left-color: var(--logi-critical); }
+.logi-insight--loading,
+.logi-insight--error { flex-direction: row; align-items: center; gap: 10px; }
+.logi-insight--error { border-left-color: var(--logi-critical); }
+.logi-insight-loading-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 0.82rem; }
+.logi-insight-loading-copy span { color: var(--logi-text-muted); }
+
+.logi-insight-head { display: flex; align-items: center; gap: 8px; }
+.logi-insight-brand { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 0.78rem; font-weight: 700; color: var(--logi-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.logi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--sfoc-radius-pill, 999px);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.logi-badge--ok { color: var(--logi-ok); }
+.logi-badge--info { color: var(--logi-accent); }
+.logi-badge--warn { color: var(--logi-warn); }
+.logi-badge--critical { color: var(--logi-critical); }
+.logi-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--logi-radius-sm);
+  background: transparent;
+  color: var(--logi-text-muted);
+  cursor: pointer;
+}
+.logi-icon-btn:hover { color: var(--logi-text); background: var(--logi-bg-subtle); }
+
+.logi-insight-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.logi-insight-headline { margin: 0; font-size: 1.02rem; line-height: 1.3; overflow-wrap: anywhere; }
+.logi-insight-findings { display: flex; flex-direction: column; gap: 8px; }
+.logi-finding { padding: 8px 10px; border: 1px solid var(--logi-border); border-radius: var(--logi-radius-sm); background: var(--logi-bg-subtle); }
+.logi-finding-title { margin: 0 0 2px; font-size: 0.86rem; }
+.logi-finding-detail { margin: 0; color: var(--logi-text); font-size: 0.82rem; line-height: 1.45; overflow-wrap: anywhere; }
+.logi-finding-evidence { margin: 4px 0 0; color: var(--logi-text-muted); font-size: 0.74rem; }
+.logi-finding-evidence code { font-family: var(--logi-mono); color: var(--logi-text); overflow-wrap: anywhere; }
+.logi-insight-note { margin: 0; color: var(--logi-text-muted); font-size: 0.78rem; }
+.logi-insight-md { display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; line-height: 1.5; overflow-wrap: anywhere; }
+.logi-insight-md p, .logi-insight-md h4, .logi-insight-md ul { margin: 0; }
+.logi-insight-list { padding-left: 18px; }
+.logi-insight-code {
+  margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--logi-border); border-radius: var(--logi-radius-sm);
+  background: var(--logi-bg-subtle); font: 0.76rem/1.45 var(--logi-mono); white-space: pre-wrap;
+}
+
+.logi-insight-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.logi-steps, .logi-insight-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.logi-btn--step { flex-direction: column; align-items: flex-start; gap: 0; padding: 5px 10px; text-align: left; }
+.logi-btn-kind { color: var(--logi-accent); font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; }
+.logi-btn-label { font-size: 0.8rem; }
+.logi-btn--apply { border-color: var(--logi-accent); }
+.logi-insight-foot { margin: 0; color: var(--logi-text-muted); font-size: 0.7rem; }
+
+@media (forced-colors: active) {
+  .logi-insight { border: 1px solid CanvasText; border-left-width: 4px; }
+  .logi-badge { forced-color-adjust: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logi-entry-btn, .logi-btn { transition: none; }
+  .logi-insight .sfoc-icon--spin { animation: none; }
+}
+
+/* ---- Health Monitor (standalone page with its own --hm-* palette) ---- */
+.hm-logi-host { display: inline-flex; align-items: center; margin-left: auto; }
+.hm-logi-host .logi-menu { right: 0; left: auto; }
+.hm-logi-result { width: min(1380px, calc(100% - 32px)); margin: 14px auto 0; }
+.hm-logi-result:empty { display: none; }
+html[data-sfoc-document='health-monitor'] .logi-entry,
+html[data-sfoc-document='health-monitor'] .logi-insight,
+html[data-sfoc-document='health-monitor'] .logi-disclosure,
+html[data-sfoc-document='health-monitor'] .logi-consent {
+  --logi-bg: var(--hm-panel, #0d1b2d);
+  --logi-bg-subtle: var(--hm-panel-2, #12243a);
+  --logi-bg-elevated: var(--hm-panel-2, #12243a);
+  --logi-border: var(--hm-border, #28425d);
+  --logi-border-strong: var(--hm-border, #28425d);
+  --logi-text: var(--hm-text, #e5edf8);
+  --logi-text-muted: var(--hm-muted, #91a5c0);
+  --logi-accent: var(--hm-accent, #05a9d8);
+  --logi-accent-soft: color-mix(in srgb, var(--hm-accent, #05a9d8) 18%, var(--hm-panel, #0d1b2d));
+  --logi-ok: var(--hm-good, #30d158);
+  --logi-warn: var(--hm-warn, #ffb340);
+  --logi-critical: var(--hm-bad, #ff6174);
+}
+/* Contrast: the primary button uses the accent as background, so keep its text dark on the light theme accent. */
+html[data-sfoc-document='health-monitor'] .logi-btn--primary { color: #04202b; }
+html[data-ui-theme='light'][data-sfoc-document='health-monitor'] .logi-btn--primary { color: #fff; }

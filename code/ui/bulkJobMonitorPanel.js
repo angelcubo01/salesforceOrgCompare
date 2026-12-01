@@ -29,6 +29,9 @@ function renderJob(job) {
 
 /** @type {{ bulkApiKind?: string, apiVersion?: string }} */
 let lastBulkContext = {};
+/** Loaded job and batches, kept in memory so Logi reads structured data, not the rendered JSON. */
+let lastJob = null;
+let lastBatches = [];
 
 function batchLabel(batch) {
   const kind = batch?.resultKind || batch?.id || '';
@@ -89,6 +92,8 @@ async function loadJob() {
     }
     renderJob(res.job);
     renderBatches(res.batches || []);
+    lastJob = res.job || null;
+    lastBatches = Array.isArray(res.batches) ? res.batches : [];
     lastBulkContext = {
       bulkApiKind: res.bulkApiKind || 'bulk1',
       apiVersion: res.apiVersion || ''
@@ -98,6 +103,8 @@ async function loadJob() {
   } catch (e) {
     renderJob(null);
     renderBatches([]);
+    lastJob = null;
+    lastBatches = [];
     void handleToolError(e, { artifact_type: 'BulkJobMonitor', phase: 'load' });
     void logToolUsage('BulkJobMonitor', 'load', { ok: false });
     showToast(String(e?.message || e), 'error');
@@ -148,7 +155,56 @@ export function setupBulkJobMonitorPanel() {
 export async function refreshBulkJobMonitorPanel() {
   if (getSelectedArtifactType() !== 'BulkJobMonitor') return;
   lastBulkContext = {};
+  lastJob = null;
+  lastBatches = [];
   renderJob(null);
   renderBatches([]);
   setStatus('');
+}
+
+/**
+ * Read-only snapshot for Logi: the loaded job and its batches (structured, not the rendered JSON).
+ * @returns {{ orgId: string, jobId: string, bulkApiKind: string, apiVersion: string, job: object | null, batches: object[] }}
+ */
+export function getBulkJobMonitorLogiState() {
+  return {
+    orgId: String(getOrgId() || ''),
+    jobId: String(lastJob?.id || document.getElementById('bulkJobIdInput')?.value?.trim() || ''),
+    bulkApiKind: String(lastBulkContext.bulkApiKind || ''),
+    apiVersion: String(lastBulkContext.apiVersion || ''),
+    job: lastJob,
+    batches: lastBatches
+  };
+}
+
+/**
+ * Downloads the result files that hold failed records so Logi can explain them. Read-only GETs
+ * through the same background handler as the "download result" button; nothing is written.
+ * @param {{ maxBatches?: number }} [opts]
+ * @returns {Promise<Array<{ batchId: string, text: string }>>}
+ */
+export async function fetchBulkFailedResultsForLogi(opts = {}) {
+  const orgId = getOrgId();
+  const jobId = String(lastJob?.id || '');
+  if (!orgId || !jobId) return [];
+  const kind = lastBulkContext.bulkApiKind || 'bulk1';
+  const targets =
+    kind === 'bulk2-ingest'
+      ? lastBatches.filter((b) => String(b?.id) === 'failedResults')
+      : kind === 'bulk2-query'
+        ? []
+        : lastBatches.filter((b) => Number(b?.numberRecordsFailed) > 0 || String(b?.state) === 'Failed');
+  const out = [];
+  for (const batch of targets.slice(0, Math.max(1, opts.maxBatches || 5))) {
+    const res = await bg({
+      type: 'bulkJob:getBatchResult',
+      orgId,
+      jobId,
+      batchId: String(batch.id || ''),
+      bulkApiKind: lastBulkContext.bulkApiKind,
+      apiVersion: lastBulkContext.apiVersion
+    });
+    if (res?.ok && res.text) out.push({ batchId: String(batch.id || ''), text: String(res.text) });
+  }
+  return out;
 }

@@ -2,6 +2,11 @@ import '../shared/installEarlyExceptionCapture.js';
 import { loadLang, getCurrentLang } from '../shared/i18n.js';
 import { loadExtensionSettings, applyUiThemeToDocument } from '../shared/extensionSettings.js';
 import { setupStandaloneCommandPalette } from '../shared/commandPaletteBridge.js';
+import { registerLogiSurface, getLogiSurface } from '../shared/logi/logiSurfaces.js';
+import { isLogiSurfaceAvailable } from '../shared/logi/logiGate.js';
+import { buildSurfaceEntry, installLogiMenuOutsideClick } from './ui/logiSurfaceRuntime.js';
+import { buildHealthMonitorContext } from './ui/logiSurfaceLogic.js';
+import { ensureWorkbenchIconSprite } from './workbench/iconRegistry.js';
 
 const COPY = {
   es: {
@@ -33,6 +38,40 @@ const root = document.getElementById('healthMonitorRoot');
 const $ = (selector) => document.querySelector(selector);
 function esc(value) { return String(value ?? '—').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]); }
 function message(payload) { return new Promise((resolve) => chrome.runtime.sendMessage(payload, (response) => resolve(response || { ok:false, error:chrome.runtime.lastError?.message || tr('requestFailed') }))); }
+const HEALTH_SURFACE_ID = 'logi.health-monitor';
+/** Structured section results (state.results), never the page text. Throws LOGI_NO_CONTEXT until a run completed. */
+function healthLogiContext() {
+  return buildHealthMonitorContext({ org: state.org, results: state.results, sections: SECTIONS });
+}
+async function setupHealthLogi() {
+  // Without entitlement (or with the remote surface flag off) NO Logi element exists on this page.
+  if (!(await isLogiSurfaceAvailable(HEALTH_SURFACE_ID))) return;
+  const toolbar = document.querySelector('.hm-toolbar');
+  if (!toolbar || document.getElementById('healthMonitorLogiHost')) return;
+  void ensureWorkbenchIconSprite();
+  const mount = document.createElement('span');
+  mount.id = 'healthMonitorLogiHost';
+  mount.className = 'hm-logi-host';
+  const resultHost = document.createElement('div');
+  resultHost.id = 'healthMonitorLogiResult';
+  resultHost.className = 'hm-logi-result logi-surface-result';
+  resultHost.setAttribute('aria-live', 'polite');
+  registerLogiSurface({
+    id: HEALTH_SURFACE_ID, toolId: 'HealthMonitor', panelId: 'healthMonitorRoot', dataClass: 'metadata',
+    actionIds: ['interpret_health', 'executive_summary'],
+    getMount: () => mount,
+    getContext: () => healthLogiContext(),
+    getOrgId: () => state.orgId || null
+  });
+  const surface = getLogiSurface(HEALTH_SURFACE_ID);
+  if (!surface) return;
+  const { wrap, hasActions } = buildSurfaceEntry(surface, resultHost, { iconSize: 16 });
+  if (!hasActions) return;
+  mount.appendChild(wrap);
+  toolbar.appendChild(mount);
+  toolbar.after(resultHost);
+  installLogiMenuOutsideClick();
+}
 function groupLabel(group) { return tr(group); }
 function sectionLabel(section) { return tr(section.title); }
 function uniqueGroups() { return ['all', ...new Set(SECTIONS.map((section) => section.group))]; }
@@ -262,4 +301,4 @@ $('#hmExportPdf')?.addEventListener('click', exportAnalysisPdfV2);
 function syncPdfExportButton() { const button = $('#hmExportPdf'); if (!button) return; button.hidden = !(state.results.size && !state.running); button.disabled = state.running; if (!button.disabled) button.textContent = pdfReportText('export'); }
 new MutationObserver(syncPdfExportButton).observe(root, { childList:true });
 setupStandaloneCommandPalette();
-void main().then(syncPdfExportButton);
+void main().then(() => { syncPdfExportButton(); void setupHealthLogi(); });

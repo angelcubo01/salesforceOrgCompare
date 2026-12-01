@@ -765,3 +765,43 @@ export async function refreshPermissionAccessPanel() {
   if (getSelectedArtifactType() !== 'PermissionAccess') return;
   resetPanel();
 }
+
+/**
+ * Structured state for Logi (no DOM): the queued (not yet applied) permission changes plus the
+ * loaded object/field matrix. Returns null when there is nothing queued and no resource selected.
+ * Logi never applies these changes; it only explains them.
+ * @returns {{
+ *   resource: object|null,
+ *   operations: Array<{ operationId: string, target: object, resource: object, current: object, final: object, status: string, error?: string }>,
+ *   matrix: { total: number, withAccess: number, holders: Array<{ type: string, name: string, label: string, granted: string[] }> } | null
+ * } | null}
+ */
+export function getPermissionAccessLogiState() {
+  if (!queue.size && !selectedResource) return null;
+  const resultById = new Map((lastResults || []).map((result) => [result.operationId, result]));
+  const operations = [...queue.values()].map((operation) => {
+    const result = resultById.get(operation.operationId) || buildPermissionPreview(operation, operation.baseline || {});
+    return {
+      operationId: operation.operationId,
+      target: { type: operation.target.type, name: operation.target.name, label: operation.target.label },
+      resource: { ...operation.resource },
+      current: result.current || operation.baseline || {},
+      final: result.final || {},
+      status: String(result.status || 'pending'),
+      ...(result.error ? { error: String(result.error) } : {})
+    };
+  });
+  let matrix = null;
+  if (selectedResource && matrixRows.length) {
+    const holders = matrixRows
+      .map((row) => ({
+        type: row.target.type,
+        name: row.target.name,
+        label: row.target.label || row.target.name,
+        granted: Object.entries(row.current || {}).filter(([, value]) => value === true).map(([key]) => key)
+      }))
+      .filter((holder) => holder.granted.length > 0);
+    matrix = { total: matrixRows.length, withAccess: holders.length, holders };
+  }
+  return { resource: selectedResource ? { ...selectedResource } : null, operations, matrix };
+}

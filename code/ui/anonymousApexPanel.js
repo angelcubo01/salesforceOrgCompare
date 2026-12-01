@@ -44,6 +44,11 @@ const anonWorkbench = new MonacoWorkbench({
   }
 });
 let lastAnonLogs = [];
+/**
+ * Última ejecución para Logi: script enviado y resultado por org (solo memoria).
+ * @type {{ script: string, at: number, results: object[] } | null}
+ */
+let lastAnonRun = null;
 let selectedSavedScriptId = '';
 let logPickerResolve = null;
 let sessionRestored = false;
@@ -874,9 +879,30 @@ async function runAnonymousApex() {
     } else {
       setExecStatus(t('anonymousApex.runOk'), 'success');
     }
+    lastAnonRun = {
+      script,
+      at: Date.now(),
+      results: Object.entries(resultsByOrg).map(([orgId, r]) => ({
+        orgId,
+        orgLabel: getOrgLabelById(orgId),
+        requestError: r?.requestError || '',
+        compiled: r?.compiled,
+        success: r?.success,
+        compileProblem: r?.compileProblem || '',
+        line: Number.isFinite(Number(r?.line)) ? Number(r.line) : null,
+        column: Number.isFinite(Number(r?.column)) ? Number(r.column) : null,
+        exceptionMessage: r?.exceptionMessage || '',
+        exceptionStackTrace: r?.exceptionStackTrace || ''
+      }))
+    };
     renderResult(resultsByOrg);
     void logAnonymousApexUsage(usageBase);
   } catch (e) {
+    lastAnonRun = {
+      script,
+      at: Date.now(),
+      results: [{ orgId: state.leftOrgId || '', orgLabel: getOrgLabelById(state.leftOrgId), requestError: String(e?.message || e) }]
+    };
     void handleToolError(e, { artifact_type: 'AnonymousApex', phase: 'execute' });
     setExecStatus(`${t('anonymousApex.runError')}\n${String(e?.message || e)}`, 'error');
     syncLogButtons({ visible: true, enabled: false });
@@ -1204,3 +1230,55 @@ export function refreshAnonymousApexEditorTheme() {
   }
 }
 
+
+// ── Logi (estado estructurado + aplicar al editor) ──────────────────────────────────────
+
+/**
+ * Estado estructurado para Logi: código del editor activo y resultado de la última ejecución
+ * (compileProblem/line/column/exceptionMessage/stack por org). Nunca el DOM ni el log de debug.
+ */
+export function getAnonymousApexLogiState() {
+  const tab = getActiveTab();
+  const editorCode = tab && anonWorkbench.hasTab(tab.id) ? anonWorkbench.getValue(tab.id) : anonWorkbench.getActiveValue();
+  return {
+    orgId: String(state.leftOrgId || ''),
+    compareMode: !!state.anonymousApexCompareMode,
+    editorCode: String(editorCode || ''),
+    lastRun: lastAnonRun ? { ...lastAnonRun, results: lastAnonRun.results.map((r) => ({ ...r })) } : null
+  };
+}
+
+/**
+ * Sustituye el código del editor activo (se puede deshacer con Ctrl+Z). No ejecuta ni guarda nada.
+ * Sin pestañas abiertas crea una nueva con el código propuesto.
+ */
+export async function applyAnonymousApexLogiCode(code) {
+  const value = String(code ?? '');
+  if (!value.trim()) return false;
+  const editor = await ensureEditor();
+  if (!editor) return false;
+  const tab = getActiveTab();
+  if (!tab || !anonWorkbench.hasTab(tab.id)) {
+    return !!(await createNewTab({ content: value }));
+  }
+  const model = editor.getModel();
+  try {
+    if (model && typeof editor.executeEdits === 'function') {
+      editor.pushUndoStop();
+      editor.executeEdits('logi', [{ range: model.getFullModelRange(), text: value, forceMoveMarkers: true }]);
+      editor.pushUndoStop();
+    } else {
+      anonWorkbench.setValue(tab.id, value);
+    }
+  } catch {
+    anonWorkbench.setValue(tab.id, value);
+  }
+  tab.content = value;
+  renderDocTabs();
+  try {
+    editor.focus();
+  } catch {
+    /* ignore */
+  }
+  return true;
+}

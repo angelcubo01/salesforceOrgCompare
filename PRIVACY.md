@@ -8,7 +8,14 @@ Salesforce Org Compare is a browser extension that helps you compare and work wi
 
 The extension communicates **only between your browser and Salesforce** for org operations (metadata retrieve, SOQL, DML, deploy, permission changes, user management, etc.). Salesforce org data is not routed through our servers for processing.
 
-**Exception — Logi AI advisor (optional, Beta):** When you use the Apex log AI advisor, log excerpts and chat messages you send are transmitted to **OpenRouter** (directly with your own API key, or via our Cloudflare Worker proxy for free-tier models). Beta access may require membership in a PostHog cohort identified by your installation ID (Settings → About). You can request access from [salesforceorgcompare.com/solicitar-acceso-logi](https://salesforceorgcompare.com/solicitar-acceso-logi/).
+**Exception — Logi AI assistant (optional, Beta, opt-in):** Logi never sends anything until you press one of its actions or send a chat message. Beta access may require membership in a PostHog cohort identified by your installation ID (Settings → About); you can request access from [salesforceorgcompare.com/solicitar-acceso-logi](https://salesforceorgcompare.com/solicitar-acceso-logi/). When you use Logi, the data described below is transmitted to **one** AI provider of your choice:
+
+- **Free mode:** through our Cloudflare Worker proxy (`sfoc-logi-proxy.angelpicadocuadrado.workers.dev`) to **OpenRouter**. The proxy does not store the content of your requests.
+- **Your own key (BYOK):** directly from your browser to **OpenAI** (`api.openai.com`), **Anthropic** (`api.anthropic.com`), **Google Gemini** (`generativelanguage.googleapis.com`), **OpenRouter** (`openrouter.ai`), or a **custom OpenAI-compatible endpoint that you enter yourself** (for example a company gateway or a local server such as Ollama on `localhost`). In this mode your data goes to that provider under its own terms and privacy policy; it does not pass through our servers.
+
+**What Logi sends, and only when you trigger it:** the action you chose (for example "explain this error") and the data of the tool you are using, reduced to what that action needs — for example an Apex debug-log excerpt, a SOQL query and its error, org limits, a deployment error list, a metadata diff, or permission names. Secrets such as session IDs, tokens and API keys are removed before sending. **Salesforce record values** (the rows of a query result, imported data, compared records, failed bulk records, event payloads) are **not sent** unless you explicitly confirm it for that session; when you do, the number of rows is capped and emails, phone numbers and IBANs are masked. Before every send, Logi shows **"What will be sent"** with the exact content. Logi never changes data in your org: anything it proposes (a query, a script, a manifest) is only placed in an editor for you to review and run yourself.
+
+You choose the provider and can delete your key and its permission at any time in **Settings → Logi**. Logi prompts and answers are **not** included in telemetry (see below).
 
 **Salesforce UI Integration (optional, Beta):** When you enable individual integrations in Settings, content scripts can add local SFOC controls to compatible Salesforce Setup and Lightning pages. They inspect only the URL and DOM needed to locate the supported table, row ID, Apex class reference, record ID, Setup path, or a configured Quick Link. The integration requires an opt-in master switch and individual capability toggles. Actions that access Salesforce data require a saved org and an active Salesforce session; the deployment source-link UI may be shown before a target org is selected. Page content is not sent to third parties by this feature.
 
@@ -35,13 +42,13 @@ The following may be stored in `chrome.storage.local` on your device:
 - Salesforce UI Integration settings, including enabled capabilities, Trace Flag filter preference, Setup Command Palette and View All Data & Editor shortcuts, and optional Quick Links
 - A **local audit trail** of sensitive actions (deploys, DML, REST writes, imports, Anonymous Apex, permission and user changes): action type, org Id, and identifiers/outcomes only, up to 500 entries. It never stores Salesforce error messages, record contents, or credentials.
 - **Deployment package archives** for deployments you launch from the extension, kept for up to 7 days (the three most recent), so coverage and executed tests can be reviewed against the original package. They contain the metadata you deployed.
-- Optional BYOK OpenRouter API keys for Logi (if you configure them)
+- Optional API keys and endpoint URLs for the Logi AI providers you configure (stored in plain text in this browser profile's extension storage; they are never sent to our servers; remove them in Settings → Logi)
 
 Apex debug-log contents opened in the Apex Log Viewer are handed to the viewer through the browser's **IndexedDB** on your device, which avoids size limits; they are not sent anywhere.
 
 Short-lived JWT session tokens for the Logi proxy may be stored in `chrome.storage.session` (cleared when the browser session ends). Legacy shared proxy tokens are no longer stored in the extension.
 
-This data stays on your device unless you explicitly export it or send it through Logi/OpenRouter as described above.
+This data stays on your device unless you explicitly export it or send it through Logi to the AI provider you chose, as described above.
 
 ## Telemetry and error reporting
 
@@ -54,6 +61,10 @@ Usage telemetry does **not** include Account, Contact, or other Salesforce recor
 ### Technical error reports (always on when PostHog is configured)
 
 Sanitized technical error reports (`$exception`) are sent to PostHog to improve stability **even when usage telemetry is disabled**. These reports exclude credentials, session tokens, and chat/log content; only error type, message, and truncated stack traces from extension code are included.
+
+### Logi usage telemetry
+
+If usage telemetry is enabled, Logi reports anonymous usage events to PostHog (EU): which tool and action was used, the provider and model name, token counts, latency, estimated cost and error codes. These events **never include prompts, answers, log text, queries or any Salesforce data**.
 
 ### Session replay
 
@@ -69,7 +80,26 @@ Session replay may be enabled remotely via PostHog feature flags for a subset of
 | `alarms` | Background refresh and scheduled tasks |
 | `notifications` | Optional status notifications |
 
-Host permissions include Salesforce domains, the project website, PostHog EU, the Logi proxy Worker (`sfoc-logi-proxy.angelpicadocuadrado.workers.dev`), OpenRouter (BYOK), and the Salesforce trust status API.
+### Host permissions
+
+| Host | Why |
+|------|-----|
+| Salesforce domains (`*.salesforce.com`, `*.force.com`, `*.salesforce-setup.com`, `*.visualforce.com`, `*.cloudforce.com`) | Call the Salesforce APIs with your own session and show the optional Salesforce UI integration |
+| `api.status.salesforce.com` | Read the public Salesforce Trust status |
+| `salesforceorgcompare.com` | Project website and Logi access requests |
+| `eu.i.posthog.com`, `eu.posthog.com` | Anonymous telemetry and error reports (EU) |
+| `sfoc-logi-proxy.angelpicadocuadrado.workers.dev` | Logi free mode proxy |
+| `openrouter.ai` | Logi with an OpenRouter key and model catalogue |
+
+### Optional host permissions (requested only when you ask for them)
+
+These are **not** granted at install. Chrome asks you, at the moment you save a provider in Settings → Logi, and the grant is limited to **the exact host you are adding**, never "all websites".
+
+| Host | Why |
+|------|-----|
+| `api.openai.com`, `api.anthropic.com`, `generativelanguage.googleapis.com` | Logi with your own OpenAI, Anthropic or Gemini key |
+| `localhost`, `127.0.0.1` | Logi with a local model server such as Ollama |
+| `https://*/*` (declared as optional) | Chrome only allows requesting at runtime a host that an optional pattern covers. It exists solely so you can add **your own OpenAI-compatible endpoint**; the extension requests only that endpoint's origin, and the permission is removed when you delete the provider. The extension never uses it to read other websites |
 
 ## Verification
 

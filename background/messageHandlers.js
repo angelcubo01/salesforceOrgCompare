@@ -464,6 +464,18 @@ import {
   isReadOnlySalesforceQuery
 } from './logi/apexLogAiAdvisor.js';
 import { slimQueryRecords } from '../shared/logi/apexLogAiContext.js';
+import { assertLogiEntitlement } from '../shared/logi/logiEntitlement.js';
+import { replyLogiFailure } from './logi/logiHandlerReply.js';
+import { loadLogiUserSettings, saveLogiUserSettings } from '../shared/logi/logiUserSettings.js';
+import { handleLogiRunAction } from './logi/logiRunAction.js';
+import {
+  deleteLogiProviderSetting,
+  getLogiProviderSettings,
+  listLogiProviderModels,
+  saveLogiProviderSetting,
+  sanitizeLogiProviderConfig,
+  testLogiProviderSetting
+} from './logi/logiProviderSettings.js';
 
 /**
  * @param {(response: object) => void} reply
@@ -492,6 +504,24 @@ function replyHandlerError(reply, e, ctx = {}) {
     });
   }
   reply({ ok: false, error: sanitizeUiError(e) });
+}
+
+/**
+ * Failure reply for `aiAdvisor:*` / `logi:*`: `{ ok:false, reason, error, errorKey }`.
+ * Only errors with no recognisable Logi reason are reported as bugs.
+ * @param {(response: object) => void} reply
+ * @param {unknown} e
+ * @param {string} [fallbackReason]
+ */
+function replyLogiHandlerError(reply, e, fallbackReason) {
+  replyLogiFailure(reply, e, {
+    fallbackReason,
+    report: (err) => {
+      const error = toError(err);
+      const ctx = { error_handled: 1, error_source: 'service_worker.handler', handler: 'logi', phase: 'logi' };
+      if (classifyError(error, ctx) === 'bug') void sendPosthogException(error, ctx);
+    }
+  });
 }
 
 function retrieveCancelledResponse() {
@@ -3713,7 +3743,7 @@ export function installMessageHandlers() {
             try {
               reply(await handleLogiAdvisorBootstrap(message));
             } catch (e) {
-              replyHandlerError(reply, e);
+              replyLogiHandlerError(reply, e);
             }
             break;
           }
@@ -3721,7 +3751,7 @@ export function installMessageHandlers() {
             try {
               reply(await handleLogiAdvisorGetConfig());
             } catch (e) {
-              replyHandlerError(reply, e);
+              replyLogiHandlerError(reply, e);
             }
             break;
           }
@@ -3729,7 +3759,7 @@ export function installMessageHandlers() {
             try {
               reply(await handleLogiAdvisorGetSessionIteration(message));
             } catch (e) {
-              replyHandlerError(reply, e);
+              replyLogiHandlerError(reply, e);
             }
             break;
           }
@@ -3737,7 +3767,7 @@ export function installMessageHandlers() {
             try {
               reply(await handleLogiAdvisorCheckUsageLimits());
             } catch (e) {
-              replyHandlerError(reply, e);
+              replyLogiHandlerError(reply, e);
             }
             break;
           }
@@ -3745,7 +3775,7 @@ export function installMessageHandlers() {
             try {
               reply(await handleLogiAdvisorChat(message));
             } catch (e) {
-              replyHandlerError(reply, e);
+              replyLogiHandlerError(reply, e);
             }
             break;
           }
@@ -3753,7 +3783,7 @@ export function installMessageHandlers() {
             try {
               reply(await handleLogiAdvisorSummarize(message));
             } catch (e) {
-              replyHandlerError(reply, e);
+              replyLogiHandlerError(reply, e);
             }
             break;
           }
@@ -3761,7 +3791,7 @@ export function installMessageHandlers() {
             try {
               reply(handleLogiAdvisorCancel(message));
             } catch (e) {
-              replyHandlerError(reply, e);
+              replyLogiHandlerError(reply, e);
             }
             break;
           }
@@ -3769,7 +3799,7 @@ export function installMessageHandlers() {
             try {
               reply(await handleLogiAdvisorSaveSettings(message));
             } catch (e) {
-              replyHandlerError(reply, e);
+              replyLogiHandlerError(reply, e);
             }
             break;
           }
@@ -3777,7 +3807,7 @@ export function installMessageHandlers() {
             try {
               reply(await handleLogiAdvisorTestByok(message));
             } catch (e) {
-              replyHandlerError(reply, e);
+              replyLogiHandlerError(reply, e);
             }
             break;
           }
@@ -3785,11 +3815,76 @@ export function installMessageHandlers() {
             try {
               reply(await handleLogiAdvisorGetModelPricing(message));
             } catch (e) {
-              replyHandlerError(reply, e);
+              replyLogiHandlerError(reply, e);
             }
             break;
           }
+          case 'logi:getSettings': {
+            try {
+              await assertLogiEntitlement();
+              reply({ ok: true, providers: (await getLogiProviderSettings()).map(sanitizeLogiProviderConfig) });
+            } catch (e) { replyLogiHandlerError(reply, e, 'LOGI_NOT_ENTITLED'); }
+            break;
+          }
+          case 'logi:openSurface': {
+            try {
+              await assertLogiEntitlement();
+              reply({ ok: true, surfaceId: String(message.surfaceId || '').slice(0, 80) });
+            } catch (e) { replyLogiHandlerError(reply, e, 'LOGI_NOT_ENTITLED'); }
+            break;
+          }
+          case 'logi:cancel': {
+            try { await assertLogiEntitlement(); reply(handleLogiAdvisorCancel(message)); }
+            catch (e) { replyLogiHandlerError(reply, e, 'LOGI_NOT_ENTITLED'); }
+            break;
+          }
+          case 'logi:saveProvider': {
+            try {
+              await assertLogiEntitlement();
+              reply({ ok: true, provider: await saveLogiProviderSetting(message.providerConfig) });
+            } catch (e) { replyLogiHandlerError(reply, e, 'LOGI_PROVIDER_SAVE_FAILED'); }
+            break;
+          }
+          case 'logi:deleteProvider': {
+            try {
+              await assertLogiEntitlement();
+              const providerId = String(message.providerId || '').trim();
+              const deleted = await deleteLogiProviderSetting(providerId);
+              // A deleted provider must not stay "active": chat would fail with PROVIDER_NOT_CONFIGURED.
+              const settings = await loadLogiUserSettings();
+              if (deleted && settings.logiProviderId === providerId) {
+                await saveLogiUserSettings({ logiProviderId: null, logiMode: 'free' });
+              }
+              reply({ ok: true, deleted, providerCleared: Boolean(deleted && settings.logiProviderId === providerId) });
+            } catch (e) { replyLogiHandlerError(reply, e, 'LOGI_PROVIDER_DELETE_FAILED'); }
+            break;
+          }
+          case 'logi:listModels': {
+            try {
+              await assertLogiEntitlement();
+              reply({ ok: true, models: await listLogiProviderModels(message.providerId, { force: message.force === true }) });
+            } catch (e) { replyLogiHandlerError(reply, e, 'LOGI_PROVIDER_MODELS_FAILED'); }
+            break;
+          }
+          case 'logi:testProvider': {
+            try {
+              await assertLogiEntitlement();
+              reply(await testLogiProviderSetting(message.providerId));
+            } catch (e) { replyLogiHandlerError(reply, e, 'LOGI_PROVIDER_TEST_FAILED'); }
+            break;
+          }
+          case 'logi:runAction': {
+            try { reply(await handleLogiRunAction(message)); }
+            catch (e) { reply({ ok: false, reason: String(e?.reason || e?.message || 'LOGI_ACTION_FAILED') }); }
+            break;
+          }
           case 'aiAdvisor:runQuery': {
+            try {
+              await assertLogiEntitlement();
+            } catch {
+              reply({ ok: false, reason: 'LOGI_NOT_ENTITLED' });
+              break;
+            }
             const blocked = featureControlBlockedResponse('ai_org_query');
             if (blocked) {
               reply(blocked);

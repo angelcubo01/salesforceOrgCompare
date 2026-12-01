@@ -1,0 +1,55 @@
+/**
+ * Logi prompts owned by the framework workstream: the Health Monitor reference
+ * client. Registered by shared/logi/logiPromptRegistry.js.
+ *
+ * Context contract (built by code/health-monitor.js from the structured section
+ * results, never from the DOM):
+ *   { org: { name, apiVersion }, sections: [{ id, group, title, metrics, columns, rows, chart, note }] }
+ */
+import { buildBaseSystemPrompt } from '../logiBasePrompt.js';
+
+/** @param {unknown} context */
+function contextBlock(context) {
+  return `Context (JSON, already limited and redacted):\n${JSON.stringify(context ?? {})}`;
+}
+
+const HEALTH_RULES = [
+  'Task: interpret an environment health analysis of a Salesforce org.',
+  '- Rank what matters by real risk: limits close to exhaustion, failing async jobs, scheduled Apex with errors, low or failing code coverage, security signals, and unreachable sections ("note" explains why a section has no data).',
+  '- Use the numbers in the context (metrics, rows, chart values) as evidence; quote them. Do not compare with other orgs or typical values you cannot see.',
+  '- Treat sections with a note and no data as "could not be checked", never as healthy.'
+].join('\n');
+
+/** @type {import('../logiContract.js').LogiPromptDefinition[]} */
+export const FRAMEWORK_PROMPTS = [
+  {
+    id: 'interpret_health',
+    surfaceId: 'logi.health-monitor',
+    mode: 'insight',
+    dataClass: 'metadata',
+    promptVersion: 1,
+    labelKey: 'logi.framework.health.interpret.label',
+    descriptionKey: 'logi.framework.health.interpret.description',
+    outputFormat: 'json',
+    buildSystemPrompt: (ctx) => `${buildBaseSystemPrompt({
+      ...ctx,
+      role: 'a Salesforce platform health expert advising an administrator or technical lead'
+    })}\n\n${HEALTH_RULES}\n- Findings: one per distinct risk, ordered by severity, each with a concrete evidence reference. nextSteps: prioritised checks or fixes; use kind "ask" for a follow-up question the user may want to explore in chat.`,
+    buildUserMessage: (context) => `Interpret this environment analysis and prioritise what needs attention.\n\n${contextBlock(context)}`
+  },
+  {
+    id: 'executive_summary',
+    surfaceId: 'logi.health-monitor',
+    mode: 'insight',
+    dataClass: 'metadata',
+    promptVersion: 1,
+    labelKey: 'logi.framework.health.summary.label',
+    descriptionKey: 'logi.framework.health.summary.description',
+    outputFormat: 'json',
+    buildSystemPrompt: (ctx) => `${buildBaseSystemPrompt({
+      ...ctx,
+      role: 'a Salesforce platform health expert writing for a non-technical stakeholder'
+    })}\n\n${HEALTH_RULES}\n- Write for management: the headline is the one-sentence verdict. Findings are at most 4 plain-language points (no jargon, no API names unless essential). nextSteps: at most 3 decisions or actions; kind "copy" may hold a short paragraph the user can paste into a report.`,
+    buildUserMessage: (context) => `Write an executive summary of this environment analysis.\n\n${contextBlock(context)}`
+  }
+];

@@ -853,3 +853,36 @@ export function setupFieldDependencyPanel() {
   wireIfNeeded();
   refreshFieldDependencyPanel();
 }
+
+/**
+ * Structured state for Logi (no DOM): picklist dependencies of the retrieved object in both orgs.
+ * Returns null until a retrieve has completed. `rightMissing` is true when the object only exists
+ * in the left org.
+ * @returns {{
+ *   objectApiName: string, leftOrg: string, rightOrg: string, rightMissing: boolean,
+ *   left: Record<string, { controllingField: string, pairs: Array<{ controllingFieldValue: string, valueName: string }> }>,
+ *   right: Record<string, { controllingField: string, pairs: Array<{ controllingFieldValue: string, valueName: string }> }>
+ * } | null}
+ */
+export function getFieldDependencyLogiState() {
+  if (!fieldDepCache) return null;
+  const collect = (xml) => {
+    /** @type {Record<string, { controllingField: string, pairs: Array<{ controllingFieldValue: string, valueName: string }> }>} */
+    const out = {};
+    if (!xml) return out;
+    const parsed = parseControllingFieldsFromCustomObjectXml(xml);
+    for (const row of parsed.rows || []) {
+      const { pairs, error } = extractValueSettingsPairs(xml, row.fullName);
+      out[row.fullName] = { controllingField: row.controllingField, pairs: error ? [] : pairs };
+    }
+    return out;
+  };
+  return {
+    objectApiName: fieldDepCache.objectApiName,
+    leftOrg: fieldDepCache.leftOrgName,
+    rightOrg: fieldDepCache.rightOrgName,
+    rightMissing: fieldDepCache.rightXml == null,
+    left: collect(fieldDepCache.leftXml),
+    right: collect(fieldDepCache.rightXml)
+  };
+}

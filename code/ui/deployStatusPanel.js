@@ -2063,3 +2063,41 @@ export function setupDeployStatusPanel() {
     { capture: true }
   );
 }
+
+// ── Logi (estado estructurado) ───────────────────────────────────────────────────────────
+
+/**
+ * Estado estructurado para Logi: el despliegue que el usuario está viendo (detalle abierto,
+ * detalle inline de un fallido o el despliegue activo). Son los datos de la API (fila + SOAP
+ * `checkDeployStatus`), no el DOM.
+ * @returns {{ orgId: string, viewMode: string, deploy: { row: object, soap: object, slowTests: object[] } | null }}
+ */
+export function getDeployStatusLogiState() {
+  const orgId = String(state.leftOrgId || '');
+  let row = null;
+  let soap = null;
+  if (viewMode === 'detail' && lastPollData?.detail?.row) {
+    row = lastPollData.detail.row;
+    soap = lastPollData.detail.soap || null;
+  }
+  if (!row) {
+    let inline = null;
+    for (const entry of inlineFailedDeployDetails.values()) {
+      if (entry?.state === 'ready' && entry.detail?.row) inline = entry.detail;
+    }
+    if (inline) {
+      row = inline.row;
+      soap = inline.soap || null;
+    }
+  }
+  if (!row && lastPollData?.active?.asyncId) {
+    row = lastPollData.active;
+    soap = lastPollData.activeSoap || null;
+  }
+  if (!row) return { orgId, viewMode, deploy: null };
+  return {
+    orgId,
+    viewMode,
+    deploy: { row, soap: soap || {}, slowTests: collectSlowTests(soap?.runTestResult).slice(0, 10) }
+  };
+}

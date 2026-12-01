@@ -12,8 +12,10 @@ Salesforce Org Compare bundles the open-source components listed below, or reimp
 | read-excel-file | 9.3.12 | MIT | Reading `.xlsx` files in Data Import | `vendor/read-excel-file/` |
 | Vanilla Calendar Pro | 3.3.2 | MIT | Date and time selector for filters and Trace Flags | `vendor/vanilla-calendar-pro/` |
 | Driver.js | 1.8.0 | MIT | Guided onboarding tours | `vendor/driver.js/` |
+| marked | 18.4.0 | MIT | Markdown parser for the Logi chat renderer | `vendor/marked/` |
 | Tabler Icons | 3.46.0 | MIT | Interface icon sprite (subset) | `code/assets/tabler-icons.svg` |
 | PostHog JS | 1.379.0 | Apache-2.0 | Optional usage telemetry, error reports, surveys | `vendor/posthog-js/` |
+| DOMPurify | 3.4.16 | MPL-2.0 OR Apache-2.0 | HTML sanitization of the Logi chat output | `vendor/dompurify/` |
 | DOMPurify (embedded) | 3.0.5 (inside Monaco) | MPL-2.0 OR Apache-2.0 | HTML sanitization used internally by Monaco Editor | inside `vendor/monaco-editor/` |
 | Salesforce Inspector Reloaded | — | MIT | Reimplemented patterns (see below) | `shared/`, `background/` |
 
@@ -31,6 +33,7 @@ The following components are distributed under the MIT License below. Each is ©
 - **read-excel-file** — Copyright (c) 2018 catamphetamine. https://gitlab.com/catamphetamine/read-excel-file
 - **Vanilla Calendar Pro** — Copyright (c) Yury Uvarov. https://github.com/uvarov-frontend/vanilla-calendar-pro
 - **Driver.js** — Copyright (c) Kamran Ahmed. https://driverjs.com/ · https://github.com/nilbuild/driver.js
+- **marked** — Copyright (c) 2018-2026, MarkedJS; (c) 2011-2018, Christopher Jeffrey. https://marked.js.org/ · https://github.com/markedjs/marked. The license text ships in `vendor/marked/LICENSE`.
 - **Tabler Icons** — Copyright (c) 2020-2026 Paweł Kuna. https://tabler.io/icons. The license text is kept at `code/assets/TABLER-ICONS-LICENSE.txt`.
 - **Salesforce Inspector Reloaded** — Copyright (c) Thomas Prouvot and contributors (forked from Søren Krabbe and Jesper Kristensen). https://github.com/tprouvot/Salesforce-Inspector-reloaded
 
@@ -70,7 +73,7 @@ Licensed under the Apache License, Version 2.0. You may obtain a copy of the Lic
 - **Repository:** https://github.com/cure53/DOMPurify
 - **License:** Apache License 2.0 or Mozilla Public License 2.0 (dual-licensed)
 - **Copyright:** Copyright Cure53 and other contributors
-- **Usage:** Embedded inside the Monaco Editor bundle and used by it internally; the extension does not call it directly. (jsPDF can load DOMPurify as an optional dependency, but it is not bundled with the extension.)
+- **Usage:** Two separate copies. (1) DOMPurify 3.4.16 is vendored in `vendor/dompurify/` and sanitizes the HTML the Logi chat renders from model output (the license texts ship next to it). (2) An older copy is embedded inside the Monaco Editor bundle and used by it internally. (jsPDF can load DOMPurify as an optional dependency, but it is not bundled with the extension.)
 
 ---
 

@@ -8,6 +8,7 @@ import {
   DEFAULT_LOGI_LANGUAGE,
   normalizeLogiLanguage
 } from './logiLanguages.js';
+import { normalizeSelectedModelByProvider } from './logiModelResolution.js';
 
 export const LOGI_USER_SETTINGS_KEY = 'sfoc_logi_user_settings';
 
@@ -17,12 +18,16 @@ const DEFAULTS = Object.freeze({
   logiMode: /** @type {LogiUserMode} */ ('free'),
   logiLanguage: DEFAULT_LOGI_LANGUAGE,
   logiByokOpenRouterKey: null,
+  logiProviderId: null,
   logiByokModels: /** @type {string[]} */ ([]),
-  logiSelectedByokModel: null
+  /** Legacy OpenRouter-key (non-provider-card) selection. Never written from a direct provider. */
+  logiSelectedByokModel: null,
+  /** Selected model PER direct provider card id: `{ 'openai-default': 'gpt-4o' }`. */
+  logiSelectedModelByProvider: /** @type {Record<string, string>} */ ({})
 });
 
 /** @type {typeof DEFAULTS} */
-let cache = { ...DEFAULTS, logiByokModels: [] };
+let cache = { ...DEFAULTS, logiByokModels: [], logiSelectedModelByProvider: {} };
 
 /**
  * @param {unknown} raw
@@ -74,10 +79,21 @@ export function normalizeLogiUserSettings(partial) {
     logiMode: normalizeLogiUserMode(record.logiMode),
     logiLanguage: normalizeLogiLanguage(record.logiLanguage),
     logiByokOpenRouterKey: normalizeOptionalKey(record.logiByokOpenRouterKey),
+    logiProviderId: normalizeOptionalKey(record.logiProviderId),
     logiByokModels: normalizeModelList(record.logiByokModels),
     logiSelectedByokModel: normalizeOptionalKey(
       record.logiSelectedByokModel ?? record.logiSelectedPremiumModel
-    )
+    ),
+    logiSelectedModelByProvider: normalizeSelectedModelByProvider(record.logiSelectedModelByProvider)
+  };
+}
+
+/** @param {ReturnType<typeof normalizeLogiUserSettings>} value */
+function cloneSettings(value) {
+  return {
+    ...value,
+    logiByokModels: [...value.logiByokModels],
+    logiSelectedModelByProvider: { ...value.logiSelectedModelByProvider }
   };
 }
 
@@ -92,14 +108,31 @@ export async function loadLogiUserSettings() {
   } catch {
     cache = normalizeLogiUserSettings({});
   }
-  return { ...cache, logiByokModels: [...cache.logiByokModels] };
+  return cloneSettings(cache);
 }
 
 /**
  * @param {Partial<typeof DEFAULTS>} partial
  */
 export async function saveLogiUserSettings(partial) {
-  cache = normalizeLogiUserSettings({ ...cache, ...partial });
+  const next = { ...cache, ...partial };
+  // A per-provider model patch is MERGED (one provider at a time), never replaced.
+  if (partial && partial.logiSelectedModelByProvider !== undefined) {
+    next.logiSelectedModelByProvider = {
+      ...cache.logiSelectedModelByProvider,
+      ...normalizeSelectedModelByProvider(partial.logiSelectedModelByProvider),
+      // `null`/'' entries in the patch clear that provider's selection.
+      ...Object.fromEntries(
+        Object.entries(/** @type {Record<string, unknown>} */ (partial.logiSelectedModelByProvider || {}))
+          .filter(([, v]) => v == null || v === '')
+          .map(([k]) => [k, undefined])
+      )
+    };
+    for (const key of Object.keys(next.logiSelectedModelByProvider)) {
+      if (next.logiSelectedModelByProvider[key] === undefined) delete next.logiSelectedModelByProvider[key];
+    }
+  }
+  cache = normalizeLogiUserSettings(next);
   try {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       await chrome.storage.local.set({ [LOGI_USER_SETTINGS_KEY]: cache });
@@ -107,11 +140,11 @@ export async function saveLogiUserSettings(partial) {
   } catch {
     /* ignore */
   }
-  return { ...cache, logiByokModels: [...cache.logiByokModels] };
+  return cloneSettings(cache);
 }
 
 export function getLogiUserSettingsSnapshot() {
-  return { ...cache, logiByokModels: [...cache.logiByokModels] };
+  return cloneSettings(cache);
 }
 
 /** Para tests. */
@@ -128,7 +161,9 @@ export function sanitizeLogiUserSettingsForUi(settings) {
     logiMode: settings.logiMode,
     logiLanguage: normalizeLogiLanguage(settings.logiLanguage),
     hasByokKey: Boolean(settings.logiByokOpenRouterKey),
+    logiProviderId: settings.logiProviderId,
     logiByokModels: [...(settings.logiByokModels || [])],
-    logiSelectedByokModel: settings.logiSelectedByokModel
+    logiSelectedByokModel: settings.logiSelectedByokModel,
+    logiSelectedModelByProvider: { ...(settings.logiSelectedModelByProvider || {}) }
   };
 }

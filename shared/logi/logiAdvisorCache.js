@@ -7,10 +7,10 @@ import {
 export const LOGI_ADVISOR_STORAGE_KEY = 'sfocLogiAdvisorCache';
 
 /** Ventana compartida para comprobar acceso, límites y configuración de Logi. */
-export const LOGI_ADVISOR_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+export const LOGI_ADVISOR_CACHE_TTL_MS = 15 * 60 * 1000;
 
-/** Máximo de una comprobación remota por instalación cada 6 h. */
-export const LOGI_ADVISOR_REMOTE_MIN_INTERVAL_MS = 6 * 60 * 60 * 1000;
+/** Máximo de una comprobación remota por instalación cada 15 min (misma ventana que el JWT del proxy). */
+export const LOGI_ADVISOR_REMOTE_MIN_INTERVAL_MS = 15 * 60 * 1000;
 
 /**
  * @typedef {object} LogiAdvisorCacheEntry
@@ -90,7 +90,7 @@ export function isLogiAdvisorCacheFresh(cachedAt, ttlMs = LOGI_ADVISOR_CACHE_TTL
  * estaba desactivado para el usuario. Así no se reconsulta la cohorte al abrir
  * varios logs o Ajustes dentro de la misma ventana.
  * - Without force: never open red; chat/uso reutilizan siempre caché.
- * - With force: only skip while within LOGI_ADVISOR_REMOTE_MIN_INTERVAL_MS (6 h).
+ * - With force: only skip while within the 15-minute entitlement lease.
  * @param {LogiAdvisorCacheEntry | null | undefined} entry
  * @param {{ force?: boolean, minIntervalMs?: number }} [opts]
  */

@@ -9,6 +9,7 @@ import {
   resolveLogiModelChain
 } from './logi/apexLogAiAdvisorConfig.js';
 import { getProxyJwt } from './logi/logiProxySession.js';
+import { isLogiDailyQuota, isLogiDeterministicClientError, extractLogiReasonCode } from './logi/logiErrors.js';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
@@ -99,6 +100,9 @@ export async function createChatCompletion(config, req, opts = {}) {
         } catch (streamErr) {
           if (isUserAbortError(streamErr, signal)) throw streamErr;
           if (isProxyBlockError(streamErr)) throw streamErr;
+          // A 4xx (daily quota 429, 401, 403, 400...) fails identically without streaming:
+          // falling back would only multiply the blocked request (up to ~4 per turn).
+          if (isLogiDeterministicClientError(streamErr) || isDailyQuotaError(streamErr)) throw streamErr;
           // Models/proxy may not support SSE — fall back once per batch.
           result = await dispatchTransport(effectiveConfig, batchReq, opts, signal, runtime, forceFree);
         }
@@ -608,7 +612,7 @@ async function fetchWithRetry(url, init, externalSignal) {
         throw new Error('LOGI_PROXY_BLOCKED');
       }
 
-      if (!res.ok && isRetriableHttp(res.status) && attempt < MAX_RETRIES) {
+      if (!res.ok && isRetriableHttp(res.status) && attempt < MAX_RETRIES && !isDeterministicRetryStatus(res.status, text)) {
         lastError = new Error(`LOGI_HTTP_${res.status}`);
         continue;
       }
@@ -763,6 +767,29 @@ function normalizeFetchError(err) {
   return err instanceof Error ? err : new Error(String(err || 'LOGI_NETWORK'));
 }
 
+/**
+ * A 429 that retrying cannot fix: the proxy's daily quota (`code: RATE_LIMIT`) or a
+ * provider billing/quota problem. Retrying only burns time and, for the proxy, makes
+ * the blocked request count again.
+ * @param {number} status
+ * @param {string} text response body
+ */
+function isDeterministicRetryStatus(status, text) {
+  if (status !== 429) return false;
+  const body = String(text || '');
+  return (
+    /"code"\s*:\s*"RATE_LIMIT"/.test(body) ||
+    /daily quota/i.test(body) ||
+    /insufficient[_ ]quota|billing|exceeded your current|credit balance/i.test(body)
+  );
+}
+
+/** @param {unknown} err */
+function isDailyQuotaError(err) {
+  const msg = String(err?.message || err || '');
+  return /HTTP_429/.test(msg) && (isLogiDailyQuota(msg) || /insufficient[_ ]quota|billing|credit balance/i.test(msg));
+}
+
 function isRetriableHttp(status) {
   return status === 408 || status === 429 || status === 502 || status === 503 || status === 504;
 }
@@ -824,6 +851,19 @@ export function classifyLlmTransportFailure(err) {
     return 'LLM_NETWORK';
   }
   return 'LLM_ERROR';
+}
+
+/**
+ * The most specific reason the UI can map to an es/en message (`LOGI_PROVIDER_HTTP_401`,
+ * `LOGI_PROXY_HTTP_429`, `LOGI_NOT_ENTITLED`, ...); falls back to the coarse
+ * `classifyLlmTransportFailure` bucket.
+ * @param {unknown} err
+ * @returns {string}
+ */
+export function classifyLlmFailureReason(err) {
+  const coarse = classifyLlmTransportFailure(err);
+  if (coarse !== 'LLM_ERROR') return coarse;
+  return extractLogiReasonCode(err) || coarse;
 }
 
 export { DEFAULT_LOGI_MODELS };

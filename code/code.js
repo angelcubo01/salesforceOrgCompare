@@ -139,6 +139,7 @@ import { wakeServiceWorker } from '../shared/wakeServiceWorker.js';
 import { applyUiModeToDocument, loadUiMode } from '../shared/uiMode.js';
 import { ensureWorkbenchIconSprite } from './workbench/iconRegistry.js';
 import { setupCommandPaletteRequestConsumer } from '../shared/commandPaletteBridge.js';
+import { setupLogiSurfaceEntrypoints } from './ui/logiSurfaceEntrypoints.js';
 
 function applyStaticTranslations() {
   const brandLogo = document.getElementById('sidebarBrandLogo');
@@ -358,6 +359,7 @@ async function init() {
   setupBulkJobMonitorPanel();
   setupEventMonitorPanel();
   setupDependencyExplorerPanel();
+  void setupLogiSurfaceEntrypoints();
   if (uiMode === 'v2') {
     document.dispatchEvent(new CustomEvent('sfoc:navigationchange', {
       detail: { source: 'tool-handlers-ready' }

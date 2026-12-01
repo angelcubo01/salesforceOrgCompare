@@ -559,3 +559,40 @@ export function setupGeneratePackageXmlPanel() {
   syncCompareButtonVisibility();
   syncRetrieveButtonsVisibility();
 }
+
+/**
+ * Read-only snapshot for Logi: org metadata types, the selection and the package.xml text.
+ * @returns {{ orgId: string, apiVersion: string, availableTypes: Array<{ xmlName: string, inFolder: boolean }>, currentType: string, currentTypeMembers: string[], selection: Record<string, string[]>, xml: string }}
+ */
+export function getGeneratePackageXmlLogiState() {
+  /** @type {Record<string, string[]>} */
+  const selection = {};
+  for (const [type, set] of selectedByType.entries()) {
+    if (set && set.size) selection[type] = [...set];
+  }
+  return {
+    orgId: String(state.leftOrgId || ''),
+    apiVersion: String(packageApiVersion || ''),
+    availableTypes: describeCache.map((o) => ({ xmlName: String(o.xmlName || ''), inFolder: !!o.inFolder })),
+    currentType: currentListType,
+    currentTypeMembers: lastMemberRecords.map((r) => String(r?.fullName || '')).filter(Boolean),
+    selection,
+    xml: String(document.getElementById('generatePkgXmlOutput')?.value || '')
+  };
+}
+
+/**
+ * Loads a Logi-suggested manifest into the package.xml editor. It switches the editor to manual
+ * mode so the text is not regenerated from the checkbox selection. Nothing is retrieved.
+ * @param {string} xml
+ * @returns {boolean}
+ */
+export function applyGeneratePackageXmlLogiText(xml) {
+  const ta = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('generatePkgXmlOutput'));
+  const text = String(xml ?? '').trim();
+  if (!ta || !text) return false;
+  isXmlEditMode = true;
+  syncXmlEditMode();
+  ta.value = text;
+  return true;
+}

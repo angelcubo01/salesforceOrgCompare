@@ -463,3 +463,21 @@ export function setupApexCoverageComparePanel() {
   const btn = document.getElementById('apexCoverageCompareRefreshBtn');
   btn?.addEventListener('click', () => void runLoad());
 }
+
+/**
+ * Structured state for Logi (no DOM): the merged coverage table currently shown.
+ * @returns {{ rows: Array<{ name: string, leftPct: number|null, rightPct: number|null, delta: number|null, inLeft: boolean, inRight: boolean }> } | null}
+ */
+export function getApexCoverageCompareLogiState() {
+  if (!lastMerged.length) return null;
+  return {
+    rows: lastMerged.map((row) => ({
+      name: row.name,
+      leftPct: row.leftPct,
+      rightPct: row.rightPct,
+      delta: row.delta,
+      inLeft: !!row.leftId,
+      inRight: !!row.rightId
+    }))
+  };
+}

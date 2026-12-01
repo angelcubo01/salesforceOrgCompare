@@ -1767,3 +1767,50 @@ export async function refreshDataWorkbenchPanel() {
   await loadGlobal();
   await applyStagedImport();
 }
+
+/**
+ * Read-only snapshot for Logi: the staged import (headers, rows, mapping, writable fields and the
+ * per-row results of the last run). Rows are record data: the framework gates and masks them.
+ * @returns {{ orgId: string, objectApiName: string, operation: string, headers: string[], rows: string[][], rowCount: number, columnMap: Record<string, string>, fields: Array<Record<string, any>>, rowStatuses: Array<{ status: string, detail?: string } | null> }}
+ */
+export function getDataImportLogiState() {
+  const operation = document.getElementById('dataWorkbenchImportOperation')?.value || 'insert';
+  /** @type {Record<string, string>} */
+  const columnMap = {};
+  currentImportMappings().forEach((value, header) => {
+    if (header && value) columnMap[header] = value;
+  });
+  return {
+    orgId: String(getOrgId() || ''),
+    objectApiName: String(document.getElementById('dataWorkbenchImportObjectSelect')?.value || ''),
+    operation,
+    headers: Array.isArray(parsedImport?.headers) ? parsedImport.headers.map(String) : [],
+    rows: Array.isArray(parsedImport?.rows) ? parsedImport.rows : [],
+    rowCount: Array.isArray(parsedImport?.rows) ? parsedImport.rows.length : 0,
+    columnMap,
+    fields: importDescribe ? importMappableFields(importDescribe, operation) : [],
+    rowStatuses: Array.isArray(importRowStatuses) ? importRowStatuses : []
+  };
+}
+
+/**
+ * Fills the column-mapping inputs with a Logi suggestion. Only writable target fields and file
+ * headers that exist are accepted; it never runs the import.
+ * @param {Record<string, string>} mapping header -> field API name or "_"
+ * @returns {number} number of mapping inputs that were set
+ */
+export function applyDataImportLogiMapping(mapping) {
+  if (!mapping || typeof mapping !== 'object') return 0;
+  let applied = 0;
+  document.querySelectorAll('.data-workbench-csv-map-input').forEach((el) => {
+    const input = /** @type {HTMLInputElement} */ (el);
+    const header = input.dataset.csvCol || '';
+    if (!Object.prototype.hasOwnProperty.call(mapping, header)) return;
+    const value = String(mapping[header] ?? '').trim();
+    if (!isImportMappingValue(value)) return;
+    input.value = value;
+    updateImportMappingRow(input);
+    applied += 1;
+  });
+  return applied;
+}

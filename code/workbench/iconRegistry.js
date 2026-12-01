@@ -1,6 +1,8 @@
 export const WORKBENCH_ICON_VERSION = '3.46.0';
 export const WORKBENCH_ICON_SPRITE_PATH = './assets/tabler-icons.svg';
 export const WORKBENCH_ICON_SPRITE_ID = 'sfocWorkbenchIconSprite';
+/** Shared icon name for every Logi entry point, state and tour. */
+export const LOGI_ICON = 'logi';
 
 export const CATEGORY_ICONS = Object.freeze({
   home: 'home',
@@ -106,6 +108,7 @@ export const USED_ICON_NAMES = Object.freeze(
     ...Object.values(TOOL_ICONS),
     ...Object.values(STATE_ICONS),
     ...Object.values(ACTION_ICONS),
+    LOGI_ICON,
     ...QUICK_LINK_ICONS
   ])].sort()
 );

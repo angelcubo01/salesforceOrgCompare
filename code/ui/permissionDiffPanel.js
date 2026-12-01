@@ -1430,3 +1430,29 @@ export function setupPermissionDiffPanel() {
 
   syncDirectionUi();
 }
+
+/**
+ * Structured state for Logi (no DOM): the permission bundle currently shown in the panel.
+ * Returns null when there is no committed result. The custom-permission tab is not exposed.
+ * @returns {{
+ *   mode: 'container'|'resource'|'user', compare: boolean,
+ *   container?: object|null, resource?: object|null, data: object
+ * } | null}
+ */
+export function getPermissionDiffLogiState() {
+  if (isCustomPermMode() || !hasActiveResults()) return null;
+  const compare = !!state.permissionDiffCompareMode;
+  if (isUserMode()) {
+    const data = compare ? lastUserCompare : lastUserSingle;
+    if (!data) return null;
+    return { mode: 'user', compare, data };
+  }
+  if (isResourceMode()) {
+    const data = compare ? lastAccessCompare : lastAccessSingle;
+    if (!data || !committedResource) return null;
+    return { mode: 'resource', compare, resource: { ...committedResource }, data };
+  }
+  const data = compare ? lastCompare : lastSingle;
+  if (!data || !committedContainer) return null;
+  return { mode: 'container', compare, container: { containerType: committedContainer.containerType, name: committedContainer.name }, data };
+}

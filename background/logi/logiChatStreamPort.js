@@ -1,4 +1,5 @@
 import { handleLogiAdvisorChat } from './apexLogAiAdvisor.js';
+import { buildLogiFailure } from '../../shared/logi/logiErrors.js';
 
 export const LOGI_CHAT_STREAM_PORT = 'logi-chat-stream';
 
@@ -41,10 +42,14 @@ export function installLogiChatStreamPort() {
         } catch (e) {
           if (closed) return;
           try {
+            // The REAL reason (e.g. LOGI_NOT_ENTITLED, LOGI_PROVIDER_HTTP_401), not a blanket
+            // LLM_ERROR, so the UI can show the mapped es/en message.
+            const failure = buildLogiFailure(e);
             port.postMessage({
               type: 'error',
-              error: String(e?.message || e || 'LLM_ERROR'),
-              reason: 'LLM_ERROR'
+              error: failure.error || 'LLM_ERROR',
+              reason: failure.reason || 'LLM_ERROR',
+              errorKey: failure.errorKey
             });
           } catch {
             /* port closed */

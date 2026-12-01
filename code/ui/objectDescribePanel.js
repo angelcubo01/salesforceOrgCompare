@@ -261,3 +261,11 @@ export async function refreshObjectDescribePanel() {
   renderDescribe();
   await loadGlobal();
 }
+
+/**
+ * Read-only snapshot for Logi (the describe the user is looking at).
+ * @returns {{ orgId: string, objectApiName: string, describe: Record<string, any> | null }}
+ */
+export function getObjectDescribeLogiState() {
+  return { orgId: String(getOrgId() || ''), objectApiName: selectedObject, describe: lastDescribe };
+}

@@ -20,6 +20,9 @@ function getOrgId() {
   return document.getElementById('leftOrg')?.value || state.leftOrgId || '';
 }
 
+/** Last request/response pair, kept in memory only so Logi can explain it (never persisted). */
+let lastExchange = null;
+
 function renderTree(json) {
   const tbody = document.getElementById('restExplorerResponseTbody');
   if (!tbody) return;
@@ -78,11 +81,21 @@ async function sendRequest() {
       if (res?.reason === 'NO_SID') throw new Error(t('restExplorer.noSid'));
       throw new Error(res?.error || t('restExplorer.failed'));
     }
+    lastExchange = {
+      request: { method, uri, headers, body },
+      ok: !!res.ok,
+      status: res.status,
+      statusText: res.statusText || '',
+      text: res.text,
+      json: res.json,
+      headers: res.headers
+    };
     const statusEl = document.getElementById('restExplorerResponseStatus');
     if (statusEl) statusEl.textContent = `${res.status} ${res.statusText || ''}`;
     renderTree(res.json ?? (res.text ? { body: res.text } : null));
     void logToolUsage('RestExplorer', 'request', { ok: true });
   } catch (e) {
+    lastExchange = { request: { method, uri, headers, body }, ok: false, error: String(e?.message || e) };
     void handleToolError(e, { artifact_type: 'RestExplorer', phase: 'request' });
     void logToolUsage('RestExplorer', 'request', { ok: false, error: String(e?.message || e) });
     showToast(String(e?.message || e), 'error');
@@ -100,5 +113,40 @@ export async function refreshRestExplorerPanel() {
   if (getSelectedArtifactType() !== 'RestExplorer') return;
   const statusEl = document.getElementById('restExplorerResponseStatus');
   if (statusEl) statusEl.textContent = '';
+  lastExchange = null;
   renderTree(null);
+}
+
+/**
+ * Read-only snapshot for Logi: the form as it is now and the last exchange (never the DOM text).
+ * @returns {{ orgId: string, form: { method: string, uri: string, headers: string, body: string }, lastExchange: object | null }}
+ */
+export function getRestExplorerLogiState() {
+  return {
+    orgId: String(getOrgId() || ''),
+    form: {
+      method: document.getElementById('restExplorerMethod')?.value || 'GET',
+      uri: document.getElementById('restExplorerUri')?.value || '',
+      headers: document.getElementById('restExplorerHeaders')?.value || '',
+      body: document.getElementById('restExplorerBody')?.value || ''
+    },
+    lastExchange
+  };
+}
+
+/**
+ * Fills the request form with a Logi suggestion. It NEVER sends the request.
+ * @param {{ method?: string, uri?: string, body?: string }} request
+ * @returns {boolean}
+ */
+export function applyRestExplorerLogiRequest(request) {
+  const methodEl = /** @type {HTMLSelectElement | null} */ (document.getElementById('restExplorerMethod'));
+  const uriEl = /** @type {HTMLInputElement | null} */ (document.getElementById('restExplorerUri'));
+  const bodyEl = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('restExplorerBody'));
+  if (!methodEl || !uriEl || !request?.uri) return false;
+  const method = String(request.method || 'GET').toUpperCase();
+  if ([...methodEl.options].some((option) => option.value === method)) methodEl.value = method;
+  uriEl.value = String(request.uri);
+  if (bodyEl) bodyEl.value = String(request.body ?? '');
+  return true;
 }

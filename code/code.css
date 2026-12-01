@@ -15449,3 +15449,45 @@ html:not([data-ui-theme="light"]) .query-explorer-table-scroll.tabulator .tabula
   }
 }
 
+/* Shared Logi entry point for Workbench tool surfaces. */
+.logi-surface-entry {
+  float: right;
+  margin: 0 0 12px 12px;
+  color: #e0f2fe;
+  background: #0c4a6e;
+  border: 1px solid #38bdf8;
+  border-radius: 7px;
+  padding: 7px 11px;
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+/* Global Logi entry: deliberately adjacent to the theme switch in the toolbar. */
+.app-logi-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 6px 10px;
+  color: #e0f2fe;
+  background: #0c4a6e;
+  border: 1px solid #38bdf8;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.app-logi-btn svg { stroke: currentColor; fill: none; stroke-width: 1.8; }
+.app-logi-btn:hover,
+.app-logi-btn:focus-visible { background: #075985; outline: 2px solid #7dd3fc; outline-offset: 2px; }
+@media (max-width: 760px) { .app-logi-btn span { display: none; } .app-logi-btn { padding: 7px; } }
+.logi-surface-entry:hover,
+.logi-surface-entry:focus-visible {
+  background: #075985;
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .logi-surface-entry { forced-color-adjust: auto; }
+}

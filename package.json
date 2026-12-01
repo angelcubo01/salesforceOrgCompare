@@ -5,12 +5,14 @@
   "description": "Chrome extension to compare Salesforce org metadata",
   "type": "module",
   "scripts": {
-    "prepare": "npm run vendor:driver && npm run vendor:calendar && npm run vendor:tabulator && npm run vendor:jspdf && npm run vendor:excel && node sfInject/bundle.mjs",
+    "prepare": "npm run vendor:driver && npm run vendor:calendar && npm run vendor:tabulator && npm run vendor:jspdf && npm run vendor:excel && npm run vendor:marked && npm run vendor:dompurify && node sfInject/bundle.mjs",
     "vendor:driver": "node sync-driver-vendor.mjs",
     "vendor:calendar": "node scripts/sync-vanilla-calendar-vendor.mjs",
     "vendor:tabulator": "node scripts/sync-tabulator-vendor.mjs",
     "vendor:jspdf": "node scripts/sync-jspdf-vendor.mjs",
     "vendor:excel": "node scripts/sync-read-excel-file-vendor.mjs",
+    "vendor:marked": "node scripts/sync-marked-vendor.mjs",
+    "vendor:dompurify": "node scripts/sync-dompurify-vendor.mjs",
     "test": "vitest run",
     "build:sf-inject": "node sfInject/bundle.mjs",
     "pretest": "node tests/ensureTelemetryConfig.mjs",
@@ -56,6 +58,7 @@
     "@playwright/test": "^1.62.1",
     "@vitest/coverage-v8": "^3.1.4",
     "esbuild": "^0.25.0",
+    "marked": "^18.4.0",
     "posthog-js": "^1.379.0",
     "vitest": "^3.1.4",
     "wrangler": "^4.110.0"

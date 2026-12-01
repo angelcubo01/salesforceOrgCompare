@@ -75,7 +75,7 @@ describe('logiAdvisorCache', () => {
     expect(canSkipLogiAdvisorRemoteFetch(entry, { force: true })).toBe(true);
   });
 
-  it('force skips only while within 6h remote lease', () => {
+  it('force skips only while within the 15 min remote lease', () => {
     const freshAt = Date.now() - 1000;
     const staleAt = Date.now() - LOGI_ADVISOR_REMOTE_MIN_INTERVAL_MS - 1000;
     const base = {
@@ -93,7 +93,7 @@ describe('logiAdvisorCache', () => {
     expect(canSkipLogiAdvisorRemoteFetch({ ...base, cachedAt: staleAt })).toBe(true);
   });
 
-  it('también amortigua durante 6h una respuesta remota que desactiva Logi', () => {
+  it('también amortigua durante el lease de 15 min una respuesta remota que desactiva Logi', () => {
     const entry = unwrapCacheRaw({
       config: { ...DEFAULT_LOGI_ADVISOR_CONFIG, enabled: false },
       cachedAt: Date.now() - 1000,

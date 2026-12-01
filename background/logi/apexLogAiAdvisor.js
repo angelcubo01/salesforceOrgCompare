@@ -1,6 +1,4 @@
 import {
-  createChatCompletion,
-  classifyLlmTransportFailure,
   testOpenRouterApiKey,
   fetchOpenRouterModelPricing
 } from '../../shared/aiTransport.js';
@@ -13,10 +11,8 @@ import { buildLogiToolDefinitions } from '../../shared/logi/apexLogAiContext.js'
 import {
   isLogiAdvisorOperational,
   isLogiSettingsSectionVisible,
-  parseLogiAdvisorConfig,
   DEFAULT_LOGI_ADVISOR_CONFIG,
   DEFAULT_LOGI_BYOK_MODELS,
-  resolveLogiRuntime,
   resolveAllowedLogiModes,
   coerceLogiUserMode,
   sanitizeLogiModesForUi,
@@ -29,12 +25,13 @@ import {
 } from '../../shared/logi/logiModelPricing.js';
 import {
   loadLogiUserSettings,
+  normalizeLogiUserMode,
   saveLogiUserSettings,
   sanitizeLogiUserSettingsForUi
 } from '../../shared/logi/logiUserSettings.js';
 import { getLogiLanguageOption, normalizeLogiLanguage } from '../../shared/logi/logiLanguages.js';
-import { readLogiAdvisorCache, readLogiAdvisorCacheEntry } from '../../shared/logi/logiAdvisorCache.js';
-import { bootstrapLogiAdvisorViaProxy } from '../../shared/logi/logiAdvisorBootstrap.js';
+import { readLogiAdvisorCacheEntry } from '../../shared/logi/logiAdvisorCache.js';
+import { bootstrapLogiAdvisorViaProxy, markLogiEntitlementDenied } from '../../shared/logi/logiAdvisorBootstrap.js';
 import { getTelemetryEnabled } from '../../shared/extensionSettings.js';
 import { captureAiGeneration } from '../posthogAiTelemetry.js';
 import { captureLogiUsage } from './posthogLogiTelemetry.js';
@@ -48,6 +45,10 @@ import {
 } from './logiAdvisorUsage.js';
 import { buildLogiSessionKey } from '../../shared/logi/logiAdvisorSession.js';
 import { getOrCreateTelemetryInstallId } from '../../shared/telemetryInstallId.js';
+import { assertLogiEntitlement } from '../../shared/logi/logiEntitlement.js';
+import { getLogiProviderSettings, isLogiProviderConfigured } from './logiProviderSettings.js';
+import { resolveLogiExecution, runLogiCompletion } from './logiExecution.js';
+import { toLogiFailureReason, classifyLogiErrorSource, buildLogiFailure } from '../../shared/logi/logiErrors.js';
 
 const DML_DDL_RE =
   /\b(INSERT|UPDATE|DELETE|UPSERT|MERGE|UNDELETE|CREATE|ALTER|DROP|TRUNCATE)\b/i;
@@ -100,6 +101,7 @@ ${hasOrg ? '- You may propose org_query, get_apex_source, get_flow_metadata, and
 }
 
 /**
+ * Transport label of the legacy (non direct-provider) path.
  * @param {import('../shared/logi/apexLogAiAdvisorConfig.js').LogiAdvisorConfig} config
  * @param {import('../shared/logi/apexLogAiAdvisorConfig.js').LogiRuntime} [runtime]
  */
@@ -109,6 +111,8 @@ function logiTransportLabel(config, runtime) {
 }
 
 /**
+ * Persists the coerced mode and resolves HOW requests run for UI purposes
+ * (non strict: a missing provider falls back to the legacy runtime for display).
  * @param {import('../shared/logi/apexLogAiAdvisorConfig.js').LogiAdvisorConfig} parsedConfig
  */
 async function buildLogiRuntimeContext(parsedConfig) {
@@ -118,11 +122,8 @@ async function buildLogiRuntimeContext(parsedConfig) {
     await saveLogiUserSettings({ logiMode: coercedMode });
     userSettings.logiMode = coercedMode;
   }
-
-  return {
-    userSettings,
-    runtime: resolveLogiRuntime(parsedConfig, userSettings)
-  };
+  const exec = await resolveLogiExecution(parsedConfig, userSettings, { strict: false });
+  return { userSettings, runtime: exec.runtime, exec };
 }
 
 /**
@@ -157,18 +158,58 @@ async function trackLogiConfigError(reason, ctx) {
 }
 
 /**
+ * Failure telemetry for any LLM request, direct provider or legacy. The transport
+ * label is the REAL one (`provider:anthropic`, `proxy`, `byok`...) and
+ * `sfoc_error_source` distinguishes provider / proxy / network / config / entitlement.
  * @param {unknown} err
  * @param {import('../shared/logi/apexLogAiAdvisorConfig.js').LogiAdvisorConfig} config
  * @param {object} ctx
+ * @param {{ transport?: string, provider?: string, model?: string | null, toolsSupported?: boolean } | null} [exec]
  */
-async function trackLogiLlmError(err, config, ctx) {
+async function trackLogiLlmError(err, config, ctx, exec = null) {
+  const retryCount = Number(/** @type {any} */ (err)?.retryCount);
   await trackLogi('error', {
     ...buildLogiErrorMetrics(err, {
-      transport: logiTransportLabel(config),
-      modelConfigured: config?.model
+      transport: exec?.transport || logiTransportLabel(config),
+      provider: exec?.provider,
+      modelConfigured: exec?.model || config?.model,
+      toolsSupported: exec?.toolsSupported,
+      ...(Number.isFinite(retryCount) ? { retryCount } : {})
     }),
     ...ctx
   });
+}
+
+/**
+ * One failure path for chat and summarize: REAL reason for the UI (not a blanket
+ * `LLM_ERROR`), correct `sfoc_error_*` telemetry with the actual transport, and a
+ * cached denial when the proxy says this installation is not entitled.
+ *
+ * @param {unknown} err
+ * @param {import('../shared/logi/apexLogAiAdvisorConfig.js').LogiAdvisorConfig} config
+ * @param {object} telemetryCtx
+ * @param {Awaited<ReturnType<typeof resolveLogiExecution>> | null} exec
+ * @param {Record<string, unknown>} [extra]
+ */
+async function handleLlmFailure(err, config, telemetryCtx, exec, extra = {}) {
+  const reason = toLogiFailureReason(err);
+  const source = classifyLogiErrorSource(err);
+  if (source === 'entitlement') {
+    // Revoked mid-session (403 from /v1/chat or /v1/session): remember it for the lease.
+    try { await markLogiEntitlementDenied(); } catch { /* best effort */ }
+  }
+  // No telemetry for user cancellations, and none for users outside the cohort
+  // (they are not "errors", and the proxy already knows).
+  if (reason !== 'CANCELLED' && source !== 'entitlement') {
+    await trackLogiLlmError(err, config, telemetryCtx, exec ? {
+      transport: exec.transport,
+      provider: exec.providerLabel,
+      model: exec.model,
+      toolsSupported: exec.toolsSupported
+    } : null);
+  }
+  const failure = buildLogiFailure(err);
+  return { ...failure, reason, ...extra };
 }
 
 /**
@@ -192,18 +233,37 @@ export function isReadOnlySalesforceQuery(queryText) {
  * @param {import('../shared/logi/apexLogAiAdvisorConfig.js').LogiAdvisorConfig} config
  * @param {object} [extras]
  */
+/**
+ * UI view of the user settings. While a direct provider is active, the picker's "current model"
+ * (`logiSelectedByokModel`, the only field the UI reads) shows THAT provider's own selection, so
+ * a model picked for one provider never shows up under another.
+ * @param {ReturnType<typeof import('../../shared/logi/logiUserSettings.js').normalizeLogiUserSettings>} settings
+ * @param {{ providerId?: string } | undefined} runtime
+ */
+function uiUserSettings(settings, runtime) {
+  const view = sanitizeLogiUserSettingsForUi(settings);
+  if (runtime?.providerId) {
+    view.logiSelectedByokModel = settings.logiSelectedModelByProvider?.[runtime.providerId] || null;
+  }
+  return view;
+}
+
 export function sanitizeConfigForUi(config, extras = {}) {
   const runtime = /** @type {import('../shared/logi/apexLogAiAdvisorConfig.js').LogiRuntime | undefined} */ (
     extras.runtime
   );
   const userSettings = extras.userSettings
-    ? sanitizeLogiUserSettingsForUi(
-        /** @type {import('./logiUserSettings.js').ReturnType<typeof import('./logiUserSettings.js').normalizeLogiUserSettings>} */ (
-          extras.userSettings
-        )
+    ? uiUserSettings(
+        /** @type {any} */ (extras.userSettings),
+        /** @type {any} */ (runtime)
       )
     : null;
   const effectiveMode = runtime?.mode || 'free';
+  const directProviderModels = typeof runtime?.transport === 'string' && runtime.transport.startsWith('provider:')
+    ? runtime.models.filter(Boolean)
+    : null;
+  /** @type {import('../../shared/logi/logiModelCapabilities.js').LogiModelCapabilities | null} */
+  const capabilities = extras.capabilities || null;
   return {
     enabled: config.enabled,
     beta: config.beta,
@@ -219,6 +279,8 @@ export function sanitizeConfigForUi(config, extras = {}) {
     allowedOrgQuery: config.allowedOrgQuery,
     quickActions: config.quickActions,
     quickActionPresets: config.quickActionPresets,
+    // Remote per-surface switches (`surfaces.<id>.enabled`); the UI gate reads them.
+    surfaces: config.surfaces && typeof config.surfaces === 'object' ? { ...config.surfaces } : {},
     operational: isLogiAdvisorOperational(config),
     allowedModes: resolveAllowedLogiModes(config),
     modes: sanitizeLogiModesForUi(config),
@@ -227,12 +289,12 @@ export function sanitizeConfigForUi(config, extras = {}) {
     byokActive: Boolean(runtime?.byokActive ?? runtime?.premiumActive),
     modeFallback: Boolean(runtime?.modeFallback),
     fallbackReason: runtime?.fallbackReason || null,
-    modelPickerAllowed: isLogiModelPickerAllowed(
+    modelPickerAllowed: Boolean(directProviderModels?.length) || isLogiModelPickerAllowed(
       config,
       runtime?.mode || runtime?.requestedMode || effectiveMode,
       runtime
     ),
-    modelPickerOptions: runtime
+    modelPickerOptions: directProviderModels || (runtime
       ? getLogiModelPickerOptions(
           config,
           runtime.mode || runtime.requestedMode || effectiveMode,
@@ -241,7 +303,12 @@ export function sanitizeConfigForUi(config, extras = {}) {
             ? /** @type {{ logiByokModels?: string[] }} */ (extras.userSettings)
             : null
         )
-      : [],
+      : []),
+    // Capability of the ACTIVE model so the UI can show "this model does not use log tools".
+    toolsSupported: capabilities ? capabilities.tools === true : true,
+    activeProvider: typeof runtime?.transport === 'string' && runtime.transport.startsWith('provider:')
+      ? runtime.transport.slice('provider:'.length)
+      : null,
     userSettings
   };
 }
@@ -260,10 +327,7 @@ export async function handleLogiAdvisorBootstrap(message = {}) {
  * @param {object} message
  */
 export async function handleLogiAdvisorGetConfig() {
-  // Read-only: entry points (settings / open log) call bootstrap with force first.
-  // Avoid re-bootstrap here — it can revive a stale operational cache via canSkip.
-  const config = await readLogiAdvisorCache();
-  const parsedConfig = parseLogiAdvisorConfig(config);
+  const parsedConfig = await assertLogiEntitlement();
   const telemetryEnabled = await getTelemetryEnabled();
   const userSettings = await loadLogiUserSettings();
   if (parsedConfig.requireTelemetry && !telemetryEnabled) {
@@ -296,7 +360,8 @@ export async function handleLogiAdvisorGetConfig() {
     ok: true,
     config: sanitizeConfigForUi(parsedConfig, {
       runtime: ctx.runtime,
-      userSettings: ctx.userSettings
+      userSettings: ctx.userSettings,
+      capabilities: ctx.exec.capabilities
     }),
     cacheMeta: {
       cachedAt: cacheEntry.cachedAt,
@@ -313,8 +378,7 @@ export async function handleLogiAdvisorGetConfig() {
  * @param {{ onDelta?: (text: string) => void }} [hooks]
  */
 export async function handleLogiAdvisorChat(message, hooks = {}) {
-  const config = await bootstrapLogiAdvisorViaProxy();
-  const parsedConfig = parseLogiAdvisorConfig(config);
+  const parsedConfig = await assertLogiEntitlement();
 
   if (!isLogiAdvisorOperational(parsedConfig)) {
     await trackLogiConfigError('LOGI_DISABLED', {
@@ -430,39 +494,46 @@ export async function handleLogiAdvisorChat(message, hooks = {}) {
       })
   ];
 
+  /** @type {Awaited<ReturnType<typeof resolveLogiExecution>> | null} */
+  let exec = null;
   try {
     const installId = await getOrCreateTelemetryInstallId();
     const ctx = await buildLogiRuntimeContext(parsedConfig);
     const selectedModelRaw =
       typeof message.selectedModel === 'string' ? message.selectedModel.trim() : '';
-    const selectedModel =
+    // Legacy (Free / OpenRouter key) picker values are validated against the remote allow-list
+    // and stored in `logiSelectedByokModel`. A direct provider NEVER writes there: its model
+    // lives in `logiSelectedModelByProvider[providerId]` so ids cannot leak across providers.
+    const legacyPick =
       selectedModelRaw && selectedModelRaw !== '__auto__'
         ? validateLogiSelectedModel(parsedConfig, selectedModelRaw)
-        : ctx.runtime.selectedModel;
-
-    if (selectedModel && selectedModel !== ctx.userSettings.logiSelectedByokModel) {
-      await saveLogiUserSettings({ logiSelectedByokModel: selectedModel });
+        : null;
+    exec = await resolveLogiExecution(parsedConfig, ctx.userSettings, {
+      requestedModel: ctx.exec.kind === 'provider' ? selectedModelRaw : (legacyPick || ''),
+      strict: true
+    });
+    if (exec.kind === 'provider') {
+      const persisted = ctx.userSettings.logiSelectedModelByProvider?.[exec.provider.id];
+      if (selectedModelRaw && selectedModelRaw !== '__auto__' && exec.modelSource === 'requested' && exec.model !== persisted) {
+        await saveLogiUserSettings({ logiSelectedModelByProvider: { [exec.provider.id]: exec.model } });
+      }
+    } else if (exec.runtime.selectedModel && exec.runtime.selectedModel !== ctx.userSettings.logiSelectedByokModel) {
+      await saveLogiUserSettings({ logiSelectedByokModel: exec.runtime.selectedModel });
     }
-
-    const runtime = resolveLogiRuntime(parsedConfig, ctx.userSettings, selectedModel);
-
+    const runtime = exec.runtime;
+    const selectedModel = exec.kind === 'provider' ? exec.model : exec.runtime.selectedModel;
+    const request = {
+      messages: apiMessages,
+      tools: buildLogiToolDefinitions({ allowOrgQuery }),
+      max_tokens: 2048
+    };
     const result = await withServiceWorkerKeepalive(() =>
-      createChatCompletion(
-        parsedConfig,
-        {
-          messages: apiMessages,
-          tools: buildLogiToolDefinitions({ allowOrgQuery }),
-          max_tokens: 2048,
-          model: selectedModel || undefined,
-          models: runtime.models
-        },
-        {
-          signal,
-          installId,
-          runtime,
-          onDelta: typeof hooks.onDelta === 'function' ? hooks.onDelta : undefined
-        }
-      )
+      runLogiCompletion(exec, request, {
+        config: parsedConfig,
+        signal,
+        installId,
+        onDelta: typeof hooks.onDelta === 'function' ? hooks.onDelta : undefined
+      })
     );
 
     await recordLogiUsage({ llmCalls: 1 });
@@ -472,11 +543,14 @@ export async function handleLogiAdvisorChat(message, hooks = {}) {
       logId: message.logId,
       isNewChat: message.isNewChat === true,
       sessionKey,
-      actualTransport: logiTransportLabel(parsedConfig, runtime),
+      actualTransport: exec.kind === 'provider' ? exec.transport : logiTransportLabel(parsedConfig, runtime),
+      provider: exec.providerLabel,
       logiMode: runtime.mode,
       requestedMode: runtime.requestedMode,
       modeFallback: result.modeFallback || runtime.modeFallback,
-      modelSelected: selectedModel || ''
+      modelSelected: selectedModel || '',
+      toolsSupported: result.toolsSupported,
+      retryCount: result.retryCount
     });
 
     await captureAiGeneration({
@@ -488,7 +562,14 @@ export async function handleLogiAdvisorChat(message, hooks = {}) {
       iteration,
       result,
       config: parsedConfig,
-      context: { sessionKey, isNewChat: message.isNewChat === true }
+      context: {
+        sessionKey,
+        isNewChat: message.isNewChat === true,
+        toolsSupported: result.toolsSupported,
+        retryCount: result.retryCount
+      },
+      transport: exec.kind === 'provider' ? exec.transport : logiTransportLabel(parsedConfig, runtime),
+      provider: exec.providerLabel
     });
 
     /** @type {object | null} */
@@ -572,21 +653,14 @@ export async function handleLogiAdvisorChat(message, hooks = {}) {
       logiMode: runtime.mode,
       requestedMode: runtime.requestedMode,
       modeFallback: result.modeFallback || runtime.modeFallback,
-      modelUsed: result.model || runtime.models[0],
+      modelUsed: result.model || exec.model || runtime.models[0],
+      // `false` = the active model cannot use tools: the UI shows "answering from context only".
+      toolsSupported: result.toolsSupported !== false,
+      provider: exec.providerLabel,
       aiMetrics
     };
   } catch (e) {
-    const reason = classifyLlmTransportFailure(e);
-    if (reason !== 'CANCELLED') {
-      await trackLogiLlmError(e, parsedConfig, telemetryCtx);
-    }
-    return {
-      ok: false,
-      reason,
-      error: String(e?.message || e || 'Unknown error'),
-      iteration,
-      iterationsRemaining
-    };
+    return handleLlmFailure(e, parsedConfig, telemetryCtx, exec, { iteration, iterationsRemaining });
   } finally {
     finishLogiRequest(requestId);
   }
@@ -596,9 +670,7 @@ export async function handleLogiAdvisorChat(message, hooks = {}) {
  * @param {object} message
  */
 export async function handleLogiAdvisorCheckUsageLimits() {
-  // Do not bootstrap here — use the cache populated by settings/log force refresh.
-  const config = await readLogiAdvisorCache();
-  const parsed = parseLogiAdvisorConfig(config);
+  const parsed = await assertLogiEntitlement();
   const usage = await readLogiUsageSnapshot();
   const maxToday = Number(parsed.maxChatsPerDay) || 0;
   const maxMonth = Number(parsed.maxChatsPerMonth) || 0;
@@ -623,6 +695,7 @@ export async function handleLogiAdvisorCheckUsageLimits() {
  * @param {object} message
  */
 export async function handleLogiAdvisorGetSessionIteration(message) {
+  const parsedConfig = await assertLogiEntitlement();
   const sessionKey =
     typeof message.sessionKey === 'string' && message.sessionKey.trim()
       ? message.sessionKey.trim()
@@ -632,8 +705,6 @@ export async function handleLogiAdvisorGetSessionIteration(message) {
           title: message.title,
           instanceUrl: message.instanceUrl
         });
-  const config = await readLogiAdvisorCache();
-  const parsedConfig = parseLogiAdvisorConfig(config);
   const iteration = await readSessionIterationByKey(sessionKey);
   const max = parsedConfig.maxIterationsPerChat;
   return {
@@ -685,25 +756,59 @@ Never name internal tools in the summary (e.g. org_query, fetch_log_lines). Writ
 Tools (internal only): do NOT use org_query. Use fetch_log_lines / fetch_parsed_section / search_log only if the structured context is insufficient to write a useful summary.`;
 }
 
-/** Prompt específico para resumir una comparación ya calculada en el visor. */
+/**
+ * Section titles of the comparison summary, in the reply language. es/en are fixed
+ * so the output is deterministic; every other language gets the English titles plus
+ * an instruction to translate them (a hardcoded Spanish list used to leak into fr/de/...).
+ */
+export const LOGI_COMPARISON_HEADINGS = Object.freeze({
+  en: Object.freeze([
+    'Main result',
+    'First divergence',
+    'Evidence',
+    'Probable cause',
+    'Next checks',
+    'What the logs do not prove'
+  ]),
+  es: Object.freeze([
+    'Resultado principal',
+    'Primera divergencia',
+    'Evidencia',
+    'Causa probable',
+    'Próximas comprobaciones',
+    'Información no demostrada'
+  ])
+});
+
+/**
+ * Prompt to summarize a comparison already computed in the viewer.
+ * @param {string} preferredLangCode
+ * @param {{ personaName?: string }} config
+ */
 export function buildLogiComparisonSummarySystemPrompt(preferredLangCode, config) {
   const persona = config.personaName || 'Logi';
   const lang = getLogiLanguageOption(preferredLangCode);
   const langLabel = `${lang.nameEn} (${lang.nativeName})`;
+  const fixed = LOGI_COMPARISON_HEADINGS[lang.code];
+  const headings = fixed || LOGI_COMPARISON_HEADINGS.en;
+  const headingRule = fixed
+    ? `Use exactly these section titles, in this order: ${headings.map((h) => `"${h}"`).join(', ')}.`
+    : `Section titles: translate these English titles into ${langLabel} and keep their order: ${headings.map((h) => `"${h}"`).join(', ')}.`;
   return `You are ${persona}, a Salesforce Apex debugging expert. Summarize a comparison between two executions of the same entry point.
 
-CRITICAL â€” reply language:
-- Write the ENTIRE summary in ${langLabel} [code=${lang.code}].
+CRITICAL — reply language:
+- Write the ENTIRE summary in ${langLabel} [code=${lang.code}], including every section title.
+- ${headingRule}
 
 Use the structured comparison context supplied to you. It includes a compact summary, aligned execution flow, differences, and line references for both executions.
 
 Answer in this exact order with short Markdown sections:
-1. **Resultado principal**: the demonstrated behavioral difference and outcome of each execution.
-2. **Primera divergencia**: earliest proven divergence, with references as Log A L<number> and Log B L<number> when available.
-3. **Evidencia**: concise evidence from both executions; include routes, SOQL/DML, callouts, limits, or errors only when relevant.
-4. **Causa probable**: clearly label this as an inference and never claim a condition value or branch without evidence.
-5. **PrÃ³ximas comprobaciones**: concrete checks for the developer.
-6. **InformaciÃ³n no demostrada**: what the logs do not prove.
+1. **${headings[0]}**: the demonstrated behavioral difference and outcome of each execution.
+2. **${headings[1]}**: earliest proven divergence, with references as Log A L<number> and Log B L<number> when available.
+3. **${headings[2]}**: concise evidence from both executions; include routes, SOQL/DML, callouts, limits, or errors only when relevant.
+4. **${headings[3]}**: clearly label this as an inference and never claim a condition value or branch without evidence.
+5. **${headings[4]}**: concrete checks for the developer.
+6. **${headings[5]}**: what the logs do not prove.
 
 Rules:
 - Separate demonstrated facts from likely inferences and missing information.
@@ -718,8 +823,7 @@ Rules:
  * @param {object} message
  */
 export async function handleLogiAdvisorSummarize(message) {
-  const config = await bootstrapLogiAdvisorViaProxy();
-  const parsedConfig = parseLogiAdvisorConfig(config);
+  const parsedConfig = await assertLogiEntitlement();
 
   if (!isLogiAdvisorOperational(parsedConfig)) {
     await trackLogiConfigError('LOGI_DISABLED', {
@@ -819,40 +923,44 @@ export async function handleLogiAdvisorSummarize(message) {
     sfoc_mode: isComparisonSummary ? 'comparison_summary' : 'summary'
   };
 
+  /** @type {Awaited<ReturnType<typeof resolveLogiExecution>> | null} */
+  let exec = null;
   try {
     const installId = await getOrCreateTelemetryInstallId();
     const ctx = await buildLogiRuntimeContext(parsedConfig);
-    // Summarize always uses preference order (first preferred model), not the per-chat picker.
-    const runtime = resolveLogiRuntime(parsedConfig, {
-      ...ctx.userSettings,
-      logiSelectedByokModel: null
+    // Summarize uses the SAME resolution as chat (provider model -> per-provider selection ->
+    // configured model -> models[0]) but ignores the legacy per-chat picker, so a summary
+    // always runs on the user's preferred model order.
+    exec = await resolveLogiExecution(parsedConfig, ctx.userSettings, {
+      strict: true,
+      ignoreLegacySelection: true
     });
-
+    const runtime = exec.runtime;
+    const request = {
+      messages: apiMessages,
+      tools: buildLogiToolDefinitions({ allowOrgQuery: false }),
+      max_tokens: 1200
+    };
     const result = await withServiceWorkerKeepalive(() =>
-      createChatCompletion(
-        parsedConfig,
-        {
-          messages: apiMessages,
-          tools: buildLogiToolDefinitions({ allowOrgQuery: false }),
-          max_tokens: 1200,
-          models: runtime.models
-        },
-        { signal, installId, runtime }
-      )
+      runLogiCompletion(exec, request, { config: parsedConfig, signal, installId })
     );
 
     await recordLogiUsage({ llmCalls: 1 });
 
+    const transport = exec.kind === 'provider' ? exec.transport : logiTransportLabel(parsedConfig, runtime);
     const aiMetrics = buildLogiAiMetrics(result, parsedConfig, {
       iteration: 0,
       logId: message.logId,
       isNewChat: isFirstSummaryTurn,
       sessionKey,
-      actualTransport: logiTransportLabel(parsedConfig, runtime),
+      actualTransport: transport,
+      provider: exec.providerLabel,
       logiMode: runtime.mode,
       requestedMode: runtime.requestedMode,
       modeFallback: result.modeFallback || runtime.modeFallback,
-      modelSelected: ''
+      modelSelected: '',
+      toolsSupported: result.toolsSupported,
+      retryCount: result.retryCount
     });
 
     await captureAiGeneration({
@@ -864,7 +972,15 @@ export async function handleLogiAdvisorSummarize(message) {
       iteration: 0,
       result,
       config: parsedConfig,
-      context: { sessionKey, isNewChat: isFirstSummaryTurn, mode: 'summary' }
+      context: {
+        sessionKey,
+        isNewChat: isFirstSummaryTurn,
+        mode: 'summary',
+        toolsSupported: result.toolsSupported,
+        retryCount: result.retryCount
+      },
+      transport,
+      provider: exec.providerLabel
     });
 
     const localToolCalls = (result.tool_calls || []).filter(
@@ -879,19 +995,13 @@ export async function handleLogiAdvisorSummarize(message) {
       pendingOrgQuery: null,
       finishReason: result.finish_reason,
       logiMode: runtime.mode,
-      modelUsed: result.model || runtime.models[0],
+      modelUsed: result.model || exec.model || runtime.models[0],
+      toolsSupported: result.toolsSupported !== false,
+      provider: exec.providerLabel,
       aiMetrics: { ...aiMetrics, sfoc_summary: true }
     };
   } catch (e) {
-    const reason = classifyLlmTransportFailure(e);
-    if (reason !== 'CANCELLED') {
-      await trackLogiLlmError(e, parsedConfig, telemetryCtx);
-    }
-    return {
-      ok: false,
-      reason,
-      error: String(e?.message || e || 'Unknown error')
-    };
+    return handleLlmFailure(e, parsedConfig, telemetryCtx, exec);
   } finally {
     finishLogiRequest(requestId);
   }
@@ -930,18 +1040,25 @@ async function withServiceWorkerKeepalive(fn) {
 }
 
 /**
+ * Settings patch rules (all enforced here, in the service worker):
+ *  - `logiMode:'free'` deactivates the direct provider (otherwise it keeps hijacking requests);
+ *  - a provider can only be ACTIVATED once it exists and is usable (key or keyless auth) with a model;
+ *  - while a direct provider is active the per-chat model pick is stored PER PROVIDER, never in
+ *    the legacy `logiSelectedByokModel` (an OpenAI id must not leak into an OpenRouter key);
+ *  - BYOK can only be activated when the remote flag allows it.
  * @param {object} message
  */
 export async function handleLogiAdvisorSaveSettings(message) {
-  const config = await bootstrapLogiAdvisorViaProxy();
-  const parsedConfig = parseLogiAdvisorConfig(config);
+  const parsedConfig = await assertLogiEntitlement();
   if (!isLogiSettingsSectionVisible(parsedConfig)) {
     return { ok: false, reason: 'LOGI_SETTINGS_DISABLED' };
   }
 
+  const current = await loadLogiUserSettings();
   /** @type {Record<string, unknown>} */
   const patch = {};
   if (message.logiMode != null) patch.logiMode = message.logiMode;
+  if (message.logiProviderId !== undefined) patch.logiProviderId = message.logiProviderId;
   if (message.logiLanguage != null) patch.logiLanguage = message.logiLanguage;
   if (message.logiByokOpenRouterKey !== undefined) {
     patch.logiByokOpenRouterKey = message.logiByokOpenRouterKey;
@@ -951,10 +1068,42 @@ export async function handleLogiAdvisorSaveSettings(message) {
     }
   }
   if (Array.isArray(message.logiByokModels)) patch.logiByokModels = message.logiByokModels;
-  if (message.logiSelectedByokModel !== undefined) {
-    patch.logiSelectedByokModel = message.logiSelectedByokModel;
-  } else if (message.logiSelectedPremiumModel !== undefined) {
-    patch.logiSelectedByokModel = message.logiSelectedPremiumModel;
+
+  const requestedMode = patch.logiMode != null ? normalizeLogiUserMode(patch.logiMode) : null;
+  if (requestedMode === 'byok' && !resolveAllowedLogiModes(parsedConfig).includes('byok')) {
+    return { ok: false, reason: 'LOGI_BYOK_DISABLED' };
+  }
+  // Choosing Free deactivates the direct provider.
+  if (requestedMode === 'free') patch.logiProviderId = null;
+
+  // Activating a provider: it must exist, be usable and resolve to a model.
+  const nextProviderId = typeof patch.logiProviderId === 'string' ? patch.logiProviderId.trim() : '';
+  if (nextProviderId) {
+    if (!resolveAllowedLogiModes(parsedConfig).includes('byok')) {
+      return { ok: false, reason: 'LOGI_BYOK_DISABLED' };
+    }
+    const provider = (await getLogiProviderSettings()).find((item) => item.id === nextProviderId);
+    if (!provider) return { ok: false, reason: 'LOGI_PROVIDER_NOT_FOUND' };
+    if (!isLogiProviderConfigured(provider)) return { ok: false, reason: 'LOGI_PROVIDER_NOT_CONFIGURED' };
+    if (!provider.model && !(provider.models || []).length && !current.logiSelectedModelByProvider?.[provider.id]) {
+      return { ok: false, reason: 'LOGI_PROVIDER_MODEL_REQUIRED' };
+    }
+    patch.logiMode = 'byok';
+  }
+
+  // Model pick: per provider when a direct provider is (being) active, legacy otherwise.
+  const incomingModel =
+    message.logiSelectedByokModel !== undefined
+      ? message.logiSelectedByokModel
+      : message.logiSelectedPremiumModel;
+  const activeProviderId =
+    patch.logiProviderId !== undefined ? nextProviderId : (current.logiProviderId || '');
+  if (incomingModel !== undefined) {
+    if (activeProviderId) {
+      patch.logiSelectedModelByProvider = { [activeProviderId]: incomingModel == null ? '' : String(incomingModel) };
+    } else {
+      patch.logiSelectedByokModel = incomingModel;
+    }
   }
 
   const saved = await saveLogiUserSettings(patch);
@@ -967,18 +1116,22 @@ export async function handleLogiAdvisorSaveSettings(message) {
   const ctx = await buildLogiRuntimeContext(parsedConfig);
   return {
     ok: true,
-    userSettings: sanitizeLogiUserSettingsForUi(saved),
+    userSettings: uiUserSettings(saved, ctx.runtime),
     config: sanitizeConfigForUi(parsedConfig, {
       runtime: ctx.runtime,
-      userSettings: saved
+      userSettings: saved,
+      capabilities: ctx.exec.capabilities
     })
   };
 }
 
 /**
+ * Legacy OpenRouter-key test (kept for the old settings panel). Failures carry the real
+ * reason so the UI can show a mapped message instead of a raw error string.
  * @param {object} message
  */
 export async function handleLogiAdvisorTestByok(message) {
+  await assertLogiEntitlement();
   const key =
     typeof message.apiKey === 'string' && message.apiKey.trim()
       ? message.apiKey.trim()
@@ -988,7 +1141,7 @@ export async function handleLogiAdvisorTestByok(message) {
     await testOpenRouterApiKey(key);
     return { ok: true };
   } catch (e) {
-    return { ok: false, reason: 'BYOK_TEST_FAILED', error: String(e?.message || e) };
+    return { ...buildLogiFailure(e), reason: 'BYOK_TEST_FAILED' };
   }
 }
 
@@ -996,6 +1149,7 @@ export async function handleLogiAdvisorTestByok(message) {
  * @param {object} [message]
  */
 export async function handleLogiAdvisorGetModelPricing(message = {}) {
+  await assertLogiEntitlement();
   const force = message?.force === true;
   /** @type {string[]} */
   const ids = Array.isArray(message?.modelIds)

@@ -375,3 +375,18 @@ export async function teardownEventMonitorPanel() {
 
 // Silence unused import lint
 void EVENT_CHANNEL_TYPES;
+
+/**
+ * Read-only snapshot for Logi: the events captured so far (structured, newest last).
+ * @returns {{ orgId: string, channelType: string, channel: string, listening: boolean, events: Array<{ receivedAt: number, channel: string, data: unknown, replayId?: number | string | null }> }}
+ */
+export function getEventMonitorLogiState() {
+  const channelEl = document.getElementById('eventMonitorChannel');
+  return {
+    orgId: String(getOrgId() || ''),
+    channelType: selectedChannelType,
+    channel: String(channelEl?.value || selectedChannel || ''),
+    listening,
+    events: events.slice(-500)
+  };
+}

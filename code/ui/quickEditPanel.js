@@ -1341,3 +1341,40 @@ export function refreshQuickEditPersistenceUi() {
   updateEditorActionButtons();
   updateCurrentFileDisplay();
 }
+
+/**
+ * Read-only snapshot for Logi: the open Apex file as it is in the editor and, when the user came
+ * back from a deploy / validation, a reference to it (`deployRef`) so the surface can read the
+ * reported problems. Nothing is written.
+ * @returns {{ kind: 'apex', orgId: string, name: string, activeFileName: string, files: Array<{ fileName: string, content: string }>, deployRef: { orgId: string, asyncId: string, checkOnly: boolean, draftFiles: Array<{ fileName: string, content: string }> } | null } | null}
+ */
+export function getQuickEditLogiState() {
+  const tab = getActiveTab();
+  if (!tab) return null;
+  const blocked = isTabContentBlockedByAuth(tab);
+  const content = blocked
+    ? ''
+    : quickEditWorkbench.hasTab(tab.id)
+      ? quickEditWorkbench.getValue(tab.id)
+      : String(tab.content ?? '');
+  const fileName = tab.fileName || `${tab.name}.cls`;
+  const ctx = getReturnContext();
+  const draft = ctx?.tool === 'QuickEdit' ? ctx.draft : null;
+  const sameComponent = !!draft && (draft.tabId === tab.id || String(draft.name) === String(tab.name));
+  return {
+    kind: 'apex',
+    orgId: String(tab.sourceOrgId || editorSession.orgId || state.leftOrgId || ''),
+    name: String(tab.name || ''),
+    activeFileName: fileName,
+    files: content.trim() ? [{ fileName, content }] : [],
+    deployRef:
+      sameComponent && ctx?.asyncId
+        ? {
+            orgId: String(ctx.orgId || ''),
+            asyncId: String(ctx.asyncId),
+            checkOnly: !!ctx.checkOnly,
+            draftFiles: [{ fileName: String(draft.fileName || fileName), content: String(draft.content ?? '') }]
+          }
+        : null
+  };
+}

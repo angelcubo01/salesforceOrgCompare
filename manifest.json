@@ -4,7 +4,7 @@
   "manifest_version": 3,
   "incognito": "split",
   "name": "Salesforce Org Compare",
-  "version": "4.4.0",
+  "version": "4.4.1",
   "description": "Compare Salesforce orgs using your browser session.",
   "homepage_url": "https://salesforceorgcompare.com/",
   "icons": {
@@ -50,6 +50,14 @@
   "https://eu.posthog.com/*",
   "https://openrouter.ai/*",
   "https://api.status.salesforce.com/*"
+  ],
+  "optional_host_permissions": [
+      "https://api.openai.com/*",
+      "https://api.anthropic.com/*",
+      "https://generativelanguage.googleapis.com/*",
+      "https://*/*",
+      "http://localhost/*",
+    "http://127.0.0.1/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline';"

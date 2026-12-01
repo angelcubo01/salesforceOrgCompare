@@ -443,3 +443,29 @@ export function setupSetupAuditTrailPanel() {
     appliedFilters = captureDraftFilters();
   });
 }
+
+/**
+ * Read-only snapshot for Logi (structured API rows the user is looking at, never DOM text).
+ * @returns {{ orgId: string, totalLoaded: number, rows: Array<Record<string, any>>, filters: { user: string, userLabel: string, section: string, action: string, text: string }, range: { since: string, until: string, sinceIso: string, untilIsNow: boolean } }}
+ */
+export function getSetupAuditTrailLogiState() {
+  const { since, until, user } = getFilterElements();
+  return {
+    orgId: String(state.leftOrgId || ''),
+    totalLoaded: lastRows.length,
+    rows: applyClientFilters(lastRows),
+    filters: {
+      user: String(appliedFilters.user || ''),
+      userLabel: appliedFilters.user ? String(user?.selectedOptions?.[0]?.textContent || '') : '',
+      section: String(appliedFilters.section || ''),
+      action: String(appliedFilters.action || ''),
+      text: String(appliedFilters.text || '')
+    },
+    range: {
+      since: String(since?.value || ''),
+      until: String(until?.value || ''),
+      sinceIso: toUtcIsoFromLocalDateTime(since?.value) || '',
+      untilIsNow: !!dateRangePicker?.until?.isNowMode
+    }
+  };
+}

@@ -26,6 +26,13 @@ const METRIC_TITLE_OVERRIDES = {
   MaxContentDocumentsLimit: 'Max Content Documents Limit'
 };
 
+/**
+ * Últimos límites cargados (JSON `/limits` por org) para Logi. Solo memoria.
+ * @type {{ compare: boolean, left: { orgId: string, orgLabel: string, limits: Record<string, { Max: number, Remaining: number }> },
+ *   right: { orgId: string, orgLabel: string, limits: Record<string, { Max: number, Remaining: number }> } | null, loadedAt: number } | null}
+ */
+let lastLogiLimits = null;
+
 function formatMetricTitle(metricKey) {
   if (METRIC_TITLE_OVERRIDES[metricKey]) return METRIC_TITLE_OVERRIDES[metricKey];
   const tokenized = String(metricKey || '')
@@ -222,6 +229,15 @@ async function runLoad() {
     const rightRes = rows.find((x) => x.orgId === state.rightOrgId)?.res;
     if (!leftRes?.ok) throw new Error(leftRes?.error || t('orgLimits.fetchError'));
     if (state.orgLimitsCompareMode && !rightRes?.ok) throw new Error(rightRes?.error || t('orgLimits.fetchError'));
+    lastLogiLimits = {
+      compare: !!state.orgLimitsCompareMode,
+      left: { orgId: state.leftOrgId, orgLabel: getCompactOrgLabel(state.leftOrgId), limits: leftRes.limits || {} },
+      right:
+        state.orgLimitsCompareMode && rightRes?.limits
+          ? { orgId: state.rightOrgId, orgLabel: getCompactOrgLabel(state.rightOrgId), limits: rightRes.limits }
+          : null,
+      loadedAt: Date.now()
+    };
     renderCards(state.leftOrgId, leftRes.limits || {}, state.rightOrgId, rightRes?.limits || null);
     if (status) status.textContent = '';
   } catch (e) {
@@ -257,4 +273,19 @@ export function setupOrgLimitsPanel() {
       void refreshOrgLimitsPanel();
     });
   }
+}
+
+/**
+ * Estado estructurado para Logi: JSON `/limits` ya cargado ({Name:{Max,Remaining}}) por org y el
+ * umbral de aviso del usuario (Ajustes). Nunca el DOM; `null` en `left` si todavía no se cargó.
+ */
+export function getOrgLimitsLogiState() {
+  return {
+    orgId: String(lastLogiLimits?.left?.orgId || state.leftOrgId || ''),
+    warningPercent: getOrgLimitsWarningPercent(),
+    compare: !!lastLogiLimits?.compare,
+    left: lastLogiLimits ? lastLogiLimits.left : null,
+    right: lastLogiLimits ? lastLogiLimits.right : null,
+    loadedAt: lastLogiLimits?.loadedAt || 0
+  };
 }

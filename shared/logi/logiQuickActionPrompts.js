@@ -1,4 +1,6 @@
-import { isLogiCustomQuickActionId, isLogiQuickActionId } from './apexLogAiContext.js';
+import { isLogiCustomQuickActionId, isLogiQuickActionId, toPromptBucket } from './apexLogAiContext.js';
+
+export { toPromptBucket };
 import { LOGI_QUICK_ACTION_IDS } from './apexLogAiAdvisorConfig.js';
 
 /** @typedef {import('./apexLogAiAdvisorConfig.js').LogiQuickActionPreset} LogiQuickActionPreset */
@@ -229,7 +231,7 @@ export function getLogiCustomQuickActionsSnapshot() {
  */
 export async function saveLogiQuickActionPrompt(actionId, lang, text) {
   if (!isLogiQuickActionId(actionId)) return clonePromptStore(cache.prompts);
-  const bucket = lang === 'en' ? cache.prompts.en : cache.prompts.es;
+  const bucket = cache.prompts[toPromptBucket(lang)];
   const trimmed = typeof text === 'string' ? text.trim() : '';
   if (trimmed) bucket[actionId] = trimmed.slice(0, 12_000);
   else delete bucket[actionId];
@@ -244,18 +246,20 @@ export async function createLogiCustomQuickAction(input) {
   if (cache.customActions.length >= LOGI_CUSTOM_QUICK_ACTIONS_MAX) {
     return { ok: false, error: 'limit' };
   }
-  const label = String(input.labels?.[input.lang] || input.labels?.es || input.labels?.en || '').trim();
+  // `input.lang` may be any Logi language (fr, de, ja...): map it to a storage bucket.
+  const bucket = toPromptBucket(input.lang);
+  const label = String(input.labels?.[bucket] || input.labels?.[input.lang] || input.labels?.es || input.labels?.en || '').trim();
   const prompt = String(input.prompt || '').trim();
   if (!label || !prompt) return { ok: false, error: 'empty' };
 
   const id = `custom_${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`;
   const labels = normalizeCustomLabels({
-    es: input.lang === 'es' ? label : input.labels?.es || label,
-    en: input.lang === 'en' ? label : input.labels?.en || label
+    es: bucket === 'es' ? label : input.labels?.es || label,
+    en: bucket === 'en' ? label : input.labels?.en || label
   });
   cache.customActions.push({ id, labels });
-  cache.prompts[input.lang][id] = prompt.slice(0, 12_000);
-  const otherLang = input.lang === 'en' ? 'es' : 'en';
+  cache.prompts[bucket][id] = prompt.slice(0, 12_000);
+  const otherLang = bucket === 'en' ? 'es' : 'en';
   if (!cache.prompts[otherLang][id]) {
     cache.prompts[otherLang][id] = prompt.slice(0, 12_000);
   }

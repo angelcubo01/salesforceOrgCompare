@@ -4,6 +4,7 @@ import {
   signJwt,
   verifyJwt,
   resolveProxyAuth,
+  hasAuthScope,
   JWT_TTL_SECONDS
 } from '../services/logi-proxy/src/auth.js';
 
@@ -51,6 +52,20 @@ describe('logiProxyAuth', () => {
       expect(auth.via).toBe('jwt');
       expect(auth.installId).toBe(INSTALL_ID);
     }
+  });
+
+  it('preserves entitlement scopes in a verified JWT', async () => {
+    const token = await signJwt(INSTALL_ID, SECRET, JWT_TTL_SECONDS, {
+      scopes: ['logi:use', 'logi:free'],
+      cohortVersion: '2026-11'
+    });
+    const request = new Request('https://example.com/v1/chat', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const auth = await resolveProxyAuth(request, { JWT_SIGNING_SECRET: SECRET });
+    expect(auth.ok).toBe(true);
+    expect(hasAuthScope(auth, 'logi:use')).toBe(true);
+    expect(hasAuthScope(auth, 'logi:byok')).toBe(false);
   });
 
   it('resolveProxyAuth rejects installId-only without JWT', async () => {

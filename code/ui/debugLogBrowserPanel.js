@@ -1012,3 +1012,65 @@ export function setupDebugLogBrowserPanel() {
     });
   });
 }
+
+// ── Logi (estado estructurado) ───────────────────────────────────────────────────────────
+
+/**
+ * Estado estructurado para Logi: filas `ApexLog` de la lista (filtros del usuario aplicados).
+ * Solo columnas de la lista (estado, duración, operación, usuario...); nunca cuerpos de log.
+ */
+export function getDebugLogBrowserLogiState() {
+  const rows = applyClientFilters(lastRows).map((row) => ({
+    Id: row?.Id,
+    Status: row?.Status,
+    StartTime: row?.StartTime,
+    DurationMilliseconds: row?.DurationMilliseconds,
+    Operation: row?.Operation,
+    UserName: row?.UserName || row?.LogUser?.Name || '',
+    LogLength: row?.LogLength,
+    Application: row?.Application,
+    Request: row?.Request,
+    contextFromBody: !!row?.contextFromBody,
+    Type: row?.contextFromBody ? row?.Type : undefined,
+    Name: row?.contextFromBody ? row?.Name : undefined,
+    Method: row?.contextFromBody ? row?.Method : undefined
+  }));
+  return {
+    orgId: String(state.leftOrgId || ''),
+    rows,
+    totalLoaded: lastRows.length,
+    filters: { ...appliedFilters }
+  };
+}
+
+/**
+ * Abre en el visor un log de la lista cargada (solo lectura). Lo usa Logi al aplicar un paso de
+ * triaje; solo acepta ids que están en la lista actual.
+ * @param {string} logId
+ * @returns {Promise<{ ok: boolean, reason?: string }>}
+ */
+export async function openDebugLogFromLogi(logId) {
+  const wanted = normalizeSfId(logId);
+  const row = wanted ? lastRows.find((r) => normalizeSfId(r?.Id) === wanted) : null;
+  if (!row?.Id || !state.leftOrgId) return { ok: false, reason: 'NOT_IN_LIST' };
+  const realId = String(row.Id);
+  showToastWithSpinner(t('debugLogs.openingLog'));
+  try {
+    const bodyRes = await bg({ type: 'debugLogs:getBody', orgId: state.leftOrgId, logId: realId });
+    if (!bodyRes?.ok) return { ok: false, reason: bodyRes?.reason === 'NO_SID' ? 'NO_SID' : 'LOAD_FAILED' };
+    const ok = await openApexLogViewerWithPayload(
+      `${t('docTitle.apexLog')} · ${realId}`,
+      String(bodyRes.body || ''),
+      {
+        downloadFileName: `${sanitizeApexViewerDownloadFileName(realId)}.log`,
+        defaultTab: 'summary',
+        orgId: state.leftOrgId || '',
+        instanceUrl: getOrgInstanceUrl(state.leftOrgId),
+        logId: realId
+      }
+    );
+    return ok ? { ok: true } : { ok: false, reason: 'OPEN_FAILED' };
+  } finally {
+    dismissSpinnerToast();
+  }
+}

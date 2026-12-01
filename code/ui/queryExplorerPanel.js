@@ -42,7 +42,8 @@ import {
   setQueryExplorerEditorValue,
   invalidateQueryExplorerSchemaCache,
   syncQueryExplorerEditorLanguage,
-  applyQueryExplorerEditorHeight
+  applyQueryExplorerEditorHeight,
+  loadQueryExplorerSchemaForLogi
 } from './queryExplorerMonaco.js';
 import { encodeQueryExplorerDeepLink, parseQueryExplorerDeepLink } from '../../shared/queryExplorerBuilder.js';
 
@@ -60,6 +61,13 @@ const filterNeedleCache = new Map();
 /** @type {{ cancelled: boolean, startedAt: number, hasResults: boolean, runId: string } | null} */
 let activeQueryRun = null;
 let queryCompareMatchField = 'auto';
+/**
+ * Última ejecución (texto, variante y error de Salesforce) para Logi. Solo estado en memoria:
+ * no cambia el flujo de ejecución y se descarta al recargar.
+ * @type {{ queryText: string, language: 'soql'|'sosl', api: 'rest'|'tooling', compareMode: boolean,
+ *   error: { code: string, message: string } | null, at: number } | null}
+ */
+let lastLogiRun = null;
 
 function queryClockNow() {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
@@ -1662,6 +1670,14 @@ async function runExecute() {
 
   if (status) status.textContent = '';
   scrollQueryExplorerContentToTop();
+  lastLogiRun = {
+    queryText: q,
+    language: variant === 'rest-sosl' ? 'sosl' : 'soql',
+    api: variant === 'tooling-soql' ? 'tooling' : 'rest',
+    compareMode: !!state.queryExplorerCompareMode,
+    error: null,
+    at: Date.now()
+  };
   const run = beginQueryRun();
   try {
     if (state.queryExplorerCompareMode) {
@@ -1707,6 +1723,12 @@ async function runExecute() {
     if (status) status.textContent = '';
   } catch (e) {
     if (!isCurrentQueryRun(run)) return;
+    if (lastLogiRun) {
+      lastLogiRun.error = {
+        code: e && typeof e === 'object' && e.salesforceErrorCode ? String(e.salesforceErrorCode).trim() : '',
+        message: String((e && e.message) || e || '')
+      };
+    }
     reportQueryExplorerError(e);
     clearResultLoadingStates(true);
     renderQueryResultState('error', String(e?.message || e));
@@ -2316,4 +2338,70 @@ export function setupQueryExplorerPanel() {
 
   setupQueryExplorerSavedQueriesUi();
   bindRunShortcut('QueryExplorer', () => void runExecute(), { allowInMonaco: true });
+}
+
+// ── Logi (estado estructurado + aplicar al editor) ──────────────────────────────────────
+
+function logiResultSide(nav, orgId) {
+  const rows = nav.getRows();
+  if (!rows.length) return null;
+  return {
+    orgLabel: getOrgLabel(orgId),
+    rows,
+    columns: unionKeysVisible(rows.slice(0, 500)),
+    totalSize: typeof nav.current?.totalSize === 'number' ? nav.current.totalSize : undefined,
+    loadedAll: !nav.loadingAll && !nav.current?.nextPath
+  };
+}
+
+/**
+ * Estado estructurado para Logi (datos de la API, nunca el DOM). Las filas se devuelven como
+ * datos; el framework decide si se envían (confirmación del usuario) y las enmascara.
+ * @param {{ includeAligned?: boolean }} [opts] alinear filas izquierda/derecha (solo modo comparación)
+ */
+export function getQueryExplorerLogiState(opts = {}) {
+  const apiSel = /** @type {HTMLSelectElement | null} */ (document.getElementById('queryExplorerApiSelect'));
+  const langSel = /** @type {HTMLSelectElement | null} */ (document.getElementById('queryExplorerLangSelect'));
+  const compareMode = !!state.queryExplorerCompareMode;
+  const results = {
+    single: compareMode ? null : logiResultSide(navSingle, state.leftOrgId),
+    left: compareMode ? logiResultSide(navLeft, state.leftOrgId) : null,
+    right: compareMode ? logiResultSide(navRight, state.rightOrgId) : null
+  };
+  let aligned;
+  if (opts.includeAligned && compareMode && results.left && results.right) {
+    const cap = 20000;
+    const L = results.left.rows.slice(0, cap);
+    const R = results.right.rows.slice(0, cap);
+    aligned = { ...alignRowsForCompare(L, R), matchField: resolvedCompareMatchField(L, R) };
+  }
+  return {
+    orgId: String(state.leftOrgId || ''),
+    orgLabel: getOrgLabel(state.leftOrgId),
+    compareMode,
+    editorText: getQueryExplorerQueryText(),
+    language: langSel?.value === 'sosl' ? 'sosl' : 'soql',
+    api: apiSel?.value === 'tooling' ? 'tooling' : 'rest',
+    lastRun: lastLogiRun ? { ...lastLogiRun, error: lastLogiRun.error ? { ...lastLogiRun.error } : null } : null,
+    results,
+    aligned
+  };
+}
+
+/**
+ * Esquema cacheado del editor (describeGlobal + describeSobject de los objetos elegidos).
+ * @param {(names: string[], labels: Record<string,string>) => string[]} pickObjects
+ */
+export function getQueryExplorerLogiSchema(pickObjects) {
+  return loadQueryExplorerSchemaForLogi(pickObjects);
+}
+
+/** Pone el texto en el editor SOQL/SOSL. No ejecuta nada. */
+export async function applyQueryExplorerLogiText(textValue) {
+  const value = String(textValue ?? '').trim();
+  if (!value) return false;
+  await ensureQueryExplorerEditor();
+  await setQueryExplorerEditorValue(value);
+  syncQueryExplorerEditorLanguage();
+  return true;
 }

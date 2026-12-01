@@ -1,4 +1,13 @@
 import { classifyLlmTransportFailure } from '../aiTransport.js';
+import { normalizeUsage } from './aiProviderStream.js';
+import { estimateLogiCost } from './logiModelPricing.js';
+import { classifyLogiErrorSource, extractLogiReasonCode } from './logiErrors.js';
+import { sanitizeLogiTelemetryProps } from './logiTelemetrySanitize.js';
+
+export { sanitizeLogiTelemetryProps };
+
+/** Longest `sfoc_transport` value we keep (`provider:openai-compatible` is 26). */
+export const LOGI_TRANSPORT_MAX_LENGTH = 32;
 
 /** @param {string} sessionKey */
 export function hashLogiSessionKey(sessionKey) {
@@ -29,6 +38,45 @@ export function countLogiToolCalls(toolCalls) {
 }
 
 /**
+ * Provider label shared by `sfoc_provider` and `$ai_provider`:
+ * `openai | anthropic | gemini | openrouter | openai-compatible | proxy`.
+ * `provider:<id>` transports resolve to `<id>`; the legacy BYOK/direct OpenRouter
+ * path resolves to `openrouter`; the Free Cloudflare proxy resolves to `proxy`.
+ * @param {{ provider?: unknown, transport?: unknown, result?: { provider?: unknown } | null }} input
+ * @returns {string}
+ */
+export function resolveLogiProviderLabel(input = {}) {
+  const explicit = String(input.provider || input.result?.provider || '').trim();
+  if (explicit) return explicit.slice(0, 32);
+  const transport = String(input.transport || '').trim();
+  if (transport.startsWith('provider:')) return transport.slice('provider:'.length).slice(0, 32);
+  if (transport === 'proxy') return 'proxy';
+  if (transport === 'byok' || transport === 'direct' || transport === 'openrouter_direct') return 'openrouter';
+  return '';
+}
+
+/**
+ * Canonical usage + cost for one result, whatever the transport returned.
+ * Never invents numbers: a missing side stays missing, an unknown price yields
+ * `costSource: 'unknown'` and no cost.
+ * @param {any} result
+ * @param {{ provider?: string, model?: string }} ctx
+ */
+export function resolveLogiUsageAndCost(result, ctx = {}) {
+  const usage = normalizeUsage(result?.usage);
+  const hasUsage = Object.keys(usage).length > 0;
+  const usageSource = hasUsage ? 'provider' : 'missing';
+  const providerCost = result?.cost != null && Number(result.cost) > 0 ? Number(result.cost) : undefined;
+  const { cost, costSource } = estimateLogiCost({
+    provider: ctx.provider,
+    model: ctx.model,
+    usage: hasUsage ? usage : null,
+    providerCost
+  });
+  return { usage, usageSource, cost, costSource };
+}
+
+/**
  * @param {import('./aiTransport.js').ChatCompletionResponse} result
  * @param {import('./apexLogAiAdvisorConfig.js').LogiAdvisorConfig} config
  * @param {object} [context]
@@ -39,25 +87,36 @@ export function buildLogiAiMetrics(result, config, context = {}) {
   const transport =
     context.actualTransport ||
     (config?.transport === 'proxy' && config?.proxyUrl ? 'proxy' : 'direct');
+  const model = String(result?.model || config?.model || '').slice(0, 120);
+  const provider = resolveLogiProviderLabel({ provider: context.provider, transport, result });
 
   /** @type {Record<string, string | number | boolean>} */
   const out = {
-    sfoc_model: String(result?.model || config?.model || '').slice(0, 120),
+    sfoc_model: model,
     sfoc_model_configured: String(config?.model || '').slice(0, 120),
     sfoc_latency_ms: Math.round(Number(result?.latencyMs) || 0),
-    sfoc_transport: transport,
+    sfoc_transport: String(transport).slice(0, LOGI_TRANSPORT_MAX_LENGTH),
     sfoc_tool_calls_count: toolCounts.total,
     sfoc_tool_fetch_log: toolCounts.fetch_log,
     sfoc_tool_fetch_section: toolCounts.fetch_section,
     sfoc_tool_org_query: toolCounts.org_query
   };
+  if (provider) out.sfoc_provider = provider;
 
-  const usage = result?.usage || {};
+  const { usage, usageSource, cost, costSource } = resolveLogiUsageAndCost(result, { provider, model });
   if (usage.prompt_tokens != null) out.sfoc_prompt_tokens = Number(usage.prompt_tokens);
   if (usage.completion_tokens != null) out.sfoc_completion_tokens = Number(usage.completion_tokens);
   if (usage.total_tokens != null) out.sfoc_total_tokens = Number(usage.total_tokens);
-  if (result?.cost != null) out.sfoc_total_cost_usd = Number(result.cost);
+  if (usage.reasoning_tokens != null) out.sfoc_reasoning_tokens = Number(usage.reasoning_tokens);
+  out.sfoc_usage_source = usageSource;
+  if (cost != null) out.sfoc_total_cost_usd = cost;
+  out.sfoc_cost_source = costSource;
   if (result?.finish_reason) out.sfoc_finish_reason = String(result.finish_reason).slice(0, 64);
+
+  const toolsSupported = context.toolsSupported ?? result?.toolsSupported;
+  if (typeof toolsSupported === 'boolean') out.sfoc_tools_supported = toolsSupported;
+  const retryCount = Number(context.retryCount ?? result?.retryCount);
+  if (Number.isFinite(retryCount) && retryCount >= 0) out.sfoc_retry_count = Math.floor(retryCount);
 
   if (context.iteration != null) out.sfoc_iteration = Number(context.iteration);
   if (context.logId) out.sfoc_log_id = String(context.logId).slice(0, 64);
@@ -69,6 +128,84 @@ export function buildLogiAiMetrics(result, config, context = {}) {
   if (context.modelSelected) out.sfoc_model_selected = String(context.modelSelected).slice(0, 120);
 
   return out;
+}
+
+/**
+ * Inverse of `resolveLogiProviderLabel`: the transport string for a provider label.
+ * Direct BYOK providers -> `provider:<id>`; the Free Cloudflare proxy -> `proxy`; the
+ * legacy OpenRouter-key path -> `byok`. Unknown/empty -> '' (caller default applies).
+ * @param {unknown} provider
+ */
+export function transportForProviderLabel(provider) {
+  const label = String(provider || '').trim();
+  if (!label) return '';
+  if (label === 'proxy') return 'proxy';
+  if (label === 'openrouter') return 'byok';
+  return `provider:${label}`.slice(0, LOGI_TRANSPORT_MAX_LENGTH);
+}
+
+/**
+ * Properties for `logi_usage` actions `insight_run` / `assist_run` (and the extra
+ * props of the matching `$ai_generation`). Additive only, content-free.
+ *
+ * @param {{
+ *   surfaceId: string, actionId: string, promptVersion?: number | string,
+ *   outputMode?: 'json' | 'markdown' | 'fallback' | string,
+ *   provider?: string, model?: string, result?: any,
+ *   config?: any, transport?: string, dataClass?: string, truncated?: boolean,
+ *   sessionKey?: string, logiMode?: string, requestedMode?: string, modeFallback?: boolean,
+ *   retryCount?: number, toolsSupported?: boolean, iteration?: number
+ * }} input
+ * @returns {Record<string, string | number | boolean>}
+ */
+export function buildLogiActionTelemetry(input) {
+  const result = input?.result || {};
+  const transport = input?.transport || transportForProviderLabel(input?.provider);
+  const metrics = buildLogiAiMetrics(
+    { ...result, model: result?.model || input?.model },
+    input?.config || null,
+    {
+      iteration: input?.iteration ?? 0,
+      actualTransport: transport || undefined,
+      provider: input?.provider,
+      sessionKey: input?.sessionKey,
+      logiMode: input?.logiMode,
+      requestedMode: input?.requestedMode,
+      modeFallback: input?.modeFallback ?? result?.modeFallback,
+      retryCount: input?.retryCount,
+      toolsSupported: input?.toolsSupported ?? false
+    }
+  );
+  /** @type {Record<string, unknown>} */
+  const extra = {
+    sfoc_surface: input?.surfaceId,
+    sfoc_action_id: input?.actionId,
+    sfoc_prompt_version: input?.promptVersion,
+    sfoc_output_mode: input?.outputMode,
+    sfoc_data_class: input?.dataClass,
+    sfoc_context_truncated: input?.truncated === undefined ? undefined : Boolean(input.truncated)
+  };
+  return sanitizeLogiTelemetryProps({ ...metrics, ...extra });
+}
+
+/**
+ * Additive extra props for the `$ai_generation` event of an action/chat turn.
+ * @param {{ surfaceId?: string, actionId?: string, promptVersion?: number | string, outputMode?: string, provider?: string, costSource?: string, usageSource?: string, toolsSupported?: boolean, retryCount?: number }} input
+ * @returns {Record<string, string | number | boolean>}
+ */
+export function buildLogiGenerationExtraProps(input = {}) {
+  return sanitizeLogiTelemetryProps({
+    sfoc_surface: input.surfaceId,
+    sfoc_action_id: input.actionId,
+    sfoc_prompt_version: input.promptVersion,
+    sfoc_output_mode: input.outputMode,
+    sfoc_provider: input.provider,
+    $ai_provider: input.provider,
+    sfoc_cost_source: input.costSource,
+    sfoc_usage_source: input.usageSource,
+    sfoc_tools_supported: input.toolsSupported,
+    sfoc_retry_count: input.retryCount
+  });
 }
 
 const LIMIT_REASONS = new Set([
@@ -100,11 +237,15 @@ function parseHttpStatus(msg) {
 }
 
 /**
+ * `provider` for LOGI_PROVIDER_* (direct BYOK providers), `proxy`, `network`,
+ * `entitlement`, `config`, `limit`, `openrouter` (legacy direct OpenRouter), `model`.
  * @param {string} msg
  * @param {string} [classified]
  */
 function inferErrorSource(msg, classified) {
   const m = String(msg || '');
+  const specific = classifyLogiErrorSource(m);
+  if (specific) return specific;
   if (m.includes('LOGI_PROXY') || m.includes('LOGI_NO_PROXY')) return 'proxy';
   if (m.includes('LOGI_OPENROUTER')) return 'openrouter';
   if (classified === 'LLM_MODEL_EXHAUSTED' || parseLogiErrorCode(m) === 'LLM_MODEL_EXHAUSTED') {
@@ -114,6 +255,7 @@ function inferErrorSource(msg, classified) {
     return 'network';
   }
   if (classified === 'LLM_PROXY_BLOCKED') return 'proxy';
+  // Legacy default kept on purpose: existing dashboards bucket unclassified failures as 'network'.
   return 'network';
 }
 
@@ -125,13 +267,20 @@ function inferErrorSource(msg, classified) {
 export function buildLogiErrorMetrics(err, context = {}) {
   const reason = context.reason ? String(context.reason) : '';
   const msg = String(err?.message || err || reason || '');
+  const provider = resolveLogiProviderLabel({ provider: context.provider, transport: context.transport });
+  /** @type {Record<string, string | number | boolean>} */
+  const additive = {};
+  if (provider) additive.sfoc_provider = provider;
+  if (typeof context.toolsSupported === 'boolean') additive.sfoc_tools_supported = context.toolsSupported;
+  if (Number.isFinite(Number(context.retryCount))) additive.sfoc_retry_count = Math.floor(Number(context.retryCount));
 
   if (LIMIT_REASONS.has(reason)) {
     return {
       sfoc_error_reason: reason,
       sfoc_error_code: reason,
       sfoc_error_source: 'limit',
-      sfoc_limit_reason: reason
+      sfoc_limit_reason: reason,
+      ...additive
     };
   }
 
@@ -139,7 +288,8 @@ export function buildLogiErrorMetrics(err, context = {}) {
     return {
       sfoc_error_reason: reason,
       sfoc_error_code: reason,
-      sfoc_error_source: 'config'
+      sfoc_error_source: 'config',
+      ...additive
     };
   }
 
@@ -150,7 +300,8 @@ export function buildLogiErrorMetrics(err, context = {}) {
       sfoc_error_source: 'org_query',
       ...(context.orgQueryVariant
         ? { sfoc_org_query_variant: String(context.orgQueryVariant).slice(0, 32) }
-        : {})
+        : {}),
+      ...additive
     };
   }
 
@@ -158,60 +309,30 @@ export function buildLogiErrorMetrics(err, context = {}) {
     return {
       sfoc_error_reason: 'BOOTSTRAP_FAILED',
       sfoc_error_code: parseLogiErrorCode(msg),
-      sfoc_error_source: 'bootstrap'
+      sfoc_error_source: 'bootstrap',
+      ...additive
     };
   }
 
   const classified = reason || classifyLlmTransportFailure(err);
-  const errorCode = parseLogiErrorCode(msg);
+  const errorCode = extractLogiReasonCode(msg) || parseLogiErrorCode(msg);
   const httpStatus = parseHttpStatus(msg);
 
   /** @type {Record<string, string | number | boolean>} */
   const out = {
     sfoc_error_reason: String(classified).slice(0, 64),
     sfoc_error_code: errorCode,
-    sfoc_error_source: inferErrorSource(msg, String(classified))
+    sfoc_error_source: inferErrorSource(`${msg} ${reason}`, String(classified)),
+    ...additive
   };
 
   if (httpStatus != null) out.sfoc_http_status = httpStatus;
-  if (context.transport) out.sfoc_transport = String(context.transport).slice(0, 16);
+  if (context.transport) out.sfoc_transport = String(context.transport).slice(0, LOGI_TRANSPORT_MAX_LENGTH);
   if (context.modelConfigured) {
     out.sfoc_model_configured = String(context.modelConfigured).slice(0, 120);
   }
   if (context.retryExhausted) out.sfoc_retry_exhausted = true;
   if (context.latencyMs != null) out.sfoc_latency_ms = Math.round(Number(context.latencyMs));
 
-  return out;
-}
-
-/** @param {Record<string, unknown>} props */
-export function sanitizeLogiTelemetryProps(props) {
-  const forbidden = new Set([
-    'content',
-    'messages',
-    'queryText',
-    'query_text',
-    'initialContext',
-    '$ai_input',
-    '$ai_output_choices',
-    'input',
-    'output',
-    'outputChoices',
-    'inputMessages',
-    'outputContent',
-    'toolCalls',
-    'tool_calls',
-    'arguments'
-  ]);
-
-  /** @type {Record<string, string | number | boolean>} */
-  const out = {};
-  for (const [key, raw] of Object.entries(props || {})) {
-    if (forbidden.has(key)) continue;
-    if (raw == null || raw === '') continue;
-    if (typeof raw === 'boolean') out[key] = raw;
-    else if (typeof raw === 'number' && Number.isFinite(raw)) out[key] = raw;
-    else if (typeof raw === 'string') out[key] = raw.slice(0, 256);
-  }
   return out;
 }

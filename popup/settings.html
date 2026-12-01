@@ -144,7 +144,7 @@
 
         <section class="settings-card" id="settingsLogi" hidden aria-labelledby="settings-logi-heading" data-settings-tab-content="logi">
           <h2 id="settings-logi-heading" class="settings-card-title" data-i18n="settings.logi.sectionTitle">Logi · IA</h2>
-          <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.lead"></p>
+          <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.leadAll"></p>
           <label class="settings-label" for="settingsLogiLanguage" data-i18n="settings.logi.language"></label>
           <select id="settingsLogiLanguage" class="settings-logi-select settings-select--full"></select>
           <p class="settings-hint" data-i18n="settings.logi.languageHint"></p>
@@ -153,25 +153,11 @@
             <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.usageHint"></p>
             <div class="settings-logi-usage-list" id="settingsLogiUsageList"></div>
           </div>
-          <div id="settingsLogiModes" class="settings-logi-modes"></div>
-          <div id="settingsLogiByokPanel" class="settings-logi-panel" hidden>
-            <label class="settings-label" for="settingsLogiByokKey" data-i18n="settings.logi.byokKey"></label>
-            <input type="password" id="settingsLogiByokKey" class="settings-text settings-text--wide settings-logi-input" autocomplete="off" spellcheck="false" />
-            <p class="settings-hint" data-i18n="settings.logi.byokKeyHint"></p>
-            <label class="settings-label" data-i18n="settings.logi.byokModels"></label>
-            <p class="settings-hint" data-i18n="settings.logi.byokModelsHint"></p>
-            <p class="settings-hint settings-hint--nomargin" id="settingsLogiByokModelsPricingHint" hidden data-i18n="settings.logi.byokModelsPricingHint"></p>
-            <div id="settingsLogiByokModelsList" class="settings-logi-models" role="list"></div>
-            <div class="settings-logi-models-add">
-              <select id="settingsLogiByokModelAdd" class="settings-logi-select" aria-label=""></select>
-              <button type="button" id="settingsLogiByokModelAddBtn" class="settings-secondary" data-i18n="settings.logi.byokModelsAdd"></button>
-            </div>
-            <div class="settings-btn-row">
-              <button type="button" id="settingsLogiTestByok" class="settings-secondary" data-i18n="settings.logi.testByok"></button>
-            </div>
-          </div>
+          <h3 class="settings-logi-usage-title" id="settingsLogiModesHeading" data-i18n="settings.logi.modesTitle"></h3>
+          <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.pickProvider"></p>
+          <div id="settingsLogiModes" class="settings-logi-modes" role="radiogroup" aria-labelledby="settingsLogiModesHeading"></div>
           <div class="settings-btn-row">
-            <button type="button" id="settingsLogiSave" class="settings-secondary settings-primary-action" data-i18n="settings.advancedSaveAll"></button>
+            <button type="button" id="settingsLogiSave" class="settings-secondary settings-primary-action" data-i18n="settings.logi.saveLanguage"></button>
           </div>
           <p id="settingsLogiStatus" class="settings-status" role="status"></p>
         </section>

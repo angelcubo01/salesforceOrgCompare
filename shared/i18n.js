@@ -1,5 +1,12 @@
 import { helpOnboardingEs, helpOnboardingEn } from './i18nHelpOnboarding.js';
 import { apexLogViewerTabHelpEs, apexLogViewerTabHelpEn } from './i18nApexLogViewerTabHelp.js';
+import { logiCoreEs, logiCoreEn } from './i18n/logiCore.js';
+import { logiFrameworkEs, logiFrameworkEn } from './i18n/logiFramework.js';
+import { logiWave1Es, logiWave1En } from './i18n/logiWave1.js';
+import { logiWave2Es, logiWave2En } from './i18n/logiWave2.js';
+import { logiWave3Es, logiWave3En } from './i18n/logiWave3.js';
+import { logiUiEs, logiUiEn } from './i18n/logiUi.js';
+import { logiSettingsEs, logiSettingsEn } from './i18n/logiSettings.js';
 
 import { saveBootPresentationPrefs } from './bootPresentationPrefs.js';
 
@@ -501,6 +508,7 @@ const translations = {
       'Pausa entre intentos de búsqueda del log tras Execute Anonymous.',
     'settings.sectionAbout': 'Acerca de',
     'settings.logi.sectionTitle': 'Logi · IA',
+    'logi.entry.ask': 'Preguntar a Logi',
     'settings.logi.lead': 'Elige cómo alimentar Logi: modelos gratuitos o tu API key de OpenRouter.',
     'settings.logi.language': 'Idioma de Logi',
     'settings.logi.languageHint':
@@ -535,6 +543,31 @@ const translations = {
     'settings.logi.usageDay': 'Hoy',
     'settings.logi.usageMonth': 'Este mes',
     'settings.logi.usageUser': 'Total',
+    'settings.logi.providersTitle': 'Proveedores personales (BYOK)',
+    'settings.logi.providersLead': 'Las claves se guardan localmente en este navegador, sin cifrado fuerte en reposo, y se envían solo al proveedor elegido. Pueden conllevar costes.',
+    'settings.logi.providerModel': 'Modelo',
+    'settings.logi.providerModelRequired': 'Selecciona un modelo obligatorio',
+    'settings.logi.providerLoadModels': 'Cargar modelos',
+    'settings.logi.providerLoadingModels': 'Cargando modelos…',
+    'settings.logi.providerModelsLoaded': 'Modelos cargados. Selecciona uno y guarda.',
+    'settings.logi.providerModelsFailed': 'No se pudo cargar el catálogo de modelos.',
+    'settings.logi.providerUse': 'Usar en Logi',
+    'settings.logi.providerInUse': 'En uso',
+    'settings.logi.providerOwnKey': 'Clave propia',
+    'settings.logi.providerConfigured': 'Configurada · clave terminada en {suffix}',
+    'settings.logi.providerUnconfigured': 'No configurada',
+    'settings.logi.providerActive': 'Activa en Logi · {status}',
+    'settings.logi.providerBaseUrl': 'URL base HTTPS',
+    'settings.logi.providerApiKey': 'API key',
+    'settings.logi.providerApiKeyKeep': 'Dejar vacío para conservar la clave',
+    'settings.logi.providerSave': 'Guardar',
+    'settings.logi.providerTest': 'Probar',
+    'settings.logi.providerGetKey': 'Obtener API key',
+    'settings.logi.providerName.openai': 'OpenAI',
+    'settings.logi.providerName.anthropic': 'Anthropic · Claude',
+    'settings.logi.providerName.gemini': 'Google · Gemini',
+    'settings.logi.providerName.openrouter': 'OpenRouter',
+    'settings.logi.providerName.openai-compatible': 'Compatible con OpenAI',
     'settings.versionLabel': 'Versión instalada',
     'settings.userIdLabel': 'ID de instalación',
     'settings.userIdCopy': 'Copiar',
@@ -1624,7 +1657,7 @@ const translations = {
     'apexLogViewer.logi.modelCustomPrompt':
       'ID de modelo OpenRouter (ej. anthropic/claude-sonnet-4):',
     'apexLogViewer.logi.privacyNotice':
-      'Logi envía fragmentos de este log a proveedores de IA (OpenRouter) para analizarlos. No compartas logs con datos personales sensibles.',
+      'Logi envía fragmentos de este log al proveedor de IA que elegiste (modelos gratuitos o tu propio proveedor) para analizarlos. No compartas logs con datos personales sensibles.',
     'apexLogViewer.logi.inputPlaceholder': 'Escribe a Logi…',
     'apexLogViewer.logi.send': 'Enviar',
     'apexLogViewer.logi.close': 'Cerrar',
@@ -2653,9 +2686,9 @@ const translations = {
     'dataImport.chooseAndParse': 'Elegir y analizar archivo',
     'dataImport.noFile': 'Sin archivo seleccionado',
     'dataImport.fileTypeUnsupported': 'Selecciona un archivo CSV, JSON o Excel (.xlsx).',
-    'dataImport.fileMimeUnsupported': 'El tipo de contenido del archivo no corresponde a un CSV, JSON o Excel vÃ¡lido.',
-    'dataImport.fileTooLarge': 'El archivo supera el tamaÃ±o mÃ¡ximo permitido de {max}.',
-    'dataImport.fileInvalidContent': 'El contenido no es importable. Usa un CSV con cabeceras y filas consistentes, un JSON de registros planos o la primera hoja de un Excel vÃ¡lido.',
+    'dataImport.fileMimeUnsupported': 'El tipo de contenido del archivo no corresponde a un CSV, JSON o Excel válido.',
+    'dataImport.fileTooLarge': 'El archivo supera el tamaño máximo permitido de {max}.',
+    'dataImport.fileInvalidContent': 'El contenido no es importable. Usa un CSV con cabeceras y filas consistentes, un JSON de registros planos o la primera hoja de un Excel válido.',
     'dataImport.run': 'Run',
     'dataImport.threads': 'Hilos',
     'dataImport.skip': 'Omitir',
@@ -3392,6 +3425,14 @@ const translations = {
     'genPkg.loadingDescribe': 'Cargando describeMetadata…',
     'genPkg.error': '— Error —',
     'genPkg.loadingList': 'Cargando listMetadata…',
+    // Logi fragments (one file per workstream; later spreads win on key clashes).
+    ...logiCoreEs,
+    ...logiFrameworkEs,
+    ...logiWave1Es,
+    ...logiWave2Es,
+    ...logiWave3Es,
+    ...logiUiEs,
+    ...logiSettingsEs,
   },
 
   en: {
@@ -3898,6 +3939,7 @@ const translations = {
       'Pause between log search attempts after Execute Anonymous.',
     'settings.sectionAbout': 'About',
     'settings.logi.sectionTitle': 'Logi · AI',
+    'logi.entry.ask': 'Ask Logi',
     'settings.logi.lead': 'Choose how to power Logi: free models or your OpenRouter API key.',
     'settings.logi.language': 'Logi language',
     'settings.logi.languageHint':
@@ -3932,6 +3974,31 @@ const translations = {
     'settings.logi.usageDay': 'Today',
     'settings.logi.usageMonth': 'This month',
     'settings.logi.usageUser': 'Total',
+    'settings.logi.providersTitle': 'Personal providers (BYOK)',
+    'settings.logi.providersLead': 'Keys are stored locally in this browser without strong encryption at rest and are sent only to the selected provider. Charges may apply.',
+    'settings.logi.providerModel': 'Model',
+    'settings.logi.providerModelRequired': 'Select a required model',
+    'settings.logi.providerLoadModels': 'Load models',
+    'settings.logi.providerLoadingModels': 'Loading models…',
+    'settings.logi.providerModelsLoaded': 'Models loaded. Select one and save.',
+    'settings.logi.providerModelsFailed': 'The model catalog could not be loaded.',
+    'settings.logi.providerUse': 'Use in Logi',
+    'settings.logi.providerInUse': 'In use',
+    'settings.logi.providerOwnKey': 'Personal key',
+    'settings.logi.providerConfigured': 'Configured · key ending in {suffix}',
+    'settings.logi.providerUnconfigured': 'Not configured',
+    'settings.logi.providerActive': 'Active in Logi · {status}',
+    'settings.logi.providerBaseUrl': 'HTTPS base URL',
+    'settings.logi.providerApiKey': 'API key',
+    'settings.logi.providerApiKeyKeep': 'Leave blank to keep the key',
+    'settings.logi.providerSave': 'Save',
+    'settings.logi.providerTest': 'Test',
+    'settings.logi.providerGetKey': 'Get API key',
+    'settings.logi.providerName.openai': 'OpenAI',
+    'settings.logi.providerName.anthropic': 'Anthropic · Claude',
+    'settings.logi.providerName.gemini': 'Google · Gemini',
+    'settings.logi.providerName.openrouter': 'OpenRouter',
+    'settings.logi.providerName.openai-compatible': 'OpenAI-compatible',
     'settings.versionLabel': 'Installed version',
     'settings.userIdLabel': 'Installation ID',
     'settings.userIdCopy': 'Copy',
@@ -5029,7 +5096,7 @@ const translations = {
     'apexLogViewer.logi.modelCustomPrompt':
       'OpenRouter model ID (e.g. anthropic/claude-sonnet-4):',
     'apexLogViewer.logi.privacyNotice':
-      'Logi sends fragments of this log to AI providers (OpenRouter) for analysis. Do not share logs with sensitive personal data.',
+      'Logi sends fragments of this log to the AI provider you chose (free models, or your own provider) for analysis. Do not share logs with sensitive personal data.',
     'apexLogViewer.logi.inputPlaceholder': 'Write to Logi…',
     'apexLogViewer.logi.send': 'Send',
     'apexLogViewer.logi.close': 'Close',
@@ -6796,8 +6863,20 @@ const translations = {
     'genPkg.loadingDescribe': 'Loading describeMetadata…',
     'genPkg.error': '— Error —',
     'genPkg.loadingList': 'Loading listMetadata…',
+    ...logiCoreEn,
+    ...logiFrameworkEn,
+    ...logiWave1En,
+    ...logiWave2En,
+    ...logiWave3En,
+    ...logiUiEn,
+    ...logiSettingsEn,
   }
 };
+
+/** Read-only view for parity tests and tooling. Do not mutate. */
+export function getTranslationDictionaries() {
+  return translations;
+}
 
 const STORAGE_KEY = 'soc_language';
 let currentLang = 'en';
