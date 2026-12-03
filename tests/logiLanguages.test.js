@@ -43,7 +43,7 @@ describe('Logi system prompts language', () => {
     const chatEs = buildLogiSystemPrompt('es', config, false);
     expect(chatEs).toMatch(/Spanish \(Español\)/);
     expect(chatEs).toMatch(/code=es/);
-    expect(chatEs).toMatch(/If the user writes in a different language/);
+    expect(chatEs).toMatch(/Keep using the selected language/);
     expect(chatEs).toMatch(/Formatting \(Markdown/);
     expect(chatEs).toMatch(/GFM tables/);
 

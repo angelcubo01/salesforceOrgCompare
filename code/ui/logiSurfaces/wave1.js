@@ -20,7 +20,7 @@ import {
   getQueryExplorerLogiSchema,
   getQueryExplorerLogiState
 } from '../queryExplorerPanel.js';
-import { applyAnonymousApexLogiCode, getAnonymousApexLogiState } from '../anonymousApexPanel.js';
+import { applyAnonymousApexLogiCode, getAnonymousApexLogiState, undoAnonymousApexLogiCode } from '../anonymousApexPanel.js';
 import { getDeployStatusLogiState } from '../deployStatusPanel.js';
 import { getApexTestsLogiState } from '../apexTestsHubRuns.js';
 import { getOrgLimitsLogiState } from '../orgLimitsPanel.js';
@@ -97,31 +97,34 @@ async function queryExplorerContext({ actionId }) {
   return context('logi.query-explorer', actionId, st);
 }
 
-async function apexTestsContext({ actionId }) {
+async function apexTestsContext({ actionId, scopeOrgId }) {
   const entry = WAVE1_ACTION_TABLE['logi.apex-tests'][actionId];
-  const st = await getApexTestsLogiState({ withSource: !!entry?.needs?.source, withCoverage: !!entry?.needs?.coverage });
+  const st = await getApexTestsLogiState({ withSource: !!entry?.needs?.source, withCoverage: !!entry?.needs?.coverage, ...(scopeOrgId ? { restrictOrgId: scopeOrgId } : {}) });
   return context('logi.apex-tests', actionId, st);
 }
 
 async function applyToQueryExplorer(result, ctx) {
   const query = cleanQueryPayload(extractApplyPayload(result, ctx));
-  if (!query) return;
-  const ok = await applyQueryExplorerLogiText(query).catch(() => false);
+  if (!query) return false;
+  const ok = await applyQueryExplorerLogiText(query, { canProceed: ctx?.canProceed }).catch(() => false);
   notify(ok ? 'logi.wave1.queryExplorer.applied' : 'logi.wave1.queryExplorer.applyError', ok ? 'success' : 'warn');
+  return ok;
 }
 
 async function applyToAnonymousApex(result, ctx) {
   const code = extractApplyPayload(result, ctx);
-  if (!code) return;
-  const ok = await applyAnonymousApexLogiCode(code).catch(() => false);
+  if (!code) return false;
+  const ok = await applyAnonymousApexLogiCode(code, { canProceed: ctx?.canProceed }).catch(() => false);
   notify(ok ? 'logi.wave1.anonymousApex.applied' : 'logi.wave1.anonymousApex.applyError', ok ? 'success' : 'warn');
+  return ok;
 }
 
 async function applyToDebugLogs(result, ctx) {
   const logId = extractApplyPayload(result, ctx).split(/\s+/)[0] || '';
-  if (!logId) return;
+  if (!logId) return false;
   const res = await openDebugLogFromLogi(logId).catch(() => ({ ok: false }));
   if (!res.ok) notify('logi.wave1.debugLog.openError', 'warn');
+  return res.ok === true;
 }
 
 /**
@@ -160,6 +163,8 @@ const SPECS = [
     mount: '#anonymousApexPanel .anonymous-apex-head-trailing',
     getContext: ({ actionId }) => context('logi.anonymous-apex', actionId, getAnonymousApexLogiState()),
     onApply: applyToAnonymousApex,
+    onUndo: undoAnonymousApexLogiCode,
+    getApplyTarget: () => { const st = getAnonymousApexLogiState(); return { orgId: st.orgId, tabId: st.tabId, editorCode: st.editorCode }; },
     getOrgId: leftOrgId
   },
   {
@@ -189,7 +194,15 @@ const SPECS = [
     dataClass: 'metadata',
     actionIds: ['interpret_limits'],
     mount: '#orgLimitsPanel .org-limits-head-controls',
-    getContext: ({ actionId }) => context('logi.org-limits', actionId, getOrgLimitsLogiState()),
+    getContext: ({ actionId, scopeOrgId }) => {
+      const st = getOrgLimitsLogiState();
+      if (scopeOrgId) {
+        if (st.left?.orgId !== scopeOrgId) st.left = null;
+        st.compare = false;
+        st.right = null;
+      }
+      return context('logi.org-limits', actionId, st);
+    },
     getOrgId: leftOrgId
   },
   {
@@ -228,6 +241,8 @@ export function buildWave1SurfaceDefinitions() {
       getMount: () => ensureSlot(spec.id, spec.mount),
       getContext: spec.getContext,
       ...(spec.onApply ? { onApply: spec.onApply } : {}),
+      ...(spec.onUndo ? { onUndo: spec.onUndo } : {}),
+      ...(spec.getApplyTarget ? { getApplyTarget: spec.getApplyTarget } : {}),
       getOrgId: spec.getOrgId
     })
   );

@@ -12371,6 +12371,27 @@ body.quick-open-active {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 0 0 auto;
+}
+
+.permission-diff-results-scroll {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.permission-diff-results-scroll > * {
+  flex: 0 0 auto;
+}
+
+.permission-diff-results-scroll:focus-visible {
+  outline: 2px solid var(--sfoc-color-focus, #38bdf8);
+  outline-offset: -2px;
 }
 
 .permission-diff-query-tabs {
@@ -12485,7 +12506,6 @@ body[data-ui-mode="v2"][data-workbench-workspace="security-access"] #permissionD
   border: 1px solid rgba(51, 65, 85, 0.78);
   border-radius: 10px;
   background: rgba(15, 23, 42, 0.45);
-  overflow: hidden;
 }
 
 .permission-diff-user-assignment-details > summary {
@@ -12528,8 +12548,6 @@ body[data-ui-mode="v2"][data-workbench-workspace="security-access"] #permissionD
 }
 
 .permission-diff-user-assignment-table-wrap {
-  max-height: 280px;
-  overflow: auto;
   border-top: 1px solid rgba(51, 65, 85, 0.58);
 }
 
@@ -12851,9 +12869,7 @@ body[data-ui-mode="v2"][data-workbench-workspace="security-access"] #permissionD
 }
 
 .permission-diff-table-wrap {
-  flex: 1;
-  min-height: 120px;
-  overflow: auto;
+  min-width: 0;
   border: 1px solid rgba(51, 65, 85, 0.85);
   border-radius: 10px;
 }

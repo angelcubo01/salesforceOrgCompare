@@ -1,4 +1,5 @@
 import { state } from '../core/state.js';
+import { isSandboxAutoActionAllowed } from '../../shared/sandboxActionPolicy.js';
 import { bg } from '../core/bridge.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import { t } from '../../shared/i18n.js';
@@ -1350,29 +1351,43 @@ async function rememberQueuedApexRun(orgId, jobId, runBody, traceFlagId) {
   await rememberApexTestRunJob(orgId, jobId, envLabel, runBody, traceFlagId);
 }
 
-async function runApexTestsWithBody(body) {
+async function runApexTestsWithBody(body, options = {}) {
   if (guardToolAction('apex_test_run')) return;
   if (!state.leftOrgId) return;
-  if (!await confirmSfocOrgAction({
-    orgId: state.leftOrgId,
+  const targetOrgId = state.leftOrgId;
+  const autoApproved = typeof options.canSkipConfirmation === 'function' &&
+    await options.canSkipConfirmation([targetOrgId]) &&
+    isSandboxAutoActionAllowed({ orgIds: [targetOrgId], org: state.orgsList.find((item) => item.id === targetOrgId), allowed: true });
+  const confirmAction = typeof options.confirmAction === 'function' ? options.confirmAction : confirmSfocOrgAction;
+  if (!autoApproved && !await confirmAction({
+    orgId: targetOrgId,
     description: body.testLevel === 'RunLocalTests'
       ? t('apexTests.confirmRunAllLocal')
       : t('modal.confirmApexTests'),
     confirmLabel: t('modal.action.runTests'),
     risk: 'write',
-    variant: 'standard'
-  })) return;
+    variant: 'standard',
+    ...(typeof options.confirmAction === 'function' ? {
+      preview: (body.tests || []).map((item) => `${item.className || item.classId}${item.testMethods?.length ? `: ${item.testMethods.join(', ')}` : ''}`).join('\n')
+    } : {})
+  })) return typeof options.confirmAction === 'function' ? { ok: false, reason: 'USER_CANCELLED' } : undefined;
+  if (typeof options.canProceed === 'function' && !(await options.canProceed([targetOrgId]))) {
+    return { ok: false, reason: 'PERMISSION_CHANGED' };
+  }
+  if (state.leftOrgId !== targetOrgId) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  if (autoApproved && (!(await options.canSkipConfirmation([targetOrgId])) || state.leftOrgId !== targetOrgId ||
+      !isSandboxAutoActionAllowed({ orgIds: [targetOrgId], org: state.orgsList.find((item) => item.id === targetOrgId), allowed: true }))) return { ok: false, reason: 'PERMISSION_CHANGED' };
   const { runBtn, runStatus } = getEls();
   if (runBtn) runBtn.disabled = true;
   if (runStatus) runStatus.textContent = t('apexTests.running');
-  const res = await bg({ type: 'apexTests:run', orgId: state.leftOrgId, runBody: body });
+  const res = await bg({ type: 'apexTests:run', orgId: targetOrgId, runBody: body });
   if (runBtn) runBtn.disabled = false;
   if (!res.ok) {
     const msg =
       res.reason === 'NO_SID'
         ? t('toast.noSession')
         : sanitizeUiError(res.error) || t('apexTests.runError');
-    void logApexTestFailureUsage(state.leftOrgId, 'run', {
+    void logApexTestFailureUsage(targetOrgId, 'run', {
       reason: res.reason || '',
       error: msg
     });
@@ -1382,9 +1397,9 @@ async function runApexTestsWithBody(body) {
     return;
   }
   const id = extractApexTestRunJobId(res.result);
-  void logApexTestRunUsage(state.leftOrgId, body, getSelectedClassNamesOrdered());
+  void logApexTestRunUsage(targetOrgId, body, getSelectedClassNamesOrdered());
   if (id) {
-    await rememberQueuedApexRun(state.leftOrgId, id, body, res.traceFlagId);
+    await rememberQueuedApexRun(targetOrgId, id, body, res.traceFlagId);
   }
   if (runStatus) {
     runStatus.textContent = id ? t('apexTests.runStarted', { id }) : t('apexTests.runOk');
@@ -1400,6 +1415,7 @@ async function runApexTestsWithBody(body) {
   clearRunnerSelection();
   resetApexTestsShellToHub();
   syncApexTestsHubStatus();
+  return { ok: true, jobId: id || null };
 }
 
 async function runApexTests() {
@@ -1413,6 +1429,15 @@ async function runApexTests() {
   }
   const body = buildRunBody();
   await runApexTestsWithBody(body);
+}
+
+/** Logi may only run a selection the user has already made in this panel. */
+export async function runSelectedApexTestsForLogi(options = {}) {
+  if (!state.leftOrgId || !getSelectedClassNamesOrdered().length || getClassesWithoutSelectedTests().length) {
+    return { ok: false, reason: 'NO_TESTS_SELECTED' };
+  }
+  const result = await runApexTestsWithBody(buildRunBody(), options);
+  return result || { ok: false, reason: 'NOT_STARTED' };
 }
 
 export async function refreshApexTestsPanel() {

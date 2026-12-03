@@ -46,6 +46,10 @@ describe('permission assignment API', () => {
     await searchSetupPalettePermissions(...args(), uid, { cursor: result.nextCursor });
     expect(sf.restQuery.mock.calls.at(-1)[3]).toContain("Id > '0PS000000000049'");
   });
+  it('escapes SOQL quotes, backslashes and LIKE wildcards in search terms', async () => {
+    await searchSetupPalettePermissions(...args(), uid, { query: "a\\'b%_" });
+    expect(sf.restQuery.mock.calls[0][3]).toContain("a\\\\\\'b\\%\\_");
+  });
   it('assigns PSG through PSA, skips duplicates and reports license failures per item', async () => {
     const group2 = '0PG000000000002';
     sf.restQueryAll.mockImplementation(async (_i, _s, _v, q) => q.includes('FROM PermissionSetAssignment') ? [] : [{ Id: group, Status: 'Updated' }, { Id: group2, Status: 'Updated' }]);

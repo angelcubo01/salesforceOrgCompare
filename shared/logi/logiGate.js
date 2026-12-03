@@ -19,6 +19,9 @@ export const LOGI_GATE_CACHE_STORAGE_KEY = 'sfocLogiAdvisorCache';
 /** Positive answers are reused this long; denials/failures are re-checked sooner. */
 export const LOGI_GATE_TTL_MS = 5 * 60 * 1000;
 export const LOGI_GATE_NEGATIVE_TTL_MS = 2 * 60 * 1000;
+/** Display-only lease. It never authorizes chat, tools, or Salesforce actions. */
+export const LOGI_ENTRY_VISIBILITY_STORAGE_KEY = 'sfocLogiEntryVisibility';
+export const LOGI_ENTRY_VISIBILITY_TTL_MS = 2 * 60 * 60 * 1000;
 
 export class LogiSurfaceDisabledError extends Error {
   constructor(surfaceId = '') {
@@ -100,7 +103,19 @@ function installStorageListener() {
   storageListenerInstalled = true;
   try {
     chrome?.storage?.onChanged?.addListener?.((changes, area) => {
-      if (area === 'local' && changes?.[LOGI_GATE_CACHE_STORAGE_KEY]) invalidateLogiGate({ notify: true });
+      if (area !== 'local') return;
+      if (changes?.[LOGI_GATE_CACHE_STORAGE_KEY]) invalidateLogiGate({ notify: true });
+      // A denial observed in another page removes the entry here as well. A positive
+      // lease is never promoted into the authoritative in-memory gate.
+      const entry = changes?.[LOGI_ENTRY_VISIBILITY_STORAGE_KEY]?.newValue;
+      const checkedAt = Number(entry?.checkedAt);
+      if (entry?.available === false && Number.isFinite(checkedAt) && checkedAt > 0 && checkedAt <= Date.now() &&
+          (!cached || checkedAt >= cached.checkedAt)) {
+        cached = { available: false, config: null, checkedAt };
+        const changed = lastAnnounced !== false;
+        lastAnnounced = false;
+        if (changed) for (const listener of listeners) { try { listener(cached); } catch { /* ignore */ } }
+      }
     });
   } catch { /* storage unavailable (tests) */ }
 }
@@ -121,7 +136,9 @@ export async function getLogiGateState(opts = {}) {
   if (!opts.force && isFresh(cached)) return /** @type {LogiGateState} */ (cached);
   if (inFlight) return inFlight;
   inFlight = (async () => {
-    const response = await transport({ type: 'aiAdvisor:getConfig' });
+    let response;
+    try { response = await transport({ type: 'aiAdvisor:getConfig' }); }
+    catch { response = { ok: false }; }
     const available = isLogiConfigAvailable(response);
     /** @type {LogiGateState} */
     const next = { available, config: available ? response.config : null, checkedAt: Date.now() };
@@ -129,9 +146,39 @@ export async function getLogiGateState(opts = {}) {
     cached = next;
     lastAnnounced = next.available;
     if (changed) for (const listener of listeners) { try { listener(next); } catch { /* ignore */ } }
+    // Store no configuration, credentials or Salesforce data. This lease is only a
+    // hint for drawing the entry while the service worker rechecks authorization.
+    try {
+      await chrome?.storage?.local?.set?.({
+        [LOGI_ENTRY_VISIBILITY_STORAGE_KEY]: { available, checkedAt: next.checkedAt }
+      });
+    } catch { /* visibility cache is optional */ }
     return next;
   })().finally(() => { inFlight = null; });
   return inFlight;
+}
+
+/**
+ * Fast, display-only hint for the global entry. A recent positive result may be
+ * drawn immediately while the authoritative gate is revalidated in the background.
+ * All click/shortcut/action paths must still use isLogiAvailable/getLogiGateState.
+ */
+export async function isLogiEntryVisible() {
+  installStorageListener();
+  if (isFresh(cached)) return cached.available;
+  let entry = null;
+  try {
+    const stored = await chrome?.storage?.local?.get?.(LOGI_ENTRY_VISIBILITY_STORAGE_KEY);
+    entry = stored?.[LOGI_ENTRY_VISIBILITY_STORAGE_KEY];
+  } catch { /* use authoritative check */ }
+  // A concurrent check may have finished while storage was being read.
+  if (isFresh(cached)) return cached.available;
+  const age = Date.now() - Number(entry?.checkedAt);
+  if (entry?.available === true && Number.isFinite(age) && age >= 0 && age < LOGI_ENTRY_VISIBILITY_TTL_MS) {
+    void getLogiGateState().catch(() => {});
+    return true;
+  }
+  return isLogiAvailable();
 }
 
 /** True only when the user is entitled and Logi is operational. Never throws. */

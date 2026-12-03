@@ -3,7 +3,7 @@ import { escapeHtml } from '../../../shared/htmlEscape.js';
 import { renderLogiMarkdown, exportChatAsPlainText, logiMarkdownToPlainText } from '../../../shared/logi/logiMarkdown.js';
 import {
   LOGI_AVATAR_SVG,
-  PENCIL_ICON_SVG,
+  QUICK_ACTIONS_WRENCH_SVG,
   QUICK_ACTIONS_ICON_SVG,
   CUSTOM_ACTION_ICON_SVG,
   QUICK_ACTION_META
@@ -18,23 +18,18 @@ import {
   buildAssistantActionsHtml,
   buildAssistantMessageHtml,
   buildComposerAttachmentsHtml,
-  buildEmptySuggestHtml,
   buildFollowUpChipsHtml,
   buildStreamingBubbleHtml,
   buildThinkingBubbleHtml,
   buildToolsUnsupportedNoticeHtml,
   buildUserMessageHtml,
-  parseToolArguments,
   stripInvisibleChars
 } from './logiMessageView.js';
 import {
   LOGI_PANEL_WIDTH_DEFAULT,
   clampPanelWidth,
   readPanelLayout,
-  readPrivacyAck,
-  readQuickActionsCollapsed,
   writePanelLayout,
-  writePrivacyAck,
   writeQuickActionsCollapsed
 } from './logiPanelPrefs.js';
 import { requestLogiChat as requestLogiChatTransport } from './logiTransport.js';
@@ -55,15 +50,22 @@ import {
  * context captured at mount time is used). See logiAvailability.js.
  */
 export { setLogiContextProvider };
-import { t } from '../../../shared/i18n.js';
+import { getCurrentLang, t } from '../../../shared/i18n.js';
+import { visibleLogiUserMessage } from '../../../shared/logi/logiVisibleMessage.js';
+import { createIcon, LOGI_ICON } from '../../workbench/iconRegistry.js';
 import { showToast } from '../../ui/toast.js';
 import { bg } from '../../core/bridge.js';
 import { formatLogiModelLabel } from '../../../shared/logi/logiModelLabels.js';
 import { LOGI_ADVISOR_STORAGE_KEY } from '../../../shared/logi/logiAdvisorCache.js';
+import { LOGI_USER_SETTINGS_KEY } from '../../../shared/logi/logiUserSettings.js';
 import {
   buildLogiSessionKey,
+  createLogiSessionKey,
   LOGI_SESSION_STORAGE_KEY,
+  listLogiSessions,
   readLogiSession,
+  resolveLogiSessionKey,
+  setActiveLogiSession,
   writeLogiSession
 } from '../../../shared/logi/logiAdvisorSession.js';
 import {
@@ -71,7 +73,7 @@ import {
   getDefaultQuickActionUserMessage,
   quickActionUserMessage
 } from '../../../shared/logi/apexLogAiContext.js';
-import { resolveLogiPromptLang } from '../../../shared/logi/logiPromptLang.js';
+import { normalizeLogiLanguage } from '../../../shared/logi/logiLanguages.js';
 import { hashLogiSessionKey } from '../../../shared/logi/logiAiMetrics.js';
 import {
   buildLogiQuickActionPromptsExport,
@@ -104,7 +106,23 @@ import {
 } from './logiUsageUi.js';
 import { runPendingOrgQueryFlow, showOrgQueryApproval } from './logiOrgApproval.js';
 import { executeLocalToolCalls } from './logiToolRunner.js';
-import { collectTurnToolCalls, firstTurnToolMessageIndex } from './logiToolTrace.js';
+import { getLogiPrompt } from '../../../shared/logi/logiPromptRegistry.js';
+import { readSurfaceContextForChat } from '../../ui/logiSurfaceRuntime.js';
+import { extractCompleteEditorBlock, extractSingleApexBlock, isCurrentEditorEditRequested, isLogiEditFollowUp, isLogiEditRequested, reconcileAppliedEditorMessage, resolvePreviousApexEdit, resolvePreviousEditorEdit } from './logiApplyIntent.js';
+import { isLogiExecutionRequested, isLogiComparisonRequested, logiExecutionRisk } from './logiExecutionPolicy.js';
+import { getLogiSurface, redactLogiSurfaceContext } from '../../../shared/logi/logiSurfaces.js';
+import { isLogiSurfaceAvailable } from '../../../shared/logi/logiGate.js';
+import { isLogiNavigationRequested } from './logiNavigationPolicy.js';
+import { readRelatedLogiDiagnostic } from './logiRelatedDiagnostics.js';
+import { showLogiExecutionApproval } from './logiExecutionApproval.js';
+import { showLogiClarification } from './logiClarificationUi.js';
+import { canAskLogiClarification, normalizeLogiClarificationQuestions } from '../../../shared/logi/logiClarification.js';
+import { resolveSfocOrgConfirmationContext } from '../../ui/sfocModal.js';
+import { LOGI_ACCESS_SETTINGS_KEY, getLogiAccessPreset, getLogiTurnAccess, isLogiAccessAllowed, loadLogiAccessSettings, saveLogiAccessPreset, saveLogiAccessSetting } from './logiAccessSettings.js';
+import { LOGI_LOCAL_EDITOR_SURFACES } from '../../../shared/logi/logiChatProfiles.js';
+import { buildLogiModelGroups, logiModelSelectionPayload } from './logiModelPicker.js';
+import { MAX_LOGI_ARTIFACTS_PER_SESSION, chartHasEvidence, diagramHasEvidence, isLogiArtifactRequested, normalizeLogiArtifact } from '../../../shared/logi/logiArtifacts.js';
+import { downloadLogiArtifact, renderLogiArtifact } from './logiArtifactsUi.js';
 
 /**
  * @param {string} action
@@ -154,9 +172,9 @@ const LOGI_TURN_TIMEOUT_MS = 120_000;
 
 /** @typedef {{ content: string }} LogiSummaryRef */
 
-/** @typedef {{ id: string, text: string, quickActionId?: string, lineRef?: LogiLineRef, quoteRef?: LogiQuoteRef, summaryRef?: LogiSummaryRef, displayText?: string }} QueuedMessage */
+/** @typedef {{ id: string, text: string, quickActionId?: string, surfaceActionId?: string, inputKind?: string, lineRef?: LogiLineRef, quoteRef?: LogiQuoteRef, summaryRef?: LogiSummaryRef, displayText?: string }} QueuedMessage */
 
-/** @typedef {{ role: string, content?: string, quickActionId?: string, lineRef?: LogiLineRef, quoteRef?: LogiQuoteRef, summaryRef?: LogiSummaryRef, displayText?: string, tool_calls?: object[], tool_call_id?: string, name?: string, turnId?: string }} ChatMessage */
+/** @typedef {{ role: string, content?: string, quickActionId?: string, surfaceActionId?: string, inputKind?: string, lineRef?: LogiLineRef, quoteRef?: LogiQuoteRef, summaryRef?: LogiSummaryRef, displayText?: string, tool_calls?: object[], tool_call_id?: string, name?: string, turnId?: string }} ChatMessage */
 
 let modalEl = null;
 let quickActionEditModalEl = null;
@@ -226,6 +244,11 @@ let sessionPollTimer = null;
 let currentAdvisorPayload = null;
 /** @type {import('./logiAvailability.js').LogiAvailability} */
 let logiAvailability = { config: null, available: false, showButton: false, telemetryRequired: false };
+let modelProviders = [];
+let modelGroups = [];
+let modelSwitching = false;
+let customModelGroup = '';
+let modelConfigRefresh = 0;
 
 /** Display name of the assistant (config.personaName); "Logi" when none is configured. */
 function getPersonaName() {
@@ -298,7 +321,7 @@ function getOrgFlowDeps() {
       showOrgQueryApproval(pending, orgId, {
         t,
         escapeHtml,
-        mount: modal?.querySelector('#logiAdvisorMessages'),
+        mount: modal?.querySelector('#logiAdvisorApproval'),
         root: modal
       })
   };
@@ -333,6 +356,9 @@ function createRuntime() {
     lastCtx: null,
     lastAiMetrics: null,
     resumeSummary: null,
+    createdAt: Date.now(),
+    meta: null,
+    contextSnapshots: [],
     /** false once a chat result reports that the active model cannot use the log tools. */
     toolsSupported: true
   };
@@ -503,6 +529,7 @@ function handleTurnTimeout(sessionKey, turnId, modal) {
   if (rt.activeTurnId !== turnId || rt.turnTimedOut) return;
   rt.turnTimedOut = true;
   rt.cancelRequested = true;
+  if (modal._sessionKey === sessionKey) modal.dispatchEvent(new Event('sfoc-logi-approval-cancel'));
   const requestId = rt.activeRequestId;
   if (requestId) {
     void bg({ type: 'aiAdvisor:cancel', requestId });
@@ -524,7 +551,7 @@ function handleTurnTimeout(sessionKey, turnId, modal) {
  * @param {string} [sessionKey]
  */
 function syncGlobalsToRuntime(sessionKey = boundSessionKey) {
-  if (!sessionKey) return;
+  if (!sessionKey || sessionKey !== boundSessionKey) return;
   const rt = getRuntime(sessionKey);
   rt.iteration = iteration;
   rt.isNewChat = isNewChat;
@@ -546,6 +573,9 @@ function applySavedToRuntime(saved, rt) {
   rt.iteration = saved.iteration || 0;
   rt.isNewChat = saved.isNewChat ?? true;
   rt.usageLimitReason = saved.usageLimitReason || null;
+  rt.createdAt = saved.createdAt || saved.updatedAt || Date.now();
+  rt.meta = saved.meta || null;
+  rt.contextSnapshots = Array.isArray(saved.contextSnapshots) ? saved.contextSnapshots : [];
   if (saved.pending) {
     rt.processing = true;
     rt.thinkingStatus = saved.thinkingStatus || '';
@@ -570,8 +600,11 @@ async function persistRuntime(sessionKey) {
   if (!sessionKey) return;
   syncGlobalsToRuntime(sessionKey);
   const rt = getRuntime(sessionKey);
-  await writeLogiSession(sessionKey, {
+  const saved = await writeLogiSession(sessionKey, {
     messages: [...rt.messages],
+    meta: rt.meta,
+    createdAt: rt.createdAt,
+    contextSnapshots: rt.contextSnapshots,
     iteration: rt.iteration,
     isNewChat: rt.isNewChat,
     pending: rt.processing,
@@ -581,6 +614,10 @@ async function persistRuntime(sessionKey) {
     usageLimitReason: rt.usageLimitReason || undefined,
     updatedAt: Date.now()
   });
+  if (!saved && !rt.storageWarning && modalEl && !modalEl.hidden && modalEl._sessionKey === sessionKey) {
+    rt.storageWarning = true;
+    showToast(t('logi.framework.history.saveError'), 'error');
+  } else if (saved) rt.storageWarning = false;
 }
 
 /**
@@ -811,9 +848,18 @@ export async function openLogiAdvisor(ctx) {
 }
 
 async function refreshConfig() {
+  const refreshId = ++modelConfigRefresh;
   const res = await bg({ type: 'aiAdvisor:getConfig' });
-  logiAvailability = computeLogiAvailability(res);
-  advisorConfig = logiAvailability.config;
+  const availability = computeLogiAvailability(res);
+  let providers = [];
+  if (availability.available && availability.config?.allowedModes?.includes('byok')) {
+    const response = await bg({ type: 'logi:getSettings' });
+    if (response?.ok && Array.isArray(response.providers)) providers = response.providers;
+  }
+  if (refreshId !== modelConfigRefresh) return;
+  logiAvailability = availability;
+  advisorConfig = availability.config;
+  modelProviders = providers;
   if (advisorConfig?.quickActionPresets?.length) {
     await applyLogiQuickActionPresets(advisorConfig.quickActionPresets);
     customQuickActionPrompts = getLogiQuickActionPromptsSnapshot();
@@ -829,7 +875,7 @@ async function refreshConfig() {
     // button of apex-log-viewer.html (class .logi-advisor-btn) may ever be shown.
     if (isRealAdvisorButton(btnEl)) {
       btnEl.hidden = !shouldRevealAdvisorButton(logiAvailability, btnEl);
-      btnEl.textContent = t('apexLogViewer.logi.button');
+      btnEl.replaceChildren(createIcon(LOGI_ICON, { size: 18 }), document.createTextNode(t('logi.framework.entry.label')));
     } else {
       btnEl.hidden = true;
     }
@@ -838,86 +884,112 @@ async function refreshConfig() {
 
   // Entitlement or config revoked while the panel is open: close it and render nothing.
   if (!logiAvailability.available && modalEl && !modalEl.hidden) closeLogiModal();
+  else if (modalEl && !modalEl.hidden) updateLogiHeaderUi(modalEl);
 }
 
-function getSelectedLogiModel() {
-  const sel = modalEl?.querySelector('#logiAdvisorModel');
-  if (!sel || sel.hidden) return undefined;
-  const v = String(sel.value || '').trim();
-  if (!v || v === '__auto__' || v === '__custom__') return undefined;
-  return v;
+function logiModelTone(group) {
+  if (!group || group.kind === 'free') return 'free';
+  const keys = modelGroups.filter((item) => item.kind !== 'free').map((item) => `${item.kind}:${item.id}`).sort();
+  return String(Math.max(0, keys.indexOf(`${group.kind}:${group.id}`)) % 14);
 }
 
-/**
- * @param {HTMLElement} modal
- */
-function updateLogiHeaderUi(modal) {
-  const cfg = advisorConfig;
-  const badge = modal.querySelector('#logiAdvisorModeBadge');
-  const modelSel = modal.querySelector('#logiAdvisorModel');
-  if (!badge || !modelSel) return;
-
-  const fallback = cfg?.modeFallback === true;
-  const byokActive = cfg?.byokActive === true;
-  const effectiveMode = cfg?.logiMode || 'free';
-  let badgeText = t('apexLogViewer.logi.modeFree');
-  if (byokActive || (effectiveMode === 'byok' && !fallback)) {
-    badgeText = t('apexLogViewer.logi.modeByok');
-  } else if (fallback) {
-    badgeText = t('apexLogViewer.logi.modeFreeFallback');
-  }
-
-  badge.textContent = badgeText;
-  badge.hidden = false;
-  badge.classList.toggle('logi-advisor-mode-badge--fallback', fallback);
-  badge.classList.toggle('logi-advisor-mode-badge--byok', byokActive && !fallback);
-
-  const pickerAllowed = cfg?.modelPickerAllowed === true;
-  modelSel.hidden = !pickerAllowed;
-  if (!pickerAllowed) return;
-
-  const options = cfg?.modelPickerOptions || [];
-  const current = cfg?.userSettings?.logiSelectedByokModel || '';
-  const allowCustom = cfg?.modes?.byok?.allowCustomModelId !== false;
-  modelSel.innerHTML = '';
-  const autoOpt = document.createElement('option');
-  autoOpt.value = '__auto__';
-  autoOpt.textContent = t('apexLogViewer.logi.modelAuto');
-  modelSel.appendChild(autoOpt);
-  for (const id of options) {
-    const opt = document.createElement('option');
-    opt.value = id;
-    opt.textContent = formatLogiModelLabel(id);
-    if (current === id) opt.selected = true;
-    modelSel.appendChild(opt);
-  }
-  if (allowCustom) {
-    if (current && !options.includes(current)) {
-      const customCurrent = document.createElement('option');
-      customCurrent.value = current;
-      customCurrent.textContent = formatLogiModelLabel(current);
-      customCurrent.selected = true;
-      modelSel.appendChild(customCurrent);
+function renderLogiModelOptions(modal) {
+  const list = modal.querySelector('#logiAdvisorModelOptions');
+  if (!list) return;
+  const sections = modelGroups.map((group) => {
+    if (group.kind === 'free') {
+      const selected = group.models[0]?.selected === true;
+      return `<div class="logi-model-group"><div class="logi-model-group-title">${escapeHtml(t('logi.framework.model.free'))}</div><button type="button" class="logi-model-option" aria-pressed="${selected}" data-model-tone="free" data-model-kind="free" data-model-group="free"><span class="logi-model-option-icon" aria-hidden="true">${LOGI_AVATAR_SVG}</span><span class="logi-model-option-copy">${escapeHtml(t('apexLogViewer.logi.modelAuto'))}</span>${selected ? '<span class="logi-model-check" aria-hidden="true">✓</span>' : ''}</button></div>`;
     }
-    const customOpt = document.createElement('option');
-    customOpt.value = '__custom__';
-    customOpt.textContent = t('apexLogViewer.logi.modelCustom');
-    modelSel.appendChild(customOpt);
-  }
-  if (!current) modelSel.value = '__auto__';
+    const models = group.models.map((model) => `<button type="button" class="logi-model-option" aria-pressed="${model.selected}" data-model-tone="${logiModelTone(group)}" data-model-kind="${escapeHtml(group.kind)}" data-model-group="${escapeHtml(group.id)}" data-model-id="${escapeHtml(model.id)}" title="${escapeHtml(model.id)}"><span class="logi-model-option-icon" aria-hidden="true">${LOGI_AVATAR_SVG}</span><span class="logi-model-option-copy">${escapeHtml(formatLogiModelLabel(model.id))}</span>${model.selected ? '<span class="logi-model-check" aria-hidden="true">✓</span>' : ''}</button>`).join('');
+    const custom = group.allowCustom ? `<button type="button" class="logi-model-custom-toggle" data-model-custom="${escapeHtml(group.id)}" data-model-kind="${escapeHtml(group.kind)}">＋ ${escapeHtml(t('logi.framework.model.custom'))}</button>${customModelGroup === `${group.kind}:${group.id}` ? `<form class="logi-model-custom-form" data-model-custom-form="${escapeHtml(group.id)}" data-model-kind="${escapeHtml(group.kind)}"><input type="text" maxlength="160" autocomplete="off" aria-label="${escapeHtml(t('logi.framework.model.customPlaceholder'))}" placeholder="${escapeHtml(t('logi.framework.model.customPlaceholder'))}"/><button type="submit">${escapeHtml(t('logi.framework.model.customApply'))}</button></form>` : ''}` : '';
+    return `<div class="logi-model-group"><div class="logi-model-group-title">${escapeHtml(group.name)}</div>${models}${custom}</div>`;
+  });
+  list.innerHTML = sections.length ? sections.join('') : `<p class="logi-model-empty">${escapeHtml(t('logi.framework.model.empty'))}</p>`;
+}
+
+/** Displays provider and model as one control; no separate mode badge. */
+function updateLogiHeaderUi(modal) {
+  const trigger = modal.querySelector('#logiAdvisorModel');
+  if (!trigger) return;
+  const cfg = advisorConfig || {};
+  modelGroups = buildLogiModelGroups(cfg, modelProviders);
+  const activeGroup = modelGroups.find((group) => group.models.some((model) => model.selected));
+  const activeModel = activeGroup?.models.find((model) => model.selected);
+  const byok = cfg.logiMode === 'byok' && cfg.modeFallback !== true;
+  const provider = byok ? (activeGroup?.name || cfg.activeProvider || t('logi.framework.model.byok')) : t('logi.framework.model.free');
+  const model = byok
+    ? formatLogiModelLabel(activeModel?.id || cfg.userSettings?.logiSelectedByokModel || cfg.modelPickerOptions?.[0] || '') || t('apexLogViewer.logi.modelAuto')
+    : t('apexLogViewer.logi.modelAuto');
+  trigger.dataset.mode = byok ? 'byok' : 'free';
+  trigger.dataset.modelTone = byok ? logiModelTone(activeGroup || { kind: 'provider', id: cfg.userSettings?.logiProviderId || '' }) : 'free';
+  trigger.querySelector('.logi-model-trigger-name').textContent = model;
+  trigger.setAttribute('aria-label', `${t('logi.framework.model.title')}: ${provider}, ${model}`);
+  trigger.title = `${provider} · ${model}`;
+  trigger.disabled = modelSwitching || isModalBusy(modal);
+  renderLogiModelOptions(modal);
 }
 
 function buildChatMessageExtras() {
-  const selected = getSelectedLogiModel();
-  return selected ? { selectedModel: selected } : {};
+  // The picker persists a model per provider. Resolve it in the background at send time,
+  // so a provider changed elsewhere cannot receive a stale model from this panel.
+  return {};
+}
+
+function closeLogiModelMenu(modal, { focus = false } = {}) {
+  const menu = modal?.querySelector('#logiAdvisorModelMenu');
+  const trigger = modal?.querySelector('#logiAdvisorModel');
+  if (menu) menu.hidden = true;
+  trigger?.setAttribute('aria-expanded', 'false');
+  if (focus) trigger?.focus();
+}
+
+async function selectLogiModel(modal, group, modelId, { custom = false } = {}) {
+  if (modelSwitching || isModalBusy(modal) || !group) return;
+  if (custom && !group.allowCustom) return;
+  if (!custom && group.kind !== 'free' && !group.models.some((model) => model.id === modelId)) return;
+  const payload = logiModelSelectionPayload(group, modelId);
+  const error = modal.querySelector('#logiAdvisorModelError');
+  if (!payload) {
+    if (error) { error.textContent = t('logi.framework.model.invalid'); error.hidden = false; }
+    return;
+  }
+  modelSwitching = true;
+  let restoreFocus = false;
+  if (error) error.hidden = true;
+  modal.querySelector('#logiAdvisorModelMenu')?.setAttribute('aria-busy', 'true');
+  syncBusyUi(modal);
+  try {
+    const response = await bg({ type: 'aiAdvisor:saveSettings', ...payload });
+    if (!response?.ok || !response.config) throw new Error('LOGI_MODEL_SWITCH_FAILED');
+    modelConfigRefresh += 1;
+    advisorConfig = response.config;
+    updateLogiHeaderUi(modal);
+    const activeProvider = advisorConfig.userSettings?.logiProviderId || '';
+    if ((payload.logiMode === 'free' && advisorConfig.logiMode !== 'free') ||
+        (payload.logiMode === 'byok' && (advisorConfig.logiMode !== 'byok' || advisorConfig.modeFallback || activeProvider !== (payload.logiProviderId || '')))) {
+      throw new Error('LOGI_MODEL_SWITCH_FAILED');
+    }
+    closeLogiModelMenu(modal);
+    restoreFocus = true;
+    customModelGroup = '';
+  } catch {
+    if (error) { error.textContent = t('logi.framework.model.error'); error.hidden = false; }
+  } finally {
+    modelSwitching = false;
+    modal.querySelector('#logiAdvisorModelMenu')?.removeAttribute('aria-busy');
+    updateLogiHeaderUi(modal);
+    syncBusyUi(modal);
+    if (restoreFocus && !modal.hidden) modal.querySelector('#logiAdvisorModel')?.focus();
+  }
 }
 
 /**
  * @param {Record<string, import('../../../shared/logi/logiAdvisorSession.js').LogiAdvisorSession> | undefined} store
  */
 async function onLogiSessionsStorageChanged(store) {
-  if (!store || !currentAdvisorPayload || !modalEl) return;
-  const sessionKey = buildLogiSessionKey(currentAdvisorPayload);
+  if (!store || !modalEl?._sessionKey) return;
+  const sessionKey = modalEl._sessionKey;
   const saved = store[sessionKey];
   if (!saved) return;
 
@@ -954,11 +1026,62 @@ async function onLogiSessionsStorageChanged(store) {
   }
 }
 
+const LOGI_ACCESS_ICONS = Object.freeze({
+  read: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  edit: '<path d="m4 20 4-.8L19 8.2 15.8 5 4.8 16 4 20Z"/><path d="m14.5 6.3 3.2 3.2"/>',
+  confirm: '<path d="M12 3 5 6v5c0 4.5 2.8 7.8 7 10 4.2-2.2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
+  sandbox: '<path d="m13 2-8 12h6l-1 8 9-12h-6V2Z"/>',
+  custom: '<path d="M4 7h10M18 7h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  unavailable: '<path d="M12 3 5 6v5c0 4.5 2.8 7.8 7 10 4.2-2.2 7-5.5 7-10V6l-7-3Z"/><path d="M9 9l6 6m0-6-6 6"/>'
+});
+
+async function refreshLogiAccessUi(modal) {
+  if (!modal) return;
+  const ctx = modal._ctx;
+  const orgId = String(ctx?.payload?.orgId || '');
+  const { ok, settings } = await loadLogiAccessSettings();
+  if (modal._ctx !== ctx) return;
+  const org = settings.orgs[orgId] || {};
+  const preset = ok ? getLogiAccessPreset(settings, orgId) : 'unavailable';
+  const trigger = modal.querySelector('.logi-advisor-access-trigger');
+  const label = t(`logi.framework.access.mode.${preset}`);
+  if (trigger) {
+    trigger.dataset.mode = preset;
+    trigger.setAttribute('aria-label', `${t('logi.framework.access.title')}: ${label}`);
+    trigger.title = `${t('logi.framework.access.title')}: ${label}`;
+    const icon = trigger.querySelector('svg');
+    if (icon) icon.innerHTML = LOGI_ACCESS_ICONS[preset] || LOGI_ACCESS_ICONS.unavailable;
+    const text = trigger.querySelector('.logi-advisor-access-label');
+    if (text) text.textContent = label;
+  }
+  const custom = modal.querySelector('#logiAdvisorAccessCustom');
+  if (custom) custom.hidden = preset !== 'custom';
+  for (const input of modal.querySelectorAll('[data-logi-preset]')) {
+    input.checked = input.dataset.logiPreset === preset;
+    input.disabled = !ok || (!orgId && ['confirm', 'sandbox'].includes(input.dataset.logiPreset));
+  }
+  const orgLabel = modal.querySelector('#logiAdvisorAccessOrg');
+  if (orgLabel) orgLabel.textContent = orgId
+    ? `${t('logi.framework.access.org')} · ${resolveSfocOrgConfirmationContext(orgId).label}`
+    : t('logi.framework.access.noOrg');
+  for (const input of modal.querySelectorAll('[data-logi-access]')) {
+    const field = input.dataset.logiAccess;
+    const isUi = field === 'edit' || field === 'navigate';
+    input.checked = isUi ? settings.ui[field] === true : org[field] === true;
+    input.disabled = !ok || (!isUi && !orgId) || (field === 'autoWarning' && !org.warning) || (field === 'autoRed' && !org.red);
+  }
+}
+
 function ensureModal() {
   if (modalEl) return modalEl;
   modalEl = document.createElement('div');
   modalEl.className = 'logi-advisor-modal ph-no-capture';
   modalEl.hidden = true;
+  chrome?.storage?.onChanged?.addListener((changes, area) => {
+    if (area === 'local' && !modalEl.hidden && (changes[LOGI_USER_SETTINGS_KEY] || changes.sfoc_logi_provider_settings)) {
+      void refreshConfig();
+    }
+  });
   modalEl.innerHTML = `
     <div class="logi-advisor-backdrop" data-close="1"></div>
     <div class="logi-advisor-dialog" role="dialog" aria-modal="true" aria-labelledby="logiAdvisorTitle">
@@ -966,57 +1089,156 @@ function ensureModal() {
       <header class="logi-advisor-header">
         <span class="logi-advisor-avatar">${LOGI_AVATAR_SVG}</span>
         <div class="logi-advisor-header-text">
-          <h2 id="logiAdvisorTitle"></h2>
-          <div class="logi-advisor-header-meta">
-            <span class="logi-advisor-beta" id="logiAdvisorBeta"></span>
-            <span class="logi-advisor-mode-badge" id="logiAdvisorModeBadge" hidden></span>
-            <select id="logiAdvisorModel" class="logi-advisor-model-select" hidden></select>
+          <div class="logi-advisor-heading">
+            <h2 id="logiAdvisorTitle"></h2>
+            <span class="logi-advisor-surface-badge" id="logiAdvisorSurfaceBadge" hidden></span>
           </div>
         </div>
         <div class="logi-advisor-header-actions">
-          <button type="button" class="logi-advisor-header-btn" id="logiAdvisorExportChat" hidden></button>
-          <button type="button" class="logi-advisor-header-btn" id="logiAdvisorDockToggle"></button>
-          <button type="button" class="logi-advisor-close" data-close="1" aria-label="${escapeHtml(t('logi.ui.close'))}">×</button>
+          <button type="button" class="logi-advisor-header-btn logi-advisor-header-icon" id="logiAdvisorNewChat" aria-label="${escapeHtml(t('logi.framework.chat.new'))}" title="${escapeHtml(t('logi.framework.chat.new'))}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M16 5h6M19 2v6"/></svg></button>
+          <button type="button" class="logi-advisor-header-btn logi-advisor-header-icon" id="logiAdvisorHistoryBtn" aria-label="${escapeHtml(t('logi.framework.history.title'))}" title="${escapeHtml(t('logi.framework.history.title'))}" aria-expanded="false" aria-controls="logiAdvisorHistory"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button>
+          <details class="logi-advisor-options">
+            <summary class="logi-advisor-header-icon" aria-label="${escapeHtml(t('logi.framework.chat.options'))}" title="${escapeHtml(t('logi.framework.chat.options'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></summary>
+            <div class="logi-advisor-options-menu">
+              <button type="button" class="logi-advisor-header-btn" id="logiAdvisorExportChat" hidden></button>
+              <button type="button" class="logi-advisor-header-btn" id="logiAdvisorDockToggle"></button>
+            </div>
+          </details>
+          <div class="logi-advisor-close-group">
+            <button type="button" class="logi-advisor-close" data-close="1" aria-label="${escapeHtml(t('logi.ui.close'))}">×</button>
+            <span class="logi-advisor-beta" id="logiAdvisorBeta" hidden></span>
+          </div>
         </div>
       </header>
-      <div class="logi-advisor-quick-section" id="logiAdvisorQuickSection">
+      <section id="logiAdvisorHistory" class="logi-history ph-no-capture" aria-label="${escapeHtml(t('logi.framework.history.title'))}" hidden><div class="logi-history-heading"><div><strong>${escapeHtml(t('logi.framework.history.title'))}</strong><p>${escapeHtml(t('logi.framework.history.retention'))}</p></div><button type="button" id="logiAdvisorHistoryClose" aria-label="${escapeHtml(t('logi.ui.close'))}">×</button></div><div class="logi-history-list" id="logiAdvisorHistoryList"></div></section>
+      <div id="logiAdvisorHistoryNotice" class="logi-history-notice" role="note" hidden>${escapeHtml(t('logi.framework.history.archived'))}</div>
+      <div class="logi-advisor-messages ph-no-capture" id="logiAdvisorMessages"></div>
+      <div class="logi-advisor-approval-mount ph-no-capture" id="logiAdvisorApproval" aria-live="polite"></div>
+      <footer class="logi-advisor-footer">
+      <div class="logi-advisor-quick-section" id="logiAdvisorQuickSection" hidden>
         <button type="button" class="logi-advisor-quick-toggle" id="logiAdvisorQuickToggle" aria-expanded="true">
           <span class="logi-advisor-quick-toggle-lead">
             ${QUICK_ACTIONS_ICON_SVG}
             <span class="logi-advisor-quick-toggle-label" id="logiAdvisorQuickToggleLabel"></span>
           </span>
-          <span class="logi-advisor-quick-toggle-chevron" aria-hidden="true"></span>
+          <span class="logi-advisor-quick-close-icon" aria-hidden="true">×</span>
         </button>
         <div class="logi-advisor-quick-panel" id="logiAdvisorQuickPanel">
-          <div class="logi-advisor-quick-toolbar">
-            <button type="button" class="logi-advisor-quick-io-btn" id="logiAdvisorQuickAdd" aria-label=""></button>
-            <button type="button" class="logi-advisor-quick-io-btn" id="logiAdvisorQuickExport" aria-label=""></button>
-            <button type="button" class="logi-advisor-quick-io-btn" id="logiAdvisorQuickImport" aria-label=""></button>
-            <input type="file" id="logiAdvisorQuickImportFile" class="visually-hidden" accept=".json,application/json" />
-          </div>
           <div class="logi-advisor-quick" id="logiAdvisorQuick"></div>
         </div>
       </div>
-      <div class="logi-advisor-messages ph-no-capture" id="logiAdvisorMessages"></div>
-      <div class="logi-advisor-privacy" id="logiAdvisorPrivacy" hidden></div>
-      <footer class="logi-advisor-footer">
+        <button type="button" class="logi-advisor-undo" id="logiAdvisorUndo" hidden></button>
         <div class="logi-advisor-line-attach" id="logiAdvisorLineAttach" hidden></div>
-        <div class="logi-advisor-input-row">
+        <div class="logi-advisor-composer">
           <textarea id="logiAdvisorInput" class="logi-advisor-input" rows="2"></textarea>
-          <button type="button" id="logiAdvisorSend" class="logi-advisor-send"></button>
-          <button type="button" id="logiAdvisorStop" class="logi-advisor-stop" hidden></button>
+          <div class="logi-advisor-input-row">
+            <button type="button" class="logi-advisor-suggestions-button" id="logiAdvisorSuggestions" aria-expanded="false" aria-controls="logiAdvisorQuickSection" aria-label="${escapeHtml(t('apexLogViewer.logi.quickActions'))}" title="${escapeHtml(t('apexLogViewer.logi.quickActions'))}">${QUICK_ACTIONS_WRENCH_SVG}<span class="logi-advisor-suggestions-label">${escapeHtml(t('apexLogViewer.logi.quickActions'))}</span></button>
+            <details class="logi-advisor-access" id="logiAdvisorAccess">
+              <summary class="logi-advisor-access-trigger" aria-label="${escapeHtml(t('logi.framework.access.title'))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LOGI_ACCESS_ICONS.edit}</svg><span class="logi-advisor-access-label">${escapeHtml(t('logi.framework.access.mode.edit'))}</span><svg class="logi-advisor-access-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="logi-advisor-access-menu">
+                <strong>${escapeHtml(t('logi.framework.access.title'))}</strong>
+                <span class="logi-advisor-access-caption" id="logiAdvisorAccessOrg"></span>
+                <fieldset class="logi-advisor-access-presets" id="logiAdvisorAccessPresets" aria-label="${escapeHtml(t('logi.framework.access.title'))}">
+                  ${['read', 'edit', 'confirm', 'sandbox'].map((preset) => `<label class="logi-advisor-access-preset" data-preset="${preset}"><input type="radio" name="logi-access-preset" data-logi-preset="${preset}" /><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LOGI_ACCESS_ICONS[preset]}</svg><span><b>${escapeHtml(t(`logi.framework.access.mode.${preset}`))}</b><small>${escapeHtml(t(`logi.framework.access.mode.${preset}Desc`))}</small></span></label>`).join('')}
+                </fieldset>
+                <p id="logiAdvisorAccessCustom" hidden>${escapeHtml(t('logi.framework.access.mode.custom'))}</p>
+                <p>${escapeHtml(t('logi.framework.access.scopeHint'))}</p>
+                <details class="logi-advisor-access-advanced"><summary>${escapeHtml(t('logi.framework.access.advanced'))}</summary>
+                <span class="logi-advisor-access-caption">${escapeHtml(t('logi.framework.access.profile'))}</span>
+                <fieldset class="logi-advisor-access-fields" id="logiAdvisorAccessFields">
+                  <label><input type="checkbox" data-logi-access="edit" /><span>${escapeHtml(t('logi.framework.access.edit'))}</span></label>
+                  <label><input type="checkbox" data-logi-access="navigate" /><span>${escapeHtml(t('logi.framework.access.navigate'))}</span></label>
+                  <span class="logi-advisor-access-caption">${escapeHtml(t('logi.framework.access.org'))}</span>
+                  <label><input type="checkbox" data-logi-access="compare" /><span>${escapeHtml(t('logi.framework.access.compare'))}</span></label>
+                  <label><input type="checkbox" data-logi-access="warning" /><span>${escapeHtml(t('logi.framework.execution.warning'))}</span></label>
+                  <label class="logi-advisor-access-sub"><input type="checkbox" data-logi-access="autoWarning" /><span>${escapeHtml(t('logi.framework.execution.autoWarning'))}</span></label>
+                  <label><input type="checkbox" data-logi-access="red" /><span>${escapeHtml(t('logi.framework.execution.red'))}</span></label>
+                  <label class="logi-advisor-access-sub"><input type="checkbox" data-logi-access="autoRed" /><span>${escapeHtml(t('logi.framework.execution.autoRed'))}</span></label>
+                </fieldset>
+                </details>
+                <p>${escapeHtml(t('logi.framework.access.note'))}</p>
+              </div>
+            </details>
+            <span class="logi-advisor-composer-spacer"></span>
+            <div class="logi-model-picker" id="logiAdvisorModelPicker">
+              <button type="button" class="logi-model-trigger" id="logiAdvisorModel" aria-haspopup="dialog" aria-expanded="false" aria-controls="logiAdvisorModelMenu">
+                <span class="logi-model-trigger-icon" aria-hidden="true">${LOGI_AVATAR_SVG}</span>
+                <span class="logi-model-trigger-name"></span>
+                <svg class="logi-model-trigger-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div id="logiAdvisorModelMenu" class="logi-model-menu" role="dialog" aria-label="${escapeHtml(t('logi.framework.model.title'))}" hidden>
+                <div class="logi-model-menu-head"><strong>${escapeHtml(t('logi.framework.model.title'))}</strong></div>
+                <div id="logiAdvisorModelOptions" class="logi-model-options" role="group" aria-label="${escapeHtml(t('logi.framework.model.title'))}"></div>
+                <p id="logiAdvisorModelError" class="logi-model-error" role="status" hidden></p>
+              </div>
+            </div>
+            <button type="button" id="logiAdvisorSend" class="logi-advisor-send"></button>
+            <button type="button" id="logiAdvisorStop" class="logi-advisor-stop" hidden></button>
+          </div>
         </div>
         <div class="logi-advisor-queue-wrap" id="logiAdvisorQueue" hidden>
           <span class="logi-advisor-queue-summary" id="logiAdvisorQueueSummary"></span>
           <ul class="logi-advisor-queue-list" id="logiAdvisorQueueList"></ul>
         </div>
         <div class="logi-advisor-footer-meta">
-          <span class="logi-advisor-iterations" id="logiAdvisorIterations"></span>
-          <span class="logi-advisor-chats-remaining" id="logiAdvisorChatsRemaining" hidden></span>
+          <details class="logi-advisor-usage" id="logiAdvisorUsage">
+            <summary class="logi-advisor-usage-button" id="logiAdvisorUsageButton" aria-label="${escapeHtml(t('logi.framework.usage.open'))}">
+              <span class="logi-advisor-usage-ring" aria-hidden="true"><span></span></span>
+              <span class="logi-advisor-chats-remaining" id="logiAdvisorChatsRemaining" hidden></span>
+              <span class="logi-advisor-usage-separator" id="logiAdvisorUsageSeparator" aria-hidden="true" hidden>·</span>
+              <span class="logi-advisor-iterations" id="logiAdvisorIterations"></span>
+              <svg class="logi-advisor-usage-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+            </summary>
+            <div class="logi-advisor-usage-details" id="logiAdvisorUsageDetails"></div>
+          </details>
         </div>
       </footer>
     </div>`;
   document.body.appendChild(modalEl);
+  modalEl.querySelector('#logiAdvisorAccessPresets')?.addEventListener('change', async (event) => {
+    const preset = event.target?.dataset?.logiPreset;
+    if (!preset) return;
+    const orgId = String(modalEl._ctx?.payload?.orgId || '');
+    const presets = modalEl.querySelector('#logiAdvisorAccessPresets');
+    const fields = modalEl.querySelector('#logiAdvisorAccessFields');
+    if (presets) presets.disabled = true;
+    if (fields) fields.disabled = true;
+    const saved = await saveLogiAccessPreset({ orgId, preset });
+    if (presets) presets.disabled = false;
+    if (fields) fields.disabled = false;
+    if (!saved) showToast(t('logi.framework.access.saveError'), 'error');
+    await refreshLogiAccessUi(modalEl);
+  });
+  modalEl.querySelector('#logiAdvisorAccessFields')?.addEventListener('change', async (event) => {
+    const input = event.target;
+    const field = input?.dataset?.logiAccess;
+    if (!field) return;
+    const orgId = String(modalEl._ctx?.payload?.orgId || '');
+    const fields = modalEl.querySelector('#logiAdvisorAccessFields');
+    if (fields) fields.disabled = true;
+    const saved = await saveLogiAccessSetting({ orgId, field, value: input.checked });
+    if (fields) fields.disabled = false;
+    if (!saved) showToast(t('logi.framework.access.saveError'), 'error');
+    await refreshLogiAccessUi(modalEl);
+  });
+  chrome.storage?.onChanged?.addListener?.((changes, area) => {
+    if (area === 'local' && changes[LOGI_ACCESS_SETTINGS_KEY] && modalEl && !modalEl.hidden) void refreshLogiAccessUi(modalEl);
+  });
+  modalEl.querySelector('#logiAdvisorInput')?.addEventListener('input', (event) => {
+    const input = event.currentTarget;
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 180)}px`;
+  });
+  modalEl.querySelector('#logiAdvisorSuggestions')?.addEventListener('click', () => {
+    if (modalEl._ctx?._historyOnly) { showToast(t('logi.framework.history.archived'), 'info'); return; }
+    const section = modalEl.querySelector('#logiAdvisorQuickSection');
+    const button = modalEl.querySelector('#logiAdvisorSuggestions');
+    if (!section) return;
+    const open = section.hidden;
+    section.hidden = !open;
+    if (open) setQuickActionsCollapsed(modalEl, false);
+    button?.setAttribute('aria-expanded', String(open));
+  });
 
   void loadPanelLayout().then(() => applyPanelLayout(modalEl));
 
@@ -1028,72 +1250,151 @@ function ensureModal() {
       closeLogiModal();
     });
   });
+  modalEl.querySelector('#logiAdvisorNewChat')?.addEventListener('click', async () => {
+    const oldKey = modalEl?._sessionKey || boundSessionKey;
+    const liveCtx = modalEl?._liveCtx || modalEl?._ctx;
+    if (!oldKey || !liveCtx || isModalBusy(modalEl)) return;
+    closeLogiHistory(modalEl);
+    const baseKey = buildLogiSessionKey(liveCtx.payload || {});
+    const key = createLogiSessionKey(baseKey);
+    if (!(await setActiveLogiSession(baseKey, key))) { showToast(t('logi.framework.history.saveError'), 'error'); return; }
+    const rt = createRuntime();
+    rt.meta = buildSessionMeta(liveCtx);
+    rt.lastCtx = liveCtx;
+    sessionRuntimes.set(key, rt);
+    modalEl._ctx = liveCtx;
+    modalEl._sessionKey = key;
+    modalEl._scopeKey = baseKey;
+    const notice = modalEl.querySelector('#logiAdvisorHistoryNotice');
+    if (notice) notice.hidden = true;
+    modalEl._pendingUndo = null;
+    const undoBtn = modalEl.querySelector('#logiAdvisorUndo');
+    if (undoBtn) undoBtn.hidden = true;
+    bindSession(key);
+    pendingLineAttachment = null;
+    pendingQuoteAttachment = null;
+    pendingSummaryAttachment = null;
+    renderInputAttachments(modalEl);
+    const input = modalEl.querySelector('#logiAdvisorInput');
+    if (input) input.value = '';
+    updateInputPlaceholder(modalEl);
+    const suggestions = modalEl.querySelector('#logiAdvisorQuickSection');
+    if (suggestions) suggestions.hidden = false;
+    applyQuickActionsCollapsed(modalEl, false);
+    modalEl.querySelector('#logiAdvisorSuggestions')?.setAttribute('aria-expanded', 'true');
+    refreshUiForSession(modalEl, key);
+    modalEl.querySelector('#logiAdvisorInput')?.focus();
+    trackLogiUi('new_chat', { sfoc_surface: modalEl?._ctx?.surface?.id || '' });
+  });
+  modalEl.querySelector('#logiAdvisorHistoryBtn')?.addEventListener('click', () => { void toggleLogiHistory(modalEl); });
+  modalEl.querySelector('#logiAdvisorHistoryClose')?.addEventListener('click', () => closeLogiHistory(modalEl, true));
+  modalEl.querySelector('#logiAdvisorHistoryList')?.addEventListener('click', (event) => {
+    const item = event.target?.closest?.('[data-logi-history-key]');
+    if (item) void openLogiHistoryEntry(modalEl, item.dataset.logiHistoryKey);
+  });
+  modalEl.querySelector('#logiAdvisorUndo')?.addEventListener('click', async () => {
+    const undo = modalEl?._pendingUndo;
+    if (!undo?.surface || typeof undo.surface.onUndo !== 'function') return;
+    if (undo.surface !== modalEl._ctx?.surface) return;
+    const ok = await Promise.resolve().then(() => undo.surface.onUndo()).catch(() => false);
+    if (ok) {
+      modalEl._pendingUndo = null;
+      const button = modalEl.querySelector('#logiAdvisorUndo');
+      if (button) button.hidden = true;
+      showToast(t('logi.framework.chat.undoDone'), 'success');
+      trackLogiUi('undo_editor', {
+        sfoc_surface: undo.surface.id,
+        sfoc_tool_id: undo.surface.toolId,
+        sfoc_action_id: undo.actionId,
+        sfoc_tool_ok: true
+      });
+    }
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (quickActionEditModalEl && !quickActionEditModalEl.hidden) {
       closeQuickActionEditModal();
       return;
     }
+    if (modalEl && !modalEl.querySelector('#logiAdvisorHistory')?.hidden) { e.preventDefault(); closeLogiHistory(modalEl, true); return; }
+    const modelMenu = modalEl?.querySelector('#logiAdvisorModelMenu');
+    if (modelMenu && !modelMenu.hidden) { e.preventDefault(); closeLogiModelMenu(modalEl, { focus: true }); return; }
+    const access = modalEl?.querySelector('#logiAdvisorAccess');
+    if (access?.open) { access.open = false; access.querySelector('summary')?.focus(); return; }
+    const usage = modalEl?.querySelector('#logiAdvisorUsage');
+    if (usage?.open) { usage.open = false; usage.querySelector('summary')?.focus(); return; }
     if (modalEl && !modalEl.hidden) closeLogiModal();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    const history = modalEl?.querySelector('#logiAdvisorHistory');
+    const historyButton = modalEl?.querySelector('#logiAdvisorHistoryBtn');
+    if (history && !history.hidden && !history.contains(event.target) && !historyButton?.contains(event.target)) closeLogiHistory(modalEl);
+    const access = modalEl?.querySelector('#logiAdvisorAccess');
+    if (access?.open && !access.contains(event.target)) access.open = false;
+    const usage = modalEl?.querySelector('#logiAdvisorUsage');
+    if (usage?.open && !usage.contains(event.target)) usage.open = false;
+    const picker = modalEl?.querySelector('#logiAdvisorModelPicker');
+    const modelMenu = modalEl?.querySelector('#logiAdvisorModelMenu');
+    if (modelMenu && !modelMenu.hidden && !picker?.contains(event.target)) closeLogiModelMenu(modalEl);
   });
 
   modalEl.querySelector('#logiAdvisorQuickToggle')?.addEventListener('click', () => {
-    setQuickActionsCollapsed(modalEl, !readQuickActionsCollapsed());
-  });
-
-  modalEl.querySelector('#logiAdvisorQuickExport')?.addEventListener('click', () => {
-    exportQuickActionPrompts();
-  });
-
-  modalEl.querySelector('#logiAdvisorQuickAdd')?.addEventListener('click', () => {
-    openQuickActionCreateModal(modalEl);
-  });
-
-  modalEl.querySelector('#logiAdvisorQuickImport')?.addEventListener('click', () => {
-    modalEl.querySelector('#logiAdvisorQuickImportFile')?.click();
-  });
-
-  modalEl.querySelector('#logiAdvisorQuickImportFile')?.addEventListener('change', (e) => {
-    void importQuickActionPromptsFromFile(/** @type {HTMLInputElement} */ (e.target));
+    const section = modalEl.querySelector('#logiAdvisorQuickSection');
+    if (section) section.hidden = true;
+    modalEl.querySelector('#logiAdvisorSuggestions')?.setAttribute('aria-expanded', 'false');
+    modalEl.querySelector('#logiAdvisorSuggestions')?.focus();
   });
 
   modalEl.querySelector('#logiAdvisorSend')?.addEventListener('click', () => {
     void onSendFromInput();
   });
 
-  modalEl.querySelector('#logiAdvisorModel')?.addEventListener('change', (e) => {
-    const raw = e.target?.value || null;
-    if (raw === '__custom__') {
-      const entered = window.prompt(t('apexLogViewer.logi.modelCustomPrompt'), '');
-      const customId = typeof entered === 'string' ? entered.trim().slice(0, 120) : '';
-      if (!customId) {
-        e.target.value = '__auto__';
-        void bg({ type: 'aiAdvisor:saveSettings', logiSelectedByokModel: null }).then((res) => {
-          if (res?.config) {
-            advisorConfig = res.config;
-            updateLogiHeaderUi(modalEl);
-          }
-        });
-        return;
-      }
-      void bg({
-        type: 'aiAdvisor:saveSettings',
-        logiSelectedByokModel: customId
-      }).then((res) => {
-        if (res?.config) {
-          advisorConfig = res.config;
-          updateLogiHeaderUi(modalEl);
-        }
-      });
+  modalEl.querySelector('#logiAdvisorModel')?.addEventListener('click', async () => {
+    const menu = modalEl.querySelector('#logiAdvisorModelMenu');
+    const trigger = modalEl.querySelector('#logiAdvisorModel');
+    if (!menu || modelSwitching || isModalBusy(modalEl)) return;
+    if (!menu.hidden) { closeLogiModelMenu(modalEl); return; }
+    await refreshConfig();
+    if (modalEl.hidden || modelSwitching || isModalBusy(modalEl)) return;
+    const access = modalEl.querySelector('#logiAdvisorAccess');
+    if (access) access.open = false;
+    customModelGroup = '';
+    const error = modalEl.querySelector('#logiAdvisorModelError');
+    if (error) error.hidden = true;
+    updateLogiHeaderUi(modalEl);
+    menu.hidden = false;
+    trigger?.setAttribute('aria-expanded', 'true');
+    (menu.querySelector('.logi-model-option[aria-pressed="true"]') || menu.querySelector('.logi-model-option'))?.focus();
+  });
+  modalEl.querySelector('#logiAdvisorModelMenu')?.addEventListener('click', (event) => {
+    const toggle = event.target?.closest?.('[data-model-custom]');
+    if (toggle && !modelSwitching) {
+      customModelGroup = `${toggle.dataset.modelKind}:${toggle.dataset.modelCustom}`;
+      renderLogiModelOptions(modalEl);
+      modalEl.querySelector('.logi-model-custom-form input')?.focus();
       return;
     }
-    const value = raw === '__auto__' ? null : raw;
-    void bg({
-      type: 'aiAdvisor:saveSettings',
-      logiSelectedByokModel: value
-    }).then((res) => {
-      if (res?.config) advisorConfig = res.config;
-    });
+    const option = event.target?.closest?.('[data-model-group]');
+    if (!option) return;
+    const group = modelGroups.find((item) => item.kind === option.dataset.modelKind && item.id === option.dataset.modelGroup);
+    void selectLogiModel(modalEl, group, option.dataset.modelId || '');
+  });
+  modalEl.querySelector('#logiAdvisorModelMenu')?.addEventListener('submit', (event) => {
+    const form = event.target?.closest?.('[data-model-custom-form]');
+    if (!form) return;
+    event.preventDefault();
+    const group = modelGroups.find((item) => item.kind === form.dataset.modelKind && item.id === form.dataset.modelCustomForm);
+    void selectLogiModel(modalEl, group, String(form.querySelector('input')?.value || '').trim(), { custom: true });
+  });
+  modalEl.querySelector('#logiAdvisorModelMenu')?.addEventListener('keydown', (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (event.target?.closest?.('.logi-model-custom-form')) return;
+    const buttons = [...modalEl.querySelectorAll('#logiAdvisorModelOptions .logi-model-option:not(:disabled)')];
+    if (!buttons.length) return;
+    const index = buttons.indexOf(document.activeElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : event.key === 'ArrowUp' ? Math.max(0, index - 1) : Math.min(buttons.length - 1, index + 1);
+    event.preventDefault();
+    buttons[next]?.focus();
   });
   modalEl.querySelector('#logiAdvisorStop')?.addEventListener('click', () => {
     void cancelActiveGeneration(modalEl);
@@ -1144,6 +1445,10 @@ function ensureModal() {
 export function closeLogiModal() {
   if (!modalEl) return;
   closeQuickActionEditModal();
+  closeLogiHistory(modalEl);
+  closeLogiModelMenu(modalEl);
+  const usage = modalEl.querySelector('#logiAdvisorUsage');
+  if (usage) usage.open = false;
   modalEl.dispatchEvent(new Event('sfoc-logi-approval-cancel'));
   if (boundSessionKey) {
     void persistRuntime(boundSessionKey);
@@ -1182,6 +1487,7 @@ async function savePanelLayout() {
 function applyPanelLayout(modal) {
   const docked = panelLayout.mode === 'docked';
   modal.classList.toggle('logi-advisor-modal--docked', docked);
+  modal.querySelector('.logi-advisor-dialog')?.setAttribute('aria-modal', String(!docked));
   modal.style.setProperty('--logi-panel-width', `${clampPanelWidth(panelLayout.width)}px`);
   const toggle = modal.querySelector('#logiAdvisorDockToggle');
   if (toggle) {
@@ -1257,6 +1563,20 @@ function wireMessagesDelegation(modal) {
   mount.addEventListener('click', (e) => {
     const target = e.target;
     if (!(target instanceof HTMLElement)) return;
+
+    const artifactButton = target.closest('[data-logi-artifact-download]');
+    if (artifactButton instanceof HTMLElement) {
+      const sessionKey = modal._sessionKey;
+      const rt = getModalRuntime(modal);
+      const index = Number(artifactButton.dataset.msgIndex);
+      const artifact = rt?.messages?.[index]?.artifact;
+      if (!artifact || !sessionKey) return;
+      artifactButton.setAttribute('disabled', '');
+      void downloadLogiArtifact(artifact, artifactButton.dataset.logiArtifactDownload, () => !modal.hidden && modal._sessionKey === sessionKey, t('logi.framework.artifact.source'))
+        .catch(() => { if (!modal.hidden && modal._sessionKey === sessionKey) showToast(t('logi.framework.artifact.downloadError'), 'error'); })
+        .finally(() => artifactButton.removeAttribute('disabled'));
+      return;
+    }
 
     const lineRef = target.closest('.logi-md-line-ref');
     if (lineRef instanceof HTMLElement) {
@@ -1340,6 +1660,19 @@ async function handleMessageAction(modal, action, msgIndex) {
     modal.querySelector('#logiAdvisorInput')?.focus();
     return;
   }
+  if (action === 'document') {
+    if (isModalBusy(modal)) return;
+    if (!msg.artifact && rt.messages.filter((item) => item.artifact).length >= MAX_LOGI_ARTIFACTS_PER_SESSION) {
+      showToast(t('logi.framework.artifact.limit'), 'info');
+      return;
+    }
+    const artifact = normalizeLogiArtifact({ kind: 'document', title: t('logi.framework.artifact.defaultTitle'), body: logiMarkdownToPlainText(text) });
+    if (!artifact) return;
+    msg.artifact = artifact;
+    renderMessages(modal);
+    await persistSession(modal);
+    return;
+  }
   if (action === 'regenerate') {
     let lastUserIdx = -1;
     for (let i = msgIndex - 1; i >= 0; i -= 1) {
@@ -1355,7 +1688,11 @@ async function handleMessageAction(modal, action, msgIndex) {
     bindSession(modal._sessionKey || boundSessionKey);
     renderMessages(modal);
     await persistSession(modal);
-    if (lastUser.lineRef || lastUser.quoteRef) {
+    if (lastUser.surfaceActionId) {
+      await runSurfaceQuickAction(modal, lastUser.surfaceActionId);
+    } else if (lastUser.quickActionId) {
+      await runQuickAction(modal, lastUser.quickActionId);
+    } else if (lastUser.lineRef || lastUser.quoteRef) {
       await enqueueUserMessage(lastUser.displayText || '', modal, {
         lineRef: lastUser.lineRef,
         quoteRef: lastUser.quoteRef,
@@ -1452,44 +1789,95 @@ function isGreetingOnlyChat(sessionMessages) {
 
 /**
  * @param {HTMLElement} modal
- */
-async function renderPrivacyNotice(modal) {
-  const privacyEl = modal.querySelector('#logiAdvisorPrivacy');
-  if (!privacyEl) return;
-  const acked = await readPrivacyAck();
-  if (acked) {
-    privacyEl.hidden = true;
-    privacyEl.innerHTML = '';
-    return;
-  }
-  privacyEl.hidden = false;
-  privacyEl.innerHTML = `
-    <div>${escapeHtml(t('apexLogViewer.logi.privacyNotice'))}</div>
-    <div class="logi-advisor-privacy-actions">
-      <label class="logi-advisor-privacy-ack">
-        <input type="checkbox" id="logiAdvisorPrivacyAck" />
-        ${escapeHtml(t('apexLogViewer.logi.privacyAck'))}
-      </label>
-      <button type="button" class="logi-advisor-privacy-dismiss" id="logiAdvisorPrivacyDismiss">${escapeHtml(t('apexLogViewer.logi.privacyDismiss'))}</button>
-    </div>`;
-  privacyEl.querySelector('#logiAdvisorPrivacyDismiss')?.addEventListener('click', () => {
-    const checked = /** @type {HTMLInputElement | null} */ (
-      privacyEl.querySelector('#logiAdvisorPrivacyAck')
-    )?.checked;
-    if (checked) void writePrivacyAck(true);
-    privacyEl.hidden = true;
-    privacyEl.innerHTML = '';
-  });
-}
-
-/**
- * @param {HTMLElement} modal
  * @param {object} ctx
  */
 async function persistSession(modal, sessionKey) {
   const key = sessionKey || boundSessionKey || modal._sessionKey;
   if (!key) return;
   await persistRuntime(key);
+}
+
+function closeLogiHistory(modal, focus = false) {
+  if (!modal) return;
+  const panel = modal.querySelector('#logiAdvisorHistory');
+  const button = modal.querySelector('#logiAdvisorHistoryBtn');
+  if (panel) panel.hidden = true;
+  button?.setAttribute('aria-expanded', 'false');
+  if (focus) button?.focus();
+}
+
+async function toggleLogiHistory(modal) {
+  const panel = modal?.querySelector('#logiAdvisorHistory');
+  const list = modal?.querySelector('#logiAdvisorHistoryList');
+  if (!panel || !list || isModalBusy(modal)) return;
+  if (!panel.hidden) { closeLogiHistory(modal, true); return; }
+  const source = modal._liveCtx || modal._ctx || {};
+  const orgId = String(source.payload?.orgId || '');
+  const surfaceId = String(source.surface?.id || source.payload?.surfaceId || '');
+  const scopeKey = modal._scopeKey;
+  panel.hidden = false;
+  modal.querySelector('#logiAdvisorHistoryBtn')?.setAttribute('aria-expanded', 'true');
+  list.textContent = '…';
+  const entries = await listLogiSessions({ orgId, surfaceId });
+  if (panel.hidden || modal._scopeKey !== scopeKey) return;
+  modal._historyEntries = entries;
+  if (!entries.length) {
+    list.innerHTML = `<p class="logi-history-empty">${escapeHtml(t('logi.framework.history.empty'))}</p>`;
+    return;
+  }
+  const formatter = new Intl.DateTimeFormat(getCurrentLang(), { dateStyle: 'medium', timeStyle: 'short' });
+  list.innerHTML = entries.map(({ key, session }) => {
+    const first = session.messages.find((message) => message.role === 'user');
+    const title = visibleLogiUserMessage(first, t('logi.framework.chat.actionSent')).replace(/\s+/g, ' ').trim().slice(0, 100) || t('logi.framework.history.untitled');
+    const date = formatter.format(new Date(session.updatedAt));
+    const current = key === modal._sessionKey;
+    const artifact = String(session.meta?.title || session.meta?.artifactId || '').trim().slice(0, 80);
+    return `<button type="button" class="logi-history-item" data-logi-history-key="${escapeHtml(key)}" ${current ? 'aria-current="true"' : ''}><span class="logi-history-item-title">${escapeHtml(title)}</span><span class="logi-history-item-meta">${artifact ? `${escapeHtml(artifact)} · ` : ''}${escapeHtml(date)}${current ? ` · ${escapeHtml(t('logi.framework.history.current'))}` : ''}</span></button>`;
+  }).join('');
+}
+
+async function openLogiHistoryEntry(modal, key) {
+  if (!modal || isModalBusy(modal) || !key || key === modal._sessionKey) { closeLogiHistory(modal, true); return; }
+  const listed = modal._historyEntries?.find((entry) => entry.key === key);
+  const liveCtx = modal._liveCtx || modal._ctx;
+  if (!listed || !liveCtx) return;
+  const scopeKey = modal._scopeKey;
+  const session = await readLogiSession(key);
+  if (!session || modal.hidden || isModalBusy(modal) || modal._scopeKey !== scopeKey || (modal._liveCtx || modal._ctx) !== liveCtx) return;
+  const expectedOrg = String(liveCtx.payload?.orgId || '') || '_';
+  const expectedSurface = String(liveCtx.surface?.id || liveCtx.payload?.surfaceId || '');
+  const parts = key.split('::');
+  const sessionOrg = session.meta?.orgId || parts[0] || '_';
+  const sessionSurface = session.meta?.surfaceId || (parts[1] === 'surface' ? parts[2] : '');
+  if (sessionOrg !== expectedOrg || sessionSurface !== expectedSurface) return;
+  const baseKey = modal._scopeKey;
+  const storedBase = session.meta?.baseKey || key.split('::chat::')[0];
+  const historyOnly = storedBase !== baseKey;
+  if (!historyOnly && !(await setActiveLogiSession(baseKey, key))) { showToast(t('logi.framework.history.saveError'), 'error'); return; }
+  if (modal.hidden || modal._scopeKey !== scopeKey || (modal._liveCtx || modal._ctx) !== liveCtx) return;
+  closeLogiHistory(modal);
+  const meta = session.meta || {};
+  const ctx = historyOnly ? {
+    ...liveCtx,
+    payload: { ...liveCtx.payload, artifactId: meta.artifactId || '', logId: meta.logId || '', title: meta.title || '' },
+    getParsed: () => ({}), getRawContent: () => '', getComparisonContext: () => null,
+    surfaceContext: null,
+    _historyOnly: true,
+    _historyContext: session.contextSnapshots?.at(-1)?.context || {},
+    _historyKey: key,
+    _liveCtx: liveCtx
+  } : { ...liveCtx, _historyKey: key, _liveCtx: liveCtx };
+  await openLogiModal(ctx);
+}
+
+function buildSessionMeta(ctx) {
+  const payload = ctx?.payload || {};
+  return {
+    baseKey: buildLogiSessionKey(payload), orgId: String(payload.orgId || ''),
+    surfaceId: String(payload.surfaceId || ctx?.surface?.id || ''),
+    toolId: String(payload.toolId || ctx?.surface?.toolId || ''),
+    artifactId: String(payload.artifactId || ''), logId: String(payload.logId || ''), title: String(payload.title || '')
+  };
 }
 
 /**
@@ -1499,13 +1887,20 @@ async function openLogiModal(ctx) {
   await refreshConfig();
   // Gate: no entitlement / disabled / not operational => render nothing at all.
   if (!logiAvailability.available) {
-    if (modalEl) modalEl.hidden = true;
+    if (modalEl) { modalEl.dispatchEvent(new Event('sfoc-logi-approval-cancel')); modalEl.hidden = true; }
     return;
   }
   const modal = ensureModal();
+  closeLogiHistory(modal);
+  modal._historyEntries = [];
+  modal._pendingUndo = null;
+  const pendingUndoButton = modal.querySelector('#logiAdvisorUndo');
+  if (pendingUndoButton) pendingUndoButton.hidden = true;
+  const previousSurfaceId = String(modal._ctx?.surface?.id || modal._ctx?.payload?.surfaceId || '');
   modal.removeAttribute('aria-hidden');
   closeQuickActionEditModal();
-  const sessionKey = buildLogiSessionKey(ctx.payload || {});
+  const sessionKey = ctx._historyKey || await resolveLogiSessionKey(ctx.payload || {});
+  if (modal._sessionKey && modal._sessionKey !== sessionKey) modal.dispatchEvent(new Event('sfoc-logi-approval-cancel'));
   const rt = getRuntime(sessionKey);
   const wasProcessingInMemory = rt.processing;
   const saved = await readLogiSession(sessionKey);
@@ -1523,8 +1918,18 @@ async function openLogiModal(ctx) {
 
   bindSession(sessionKey);
   rt.lastCtx = ctx;
+  if (!rt.meta?.baseKey) rt.meta = buildSessionMeta(ctx);
   modal._ctx = ctx;
+  modal._liveCtx = ctx._liveCtx || ctx;
+  modal._scopeKey = buildLogiSessionKey(modal._liveCtx.payload || {});
   modal._sessionKey = sessionKey;
+  const historyNotice = modal.querySelector('#logiAdvisorHistoryNotice');
+  if (historyNotice) historyNotice.hidden = ctx._historyOnly !== true;
+  await refreshLogiAccessUi(modal);
+  const nextSurfaceId = String(ctx.surface?.id || ctx.payload?.surfaceId || '');
+  if (previousSurfaceId && nextSurfaceId && previousSurfaceId !== nextSurfaceId) {
+    showToast(t('logi.framework.chat.contextChanged'), 'info');
+  }
   if (ctx.summaryText && typeof ctx.summaryText === 'string' && ctx.summaryText.trim()) {
     rt.resumeSummary = ctx.summaryText.trim();
   }
@@ -1566,18 +1971,34 @@ async function openLogiModal(ctx) {
   const inputEl = modal.querySelector('#logiAdvisorInput');
   const closeBtn = modal.querySelector('.logi-advisor-close');
   const dockBtn = modal.querySelector('#logiAdvisorDockToggle');
+  const newChatBtn = modal.querySelector('#logiAdvisorNewChat');
+  const surfaceBadge = modal.querySelector('#logiAdvisorSurfaceBadge');
 
-  if (titleEl) titleEl.textContent = t('apexLogViewer.logi.title');
+  if (titleEl) titleEl.textContent = getPersonaName();
+  if (surfaceBadge) {
+    surfaceBadge.textContent = ctx.surface?.id === 'logi.home' ? '' : (ctx.surface?.toolId || ctx.payload?.toolId || '');
+    surfaceBadge.hidden = !surfaceBadge.textContent;
+  }
+  if (newChatBtn) {
+    newChatBtn.title = t('logi.framework.chat.new');
+    newChatBtn.setAttribute('aria-label', t('logi.framework.chat.new'));
+  }
+  const undoBtn = modal.querySelector('#logiAdvisorUndo');
+  if (undoBtn) undoBtn.textContent = t('logi.framework.chat.undo');
   if (betaEl) {
     betaEl.textContent = advisorConfig?.beta ? t('apexLogViewer.logi.beta') : '';
     betaEl.hidden = !advisorConfig?.beta;
   }
   updateLogiHeaderUi(modal);
-  await renderPrivacyNotice(modal);
-  if (sendBtn) sendBtn.textContent = t('apexLogViewer.logi.send');
+  if (sendBtn) {
+    sendBtn.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg>';
+    sendBtn.setAttribute('aria-label', t('apexLogViewer.logi.send'));
+    sendBtn.title = t('apexLogViewer.logi.send');
+  }
   if (stopBtn) {
     stopBtn.textContent = t('apexLogViewer.logi.stop');
     stopBtn.setAttribute('aria-label', t('apexLogViewer.logi.stop'));
+    stopBtn.title = t('apexLogViewer.logi.stop');
   }
   if (dockBtn) applyPanelLayout(modal);
   pendingLineAttachment = lineAttachmentFromCtx(ctx);
@@ -1608,7 +2029,10 @@ async function openLogiModal(ctx) {
   customQuickActionPrompts = await loadLogiQuickActionPrompts();
   customQuickActions = getLogiCustomQuickActionsSnapshot();
   renderQuickActions(modal);
-  applyQuickActionsCollapsed(modal, readQuickActionsCollapsed());
+  const suggestions = modal.querySelector('#logiAdvisorQuickSection');
+  if (suggestions) suggestions.hidden = !isGreetingOnlyChat(rt.messages);
+  applyQuickActionsCollapsed(modal, false);
+  modal.querySelector('#logiAdvisorSuggestions')?.setAttribute('aria-expanded', String(Boolean(suggestions && !suggestions.hidden)));
   if (stripWelcomeGreetings(rt) && sessionKey) {
     void persistRuntime(sessionKey);
   }
@@ -1660,10 +2084,7 @@ function applyQuickActionsCollapsed(modal, collapsed) {
   ensureQuickToggleLead(toggle, label);
   section.classList.toggle('logi-advisor-quick-section--collapsed', collapsed);
   toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  toggle.setAttribute(
-    'aria-label',
-    collapsed ? t('apexLogViewer.logi.quickActionsExpand') : t('apexLogViewer.logi.quickActionsCollapse')
-  );
+  toggle.setAttribute('aria-label', t('logi.framework.chat.closeActions'));
   if (label) label.textContent = t('apexLogViewer.logi.quickActions');
 }
 
@@ -1711,6 +2132,46 @@ function renderQuickActions(modal) {
     importBtn.textContent = t('apexLogViewer.logi.quickActionsImport');
     importBtn.title = t('apexLogViewer.logi.quickActionsImport');
   }
+  const surface = modal?._ctx?.surface;
+  if (surface?.id && Array.isArray(surface.actionIds)) {
+    const prompts = surface.actionIds.map((id) => getLogiPrompt(surface.id, id)).filter(Boolean);
+    section.hidden = prompts.length === 0;
+    if (addBtn) addBtn.hidden = false;
+    if (exportBtn) exportBtn.hidden = false;
+    if (importBtn) importBtn.hidden = false;
+    mount.innerHTML = prompts.map((prompt) => `
+      <button type="button" class="logi-advisor-context-card" data-surface-action="${escapeHtml(prompt.id)}">
+        <span class="logi-advisor-context-card-icon">${LOGI_AVATAR_SVG}</span>
+        <span class="logi-advisor-context-card-label">${escapeHtml(t(prompt.labelKey))}</span>
+        <span class="logi-advisor-context-card-desc">${escapeHtml(t(prompt.descriptionKey))}</span>
+      </button>`).join('');
+    if (customQuickActions.length) {
+      const labels = getQuickActionLabels();
+      const custom = document.createElement('details');
+      custom.className = 'logi-advisor-custom-actions';
+      const summary = document.createElement('summary');
+      summary.textContent = t('logi.framework.chat.customActions');
+      custom.appendChild(summary);
+      for (const action of customQuickActions) {
+        const row = document.createElement('div');
+        row.className = 'logi-advisor-custom-action';
+        const run = document.createElement('button');
+        run.type = 'button';
+        run.textContent = labels[action.id] || action.id;
+        run.addEventListener('click', () => void runQuickAction(modal, action.id));
+        row.append(run);
+        custom.appendChild(row);
+      }
+      mount.appendChild(custom);
+    }
+    mount.querySelectorAll('[data-surface-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const actionId = button.getAttribute('data-surface-action');
+        if (actionId) void runSurfaceQuickAction(modal, actionId);
+      });
+    });
+    return;
+  }
   const builtIn = advisorConfig?.quickActions || [];
   const customIds = customQuickActions.map((a) => a.id);
   const actions = [...builtIn, ...customIds.filter((id) => !builtIn.includes(id))];
@@ -1728,16 +2189,31 @@ function renderQuickActions(modal) {
         ? { tone: 'violet', icon: CUSTOM_ACTION_ICON_SVG }
         : QUICK_ACTION_META[id] || { tone: 'sky', icon: LOGI_AVATAR_SVG };
       const label = labels[id] || id;
-      const isCustomPrompt = Boolean(getCustomQuickActionPrompt(id));
+      const descriptionKey = `logi.framework.apexLog.action.${id}`;
+      const description = t(descriptionKey);
       return `<div class="logi-advisor-chip-wrap logi-advisor-chip-wrap--${meta.tone}">
         <button type="button" class="logi-advisor-chip logi-advisor-chip--${meta.tone}" data-action="${escapeHtml(id)}">
           <span class="logi-advisor-chip-icon">${meta.icon}</span>
           <span class="logi-advisor-chip-label">${escapeHtml(label)}</span>
+          ${description !== descriptionKey ? `<span class="logi-advisor-chip-description">${escapeHtml(description)}</span>` : ''}
         </button>
-        <button type="button" class="logi-advisor-chip-edit${isCustomPrompt || isCustom ? ' logi-advisor-chip-edit--custom' : ''}" data-edit-action="${escapeHtml(id)}" aria-label="${escapeHtml(t('apexLogViewer.logi.quickActionEdit'))}" title="${escapeHtml(t('apexLogViewer.logi.quickActionEdit'))}">${PENCIL_ICON_SVG}</button>
       </div>`;
     })
     .join('');
+  if (modal?._ctx?.payload?.surfaceId === 'logi.apex-log-viewer') {
+    mount.insertAdjacentHTML('afterbegin', `
+      <button type="button" class="logi-advisor-context-card" data-log-summary="1">
+        <span class="logi-advisor-context-card-icon">${LOGI_AVATAR_SVG}</span>
+        <span class="logi-advisor-context-card-label">${escapeHtml(t('apexLogViewer.logi.resumeButton'))}</span>
+        <span class="logi-advisor-context-card-desc">${escapeHtml(t('logi.framework.apexLog.summary.description'))}</span>
+      </button>`);
+    mount.querySelector('[data-log-summary]')?.addEventListener('click', () => {
+      void enqueueUserMessage(tForLang('en', 'logi.framework.apexLog.summary.prompt'), modal, {
+        displayText: t('logi.framework.apexLog.summary.prompt'),
+        inputKind: 'contextual_action'
+      });
+    });
+  }
   mount.querySelectorAll('.logi-advisor-chip').forEach((btn) => {
     btn.addEventListener('click', () => {
       const actionId = btn.getAttribute('data-action');
@@ -1755,12 +2231,54 @@ function renderQuickActions(modal) {
   });
 }
 
-function getPromptLang(messages) {
-  const settingsLang = advisorConfig?.userSettings?.logiLanguage;
-  const list =
-    messages ??
-    (boundSessionKey ? getRuntime(boundSessionKey).messages : getModalRuntime(modalEl)?.messages);
-  return resolveLogiPromptLang({ settingsLang, messages: list });
+async function runSurfaceQuickAction(modal, actionId) {
+  if (modal?._ctx?._historyOnly) { showToast(t('logi.framework.history.archived'), 'info'); return; }
+  const surface = modal?._ctx?.surface;
+  const sessionKey = modal._sessionKey;
+  const prompt = surface ? getLogiPrompt(surface.id, actionId) : null;
+  if (!surface || !prompt) return;
+  try {
+    const prepared = await readSurfaceContextForChat(surface, actionId, {
+      requestRecordData: true,
+      sessionKey
+    });
+    if (modal._sessionKey !== sessionKey) return;
+    modal._ctx.surfaceContext = {
+      surface: { id: surface.id, toolId: surface.toolId, actionId },
+      context: prepared.context,
+      contextMeta: prepared.meta
+    };
+    modal._ctx.payload = {
+      ...(modal._ctx.payload || {}),
+      entryActionId: actionId,
+      contextRevision: Date.now()
+    };
+    await enqueueUserMessage(prompt.buildUserMessage({}), modal, {
+      displayText: t(prompt.labelKey),
+      surfaceActionId: actionId,
+      inputKind: 'contextual_action'
+    });
+  } catch (error) {
+    if (String(error?.message || '') === 'LOGI_NO_CONTEXT' && modal._sessionKey === sessionKey) {
+      const hintKey = String(error?.hintKey || '');
+      const hint = hintKey ? tForLang('en', hintKey) : '';
+      modal._ctx.surfaceContext = {
+        surface: { id: surface.id, toolId: surface.toolId, actionId },
+        context: { available: false, guidance: hint && hint !== hintKey ? hint : 'The required results are not available yet. Explain the steps to prepare or run this tool before attempting this action.' },
+        contextMeta: { missing: true }
+      };
+      modal._ctx.payload = { ...(modal._ctx.payload || {}), entryActionId: actionId, contextRevision: Date.now() };
+      await enqueueUserMessage(prompt.buildUserMessage({}), modal, {
+        displayText: t(prompt.labelKey), surfaceActionId: actionId, inputKind: 'contextual_action'
+      });
+      return;
+    }
+    appendAssistantMessage(buildLogiErrorMessage(error, { t }), modal);
+  }
+}
+
+function getPromptLang() {
+  return normalizeLogiLanguage(advisorConfig?.userSettings?.logiLanguage || advisorConfig?.logiLanguage);
 }
 
 /**
@@ -2034,7 +2552,7 @@ async function importQuickActionPromptsFromFile(input) {
 }
 
 function getQuickActionLabels() {
-  const lang = getPromptLang();
+  const lang = document.documentElement.lang === 'es' ? 'es' : 'en';
   /** @type {Record<string, string>} */
   const labels = {
     debug_errors: t('apexLogViewer.logi.action.debugErrors'),
@@ -2053,51 +2571,6 @@ function getQuickActionLabels() {
   return labels;
 }
 
-/**
- * Una traza breve, desplegable y segura. Enseñamos la operación que Logi ha
- * realizado, no argumentos en bruto, respuestas de herramientas ni razonamiento
- * interno del modelo.
- *
- * @param {ChatMessage} message
- * @param {number} messageIndex
- * @param {ChatMessage[]} sessionMessages
- */
-function renderToolTraceHtml(messageIndex, sessionMessages, turnId) {
-  if (!turnId || messageIndex !== firstTurnToolMessageIndex(sessionMessages, turnId)) return '';
-  const calls = collectTurnToolCalls(sessionMessages, turnId);
-  if (!calls.length) return '';
-
-  const items = calls
-    .map(({ call, result }) => {
-      const tc = /** @type {{ id?: string, function?: { name?: string, arguments?: string } }} */ (call || {});
-      const name = String(tc.function?.name || '');
-      const args = parseToolArguments(tc.function?.arguments);
-      const label = formatToolActivityLabel(name, args, t) || t('apexLogViewer.logi.thinkingTools');
-      const failed = /(?:^|[,{\s])(?:error|ok)\s*[":=]\s*(?:true|false)/i.test(
-        String(result?.content || '')
-      ) && /(?:error\s*[":=]\s*true|ok\s*[":=]\s*false)/i.test(String(result?.content || ''));
-      const state = failed
-        ? t('apexLogViewer.logi.toolTraceFailed')
-        : result
-          ? t('apexLogViewer.logi.toolTraceComplete')
-          : t('apexLogViewer.logi.toolTracePending');
-      return `<li class="logi-advisor-tool-trace-item">
-        <span class="logi-advisor-tool-trace-check" aria-hidden="true">${failed ? '!' : '✓'}</span>
-        <span class="logi-advisor-tool-trace-label">${escapeHtml(label)}</span>
-        <span class="logi-advisor-tool-trace-state${failed ? ' is-error' : ''}">${escapeHtml(state)}</span>
-      </li>`;
-    })
-    .join('');
-  const countLabel = t('apexLogViewer.logi.toolTraceCount', { count: calls.length });
-  return `<details class="logi-advisor-tool-trace-card" open>
-    <summary>
-      <span class="logi-advisor-tool-trace-summary-icon" aria-hidden="true">✓</span>
-      <span>${escapeHtml(t('apexLogViewer.logi.toolTraceTitle'))}</span>
-      <span class="logi-advisor-tool-trace-count">${escapeHtml(countLabel)}</span>
-    </summary>
-    <ul>${items}</ul>
-  </details>`;
-}
 
 /**
  * @param {HTMLElement} modal
@@ -2105,6 +2578,8 @@ function renderToolTraceHtml(messageIndex, sessionMessages, turnId) {
 function renderMessages(modal) {
   const mount = modal.querySelector('#logiAdvisorMessages');
   if (!mount) return;
+  const stickToBottom = mount.scrollHeight - mount.scrollTop - mount.clientHeight < 72;
+  const previousScrollTop = mount.scrollTop;
   const rt = getModalRuntime(modal);
   const sessionMessages = rt?.messages ?? messages;
   const showThinking = shouldShowThinking(rt);
@@ -2133,42 +2608,35 @@ function renderMessages(modal) {
       if (m.role === 'assistant') {
         // Las actividades son un estado temporal del turno activo. No deben
         // quedar como líneas huérfanas cuando Logi ya ha contestado.
-        const toolTrace = showThinking && m.turnId === rt?.activeTurnId
-          ? renderToolTraceHtml(idx, sessionMessages, rt?.activeTurnId)
-          : '';
+        const toolTrace = '';
         if (isLogiWelcomeGreeting(m.content || '')) return toolTrace;
         const bodyHtml = formatAssistantHtml(m.content || '', modal);
         if (!isVisibleAssistantContent(m.content || '') || !bodyHtml.trim()) return toolTrace;
         const actionsHtml = buildAssistantActionsHtml(idx, viewDeps);
         let followUpsHtml = '';
-        if (!showThinking && idx === lastVisibleAssistantIndex && !greetingOnly) {
+        if (!modal._ctx?.surface && !showThinking && idx === lastVisibleAssistantIndex && !greetingOnly) {
           const ids = getFollowUpActionIds(m.content || '', parsed);
           followUpsHtml = buildFollowUpChipsHtml(
             ids.map((id) => ({ id, label: getSuggestChipLabel(id, 'followUp') })),
             t('apexLogViewer.logi.followUpTitle')
           );
         }
-        return buildAssistantMessageHtml({ bodyHtml, toolTrace, actionsHtml, followUpsHtml }, viewDeps);
+        return buildAssistantMessageHtml({ bodyHtml, toolTrace, actionsHtml, followUpsHtml }, viewDeps) + (m.artifact ? renderLogiArtifact(m.artifact, idx, t) : '');
       }
       if (m.role === 'system') {
         return `<div class="logi-advisor-msg logi-advisor-msg--system">${escapeHtml(m.content || '')}</div>`;
       }
+      if (m.role === 'tool' && m.name === 'ask_user_questions') {
+        try {
+          const result = JSON.parse(String(m.content || '{}'));
+          const count = result.ok === true && Array.isArray(result.answers) ? result.answers.length : 0;
+          if (count > 0) return `<div class="logi-advisor-msg logi-advisor-msg--system logi-clarification-result">${escapeHtml(count === 1 ? t('logi.framework.clarify.answeredOne') : t('logi.framework.clarify.answeredMany', { count }))}</div>`;
+        } catch { /* malformed or cancelled calls are not displayed */ }
+      }
+      if (m.role === 'tool' && m.artifact) return renderLogiArtifact(m.artifact, idx, t);
       return '';
     })
     .join('');
-
-  if (greetingOnly && !showThinking) {
-    const ids = getEmptySuggestActionIds(parsed);
-    if (ids.length) {
-      mount.insertAdjacentHTML(
-        'beforeend',
-        buildEmptySuggestHtml(
-          ids.map((id) => ({ id, label: getSuggestChipLabel(id, 'empty') })),
-          t('apexLogViewer.logi.emptySuggestTitle')
-        )
-      );
-    }
-  }
 
   if (rt?.toolsSupported === false && !showThinking && sessionMessages.some((m) => m.role === 'assistant')) {
     mount.insertAdjacentHTML('beforeend', buildToolsUnsupportedNoticeHtml(viewDeps));
@@ -2185,7 +2653,7 @@ function renderMessages(modal) {
   } else {
     stopThinkingRotation();
   }
-  mount.scrollTop = mount.scrollHeight;
+  mount.scrollTop = stickToBottom ? mount.scrollHeight : previousScrollTop;
 }
 
 /**
@@ -2202,13 +2670,21 @@ function syncBusyUi(modal) {
 
   if (sendBtn) {
     sendBtn.hidden = busy;
-    sendBtn.disabled = blocked;
+    sendBtn.disabled = blocked || modelSwitching;
   }
   if (stopBtn) stopBtn.hidden = !busy;
-  if (input) input.disabled = blocked;
+  if (input) input.disabled = blocked || modelSwitching;
+  const modelTrigger = modal.querySelector('#logiAdvisorModel');
+  if (modelTrigger) modelTrigger.disabled = busy || modelSwitching;
+  for (const id of ['#logiAdvisorNewChat', '#logiAdvisorHistoryBtn']) {
+    const button = modal.querySelector(id);
+    if (button) button.disabled = busy;
+  }
+  if (busy) closeLogiModelMenu(modal);
   modal.querySelectorAll('.logi-advisor-chip').forEach((btn) => {
-    btn.disabled = blocked;
+    btn.disabled = blocked || modelSwitching;
   });
+  modal.querySelectorAll('[data-logi-msg-action="document"]').forEach((btn) => { btn.disabled = busy; });
   if (mount) mount.setAttribute('aria-busy', busy ? 'true' : 'false');
 
   renderQueuePanel(modal, getQueueDeps());
@@ -2350,14 +2826,18 @@ function isMaxIterationsResponse(modal, res) {
 /**
  * @param {string} text
  * @param {HTMLElement} modal
- * @param {{ quickActionId?: string, lineRef?: LogiLineRef, quoteRef?: LogiQuoteRef, summaryRef?: LogiSummaryRef, displayText?: string }} [opts]
+ * @param {{ quickActionId?: string, surfaceActionId?: string, inputKind?: string, lineRef?: LogiLineRef, quoteRef?: LogiQuoteRef, summaryRef?: LogiSummaryRef, displayText?: string }} [opts]
  */
 async function enqueueUserMessage(text, modal, opts = {}) {
+  if (modelSwitching) return;
   const trimmed = String(text || '').trim();
   const lineRef = normalizeLineRef(opts.lineRef);
   const quoteRef = normalizeQuoteRef(opts.quoteRef);
   const summaryRef = normalizeSummaryRef(opts.summaryRef);
   if (!trimmed && !lineRef && !quoteRef && !summaryRef) return;
+  const quickSection = modal.querySelector('#logiAdvisorQuickSection');
+  if (quickSection) quickSection.hidden = true;
+  modal.querySelector('#logiAdvisorSuggestions')?.setAttribute('aria-expanded', 'false');
 
   if (isChatBlocked()) {
     if (usageLimitReason) {
@@ -2376,6 +2856,8 @@ async function enqueueUserMessage(text, modal, opts = {}) {
   if (opts.quickActionId) {
     queueItem.quickActionId = opts.quickActionId;
   }
+  if (opts.surfaceActionId) queueItem.surfaceActionId = opts.surfaceActionId;
+  queueItem.inputKind = opts.inputKind || (opts.quickActionId ? 'contextual_action' : 'free_text');
   if (lineRef) {
     queueItem.lineRef = lineRef;
   }
@@ -2385,7 +2867,8 @@ async function enqueueUserMessage(text, modal, opts = {}) {
   if (summaryRef) {
     queueItem.summaryRef = summaryRef;
   }
-  if (trimmed && (lineRef || quoteRef || summaryRef)) {
+  if (opts.displayText) queueItem.displayText = opts.displayText;
+  else if (trimmed && (lineRef || quoteRef || summaryRef)) {
     queueItem.displayText = trimmed;
   }
   messageQueue.push(queueItem);
@@ -2438,6 +2921,8 @@ async function drainQueue(modal) {
   if (next.quickActionId) {
     userMessage.quickActionId = next.quickActionId;
   }
+  if (next.surfaceActionId) userMessage.surfaceActionId = next.surfaceActionId;
+  if (next.inputKind) userMessage.inputKind = next.inputKind;
   if (next.lineRef) {
     userMessage.lineRef = next.lineRef;
   }
@@ -2518,6 +3003,7 @@ async function cancelActiveGeneration(modal, opts = {}) {
   if (!rt.processing) return;
 
   rt.cancelRequested = true;
+  modal.dispatchEvent(new Event('sfoc-logi-approval-cancel'));
   const requestId = rt.activeRequestId;
 
   stopThinkingRotation();
@@ -2579,7 +3065,7 @@ function appendAssistantMessageForSession(text, modal, sessionKey, opts = {}) {
 
 async function onSendFromInput() {
   const modal = modalEl;
-  if (!modal) return;
+  if (!modal || modelSwitching) return;
   const input = modal.querySelector('#logiAdvisorInput');
   const text = input?.value?.trim() || '';
   const lineRef = pendingLineAttachment;
@@ -2668,8 +3154,9 @@ function getStreamScheduler(modal) {
       const mountEl = modal.querySelector('#logiAdvisorMessages');
       if (!body || !mountEl) return;
       const raw = String(body.dataset.raw || modal._logiStreamRaw || '');
+      const stickToBottom = mountEl.scrollHeight - mountEl.scrollTop - mountEl.clientHeight < 72;
       body.innerHTML = formatAssistantHtml(getVisibleAssistantContent(raw), modal);
-      mountEl.scrollTop = mountEl.scrollHeight;
+      if (stickToBottom) mountEl.scrollTop = mountEl.scrollHeight;
     }
   });
   return modal._logiStreamScheduler;
@@ -2684,6 +3171,29 @@ function clearStreamBubble(modal) {
   modal?.querySelector('.logi-advisor-msg--streaming')?.remove();
 }
 
+/** Local editor edits must still target the buffer and permission current at turn start. */
+async function canApplyLogiTurn(modal, sessionKey, turnId, ctx) {
+  const isCurrent = () => {
+    if (modal.hidden || modal._sessionKey !== sessionKey || modal._ctx?.surface !== ctx.surface || !shouldApplyTurnResult(sessionKey, turnId)) return false;
+    try {
+      if (typeof ctx.surface?.getOrgId === 'function' && String(ctx.surface.getOrgId() || '') !== String(ctx.payload?.orgId || '')) return false;
+      if (typeof ctx.surface?.getApplyTarget === 'function') {
+        if (!ctx._logiApplyTarget) return false;
+        return JSON.stringify(ctx.surface.getApplyTarget()) === ctx._logiApplyTarget;
+      }
+      return true;
+    } catch { return false; }
+  };
+  return isCurrent() && await isLogiAccessAllowed('edit') && isCurrent();
+}
+
+function showLogiUndoForSurface(modal, surface, actionId) {
+  if (typeof surface?.onUndo !== 'function') return;
+  modal._pendingUndo = { surface, actionId };
+  const button = modal.querySelector('#logiAdvisorUndo');
+  if (button) button.hidden = false;
+}
+
 /**
  * @param {HTMLElement} modal
  * @param {string} sessionKey
@@ -2692,14 +3202,53 @@ function clearStreamBubble(modal) {
  */
 async function runChatTurn(modal, sessionKey, requestId, turnId) {
   const rt = getRuntime(sessionKey);
-  const ctx =
+  const currentCtx =
     sessionKey === modal._sessionKey ? modal._ctx || {} : rt.lastCtx || modal._ctx || {};
+  const ctx = { ...currentCtx };
+  if (typeof ctx.surface?.getApplyTarget === 'function') {
+    try { const target = ctx.surface.getApplyTarget(); ctx._logiApplyTarget = target ? JSON.stringify(target) : ''; }
+    catch { ctx._logiApplyTarget = ''; }
+  }
   const parsed = ctx.getParsed?.();
   const raw = ctx.getRawContent?.() || '';
   const payload = ctx.payload || {};
   const lang = getPromptLang(rt.messages);
 
   const initialContext = buildLogContextForModal(modal, parsed, payload, sessionKey);
+  const currentContext = buildCurrentLogContext(modal, parsed, payload, sessionKey);
+  rt.contextSnapshots.push({ turnId, capturedAt: Date.now(), context: redactLogiSurfaceContext(currentContext) });
+  await persistRuntime(sessionKey);
+  if (rt.meta?.baseKey) await setActiveLogiSession(rt.meta.baseKey, sessionKey);
+  if (!shouldApplyTurnResult(sessionKey, turnId)) return;
+  const lastUser = [...rt.messages].reverse().find((m) => m.role === 'user');
+  const surface = ctx.surface;
+
+  // A short "do it" after one Apex block authorizes inserting that block locally,
+  // never running it in Salesforce. This does not depend on model tool support.
+  let activeFile = '';
+  try { activeFile = JSON.parse(ctx._logiApplyTarget || '{}').file || ''; } catch { /* unavailable */ }
+  const previousCode = ctx._historyOnly ? '' : surface?.id === 'logi.anonymous-apex' ? resolvePreviousApexEdit(rt.messages)
+    : LOGI_LOCAL_EDITOR_SURFACES.includes(surface?.id) ? resolvePreviousEditorEdit(rt.messages, activeFile) : '';
+  const editActionId = surface?.id === 'logi.anonymous-apex' ? 'draft_script' : 'edit_current_buffer';
+  if (previousCode && typeof surface?.onApply === 'function') {
+    const canProceed = () => canApplyLogiTurn(modal, sessionKey, turnId, ctx);
+    let applied = false;
+    if (await canProceed()) {
+      try { applied = await surface.onApply({ markdown: previousCode }, { actionId: editActionId, payload: previousCode, source: 'chat', canProceed }) === true; } catch { applied = false; }
+    }
+    if (!shouldApplyTurnResult(sessionKey, turnId)) return;
+    if (applied) showLogiUndoForSurface(modal, surface, editActionId);
+    appendAssistantMessageForSession(tForLang(lang, applied ? 'logi.framework.chat.localApplied' : 'logi.framework.chat.localApplyUnavailable'), modal, sessionKey, { skipPersist: true });
+    const statusMessage = rt.messages.at(-1);
+    if (statusMessage?.role === 'assistant') statusMessage.localEditStatus = applied ? 'applied' : 'not_applied';
+    trackLogiUi('apply_to_editor', { sfoc_surface: surface.id, sfoc_tool_id: surface.toolId, sfoc_action_id: editActionId, sfoc_tool_ok: applied });
+    finishTurnUi(sessionKey, turnId, modal);
+    await persistRuntime(sessionKey);
+    return;
+  }
+
+  const surfaceAccess = ctx._historyOnly ? { known: true, edit: false, navigate: false, execute: false, compare: false }
+    : await getLogiTurnAccess({ surfaceId: surface?.id, orgId: payload.orgId, canApply: typeof surface?.onApply === 'function' });
 
   const chatPayload = {
     requestId,
@@ -2712,15 +3261,47 @@ async function runChatTurn(modal, sessionKey, requestId, turnId) {
     logId: payload.logId || '',
     logiLanguage: lang,
     isNewChat: rt.isNewChat,
+    surfaceId: payload.surfaceId || surface?.id || '',
+    toolId: payload.toolId || surface?.toolId || '',
+    entryActionId: lastUser?.surfaceActionId || '',
+    inputKind: lastUser?.inputKind || 'free_text',
+    contextRevision: payload.contextRevision || 0,
+    surfaceCanApply: surfaceAccess.edit,
+    surfaceAccess,
+    historyReadOnly: ctx._historyOnly === true,
     ...buildChatMessageExtras()
   };
+  if (!shouldApplyTurnResult(sessionKey, turnId)) return;
 
-  const res = await requestLogiChat(chatPayload, {
+  let res = await requestLogiChat(chatPayload, {
     onDelta: (text) => {
       if (!shouldApplyTurnResult(sessionKey, turnId)) return;
       appendStreamDelta(modal, sessionKey, text);
     }
   });
+  if (res?.ok && chatPayload.isNewChat) {
+    rt.isNewChat = false;
+    if (Number.isFinite(Number(res.iteration))) rt.iteration = Math.max(rt.iteration, Math.floor(Number(res.iteration)));
+    if (boundSessionKey === sessionKey) bindSession(sessionKey);
+  }
+  // If edit access was granted during this request, the model saw an obsolete
+  // tool set. Reconsider once under the same chat/iteration reservation.
+  if (res?.ok && !ctx._historyOnly && !chatPayload.surfaceCanApply && res.toolsSupported !== false &&
+      !res.pendingOrgQuery && !(res.localToolCalls || []).length &&
+      isLogiEditRequested(lastUser?.displayText || lastUser?.content || '') && shouldApplyTurnResult(sessionKey, turnId)) {
+    const updatedAccess = await getLogiTurnAccess({ surfaceId: surface?.id, orgId: payload.orgId, canApply: typeof surface?.onApply === 'function' });
+    if (updatedAccess.edit && shouldApplyTurnResult(sessionKey, turnId)) {
+      clearStreamBubble(modal);
+      res = await requestLogiChat({ ...chatPayload, isNewChat: false, skipIterationReserve: true, surfaceCanApply: true, surfaceAccess: updatedAccess }, {
+        onDelta: (text) => { if (shouldApplyTurnResult(sessionKey, turnId)) appendStreamDelta(modal, sessionKey, text); }
+      });
+    }
+  }
+  if (chatPayload.isNewChat) {
+    void bg({ type: 'aiAdvisor:checkUsageLimits' }).then((usageRes) => {
+      if (modal._sessionKey === sessionKey) applyUsageHint(modal, usageRes);
+    }).catch(() => {});
+  }
   clearStreamBubble(modal);
   if (!shouldApplyTurnResult(sessionKey, turnId)) return;
 
@@ -2783,21 +3364,67 @@ async function processLlmResponse(res, modal, sessionKey, ctx, parsed, raw, payl
 
   const rt = getRuntime(sessionKey);
 
-  const visibleContent = getVisibleAssistantContent(res.content || '');
+  let visibleContent = getVisibleAssistantContent(res.content || '');
+  const lastUser = [...rt.messages].reverse().find((item) => item.role === 'user');
+  const userRequest = String(lastUser?.surfaceActionId ? lastUser.content : lastUser?.displayText || lastUser?.content || '');
+  let fallbackCode = '';
+  const fallbackActionId = ctx.surface?.id === 'logi.anonymous-apex' ? 'draft_script' : 'edit_current_buffer';
+  if (!ctx._historyOnly && res.toolsSupported === false && modal._sessionKey === sessionKey) {
+    if (ctx.surface?.id === 'logi.anonymous-apex' && isLogiEditRequested(userRequest)) fallbackCode = extractSingleApexBlock(visibleContent);
+    else if (['logi.code-edit', 'logi.code-edit-lightning'].includes(ctx.surface?.id) && isCurrentEditorEditRequested(userRequest)) {
+      let fileName = '';
+      try { fileName = JSON.parse(ctx._logiApplyTarget || '{}').file || ''; } catch { /* unavailable */ }
+      const explicitFullReplacement = /\b(?:todo el archivo|archivo completo|entire file|whole file|full file)\b/i.test(userRequest);
+      fallbackCode = extractCompleteEditorBlock(visibleContent, fileName, { explicitFullReplacement });
+    }
+  }
+  let fallbackApplied = null;
+  if (fallbackCode && typeof ctx.surface?.onApply === 'function') {
+    const canProceed = () => canApplyLogiTurn(modal, sessionKey, turnId, ctx);
+    try {
+      const applied = await canProceed() && await ctx.surface.onApply({ markdown: fallbackCode }, { actionId: fallbackActionId, payload: fallbackCode, source: 'chat', canProceed }) === true;
+      fallbackApplied = applied;
+      if (applied && modal._sessionKey === sessionKey && shouldApplyTurnResult(sessionKey, turnId)) {
+        showLogiUndoForSurface(modal, ctx.surface, fallbackActionId);
+        trackLogiUi('apply_to_editor', { sfoc_surface: ctx.surface.id, sfoc_tool_id: ctx.surface.toolId, sfoc_action_id: fallbackActionId, sfoc_tool_ok: true });
+      }
+    } catch {
+      fallbackApplied = false;
+      trackLogiUi('apply_to_editor', { sfoc_surface: ctx.surface.id, sfoc_tool_id: ctx.surface.toolId, sfoc_action_id: fallbackActionId, sfoc_tool_ok: false });
+    }
+  }
+  if (fallbackApplied === true) visibleContent = reconcileAppliedEditorMessage(visibleContent);
   if (visibleContent) {
     rt.messages.push({ role: 'assistant', content: visibleContent });
     await persistRuntime(sessionKey);
     refreshUiIfBound(modal, sessionKey);
   }
+  if (fallbackApplied !== null && shouldApplyTurnResult(sessionKey, turnId)) {
+    appendAssistantMessageForSession(tForLang(lang, fallbackApplied ? 'logi.framework.chat.localApplied' : 'logi.framework.chat.localApplyUnavailable'), modal, sessionKey, { skipPersist: true });
+    const statusMessage = rt.messages.at(-1);
+    if (statusMessage?.role === 'assistant') statusMessage.localEditStatus = fallbackApplied ? 'applied' : 'not_applied';
+  }
 
   if (!shouldApplyTurnResult(sessionKey, turnId)) return;
 
-  const localCalls = res.localToolCalls || [];
-  for (const { tc, name, args, toolResult } of executeLocalToolCalls(localCalls, {
-    raw,
-    parsed,
-    lang
-  })) {
+  const requestedCalls = res.localToolCalls || [];
+  // Clarification takes precedence over any concurrent action suggested by the
+  // model: wait for the user's answers before considering a subsequent action.
+  const clarificationCall = requestedCalls.find((call) => call?.function?.name === 'ask_user_questions');
+  const localCalls = clarificationCall ? [clarificationCall] : requestedCalls;
+  for (const tc of localCalls) {
+    const contextual = await executeContextualToolCall(tc, modal, sessionKey, ctx);
+    if (!shouldApplyTurnResult(sessionKey, turnId)) return;
+    if (contextual?.interrupted) { finishTurnUi(sessionKey, turnId, modal); return; }
+    if (tc?.function?.name === 'ask_user_questions' && (modal.hidden || modal._sessionKey !== sessionKey)) {
+      finishTurnUi(sessionKey, turnId, modal);
+      return;
+    }
+    const fallback = contextual || (ctx._historyOnly
+      ? { name: tc?.function?.name || 'unavailable', args: {}, toolResult: JSON.stringify({ ok: false, error: 'historical_context_only' }) }
+      : executeLocalToolCalls([tc], { raw, parsed, lang })[0]);
+    if (!fallback) continue;
+    const { name, args, toolResult, artifact } = fallback;
     rt.messages.push({
       role: 'assistant',
       content: '',
@@ -2809,8 +3436,14 @@ async function processLlmResponse(res, modal, sessionKey, ctx, parsed, raw, payl
       tool_call_id: tc.id,
       name,
       content: toolResult,
+      ...(artifact ? { artifact } : {}),
       turnId
     });
+    if (name === 'apply_active_tool_change') {
+      let success = false;
+      try { success = JSON.parse(toolResult)?.ok === true; } catch { /* fail closed */ }
+      rt.messages.push({ role: 'system', content: tForLang(lang, success ? 'logi.framework.chat.localChangeApplied' : 'logi.framework.chat.localChangeUnavailable'), turnId });
+    }
 
     rt.thinkingMode = 'tools';
     rt.thinkingStatus = t('apexLogViewer.logi.thinkingTools');
@@ -2820,17 +3453,28 @@ async function processLlmResponse(res, modal, sessionKey, ctx, parsed, raw, payl
 
     if (!shouldApplyTurnResult(sessionKey, turnId)) return;
 
+    const surfaceAccess = ctx._historyOnly ? { known: true, edit: false, navigate: false, execute: false, compare: false }
+      : await getLogiTurnAccess({ surfaceId: ctx.surface?.id, orgId: payload.orgId, canApply: typeof ctx.surface?.onApply === 'function' });
+    if (!shouldApplyTurnResult(sessionKey, turnId)) return;
     const followUp = await bg({
       type: 'aiAdvisor:chat',
       requestId,
       sessionKey,
       messages: rt.messages,
-    initialContext: buildLogContextForModal(modal, parsed, payload, sessionKey),
+      initialContext: buildLogContextForModal(modal, parsed, payload, sessionKey),
       orgId: payload.orgId || '',
       logId: payload.logId || '',
       lang,
       isNewChat: false,
       skipIterationReserve: true,
+      surfaceId: payload.surfaceId || ctx.surface?.id || '',
+      toolId: payload.toolId || ctx.surface?.toolId || '',
+      entryActionId: [...rt.messages].reverse().find((item) => item.role === 'user')?.surfaceActionId || '',
+      inputKind: [...rt.messages].reverse().find((item) => item.role === 'user')?.inputKind || 'free_text',
+      contextRevision: payload.contextRevision || 0,
+      surfaceCanApply: surfaceAccess.edit,
+      surfaceAccess,
+      historyReadOnly: ctx._historyOnly === true,
       ...buildChatMessageExtras()
     });
     if (Number.isFinite(Number(followUp?.iteration))) {
@@ -2865,7 +3509,7 @@ async function processLlmResponse(res, modal, sessionKey, ctx, parsed, raw, payl
     if (!res.pendingOrgQuery) return;
   }
 
-  if (res.pendingOrgQuery) {
+  if (res.pendingOrgQuery && !ctx._historyOnly) {
     await runPendingOrgQueryFlow(
       modal,
       sessionKey,
@@ -2884,7 +3528,270 @@ async function processLlmResponse(res, modal, sessionKey, ctx, parsed, raw, payl
 
   emitChatTurnSuccess(sessionKey, payload);
   finishTurnUi(sessionKey, turnId, modal);
+  const pendingNavigation = rt.pendingNavigation;
+  rt.pendingNavigation = null;
+  if (pendingNavigation?.turnId === turnId && modal._sessionKey === sessionKey && !modal.hidden && !rt.cancelRequested) {
+    const target = getLogiSurface(pendingNavigation.surfaceId);
+    const navigation = await import('../../ui/appModeNav.js');
+    const mode = target && navigation.toolToMode(target.toolId);
+    if (mode && navigation.getVisibleToolsForMode(mode).includes(target.toolId) &&
+        await isLogiSurfaceAvailable(target.id) && await isLogiAccessAllowed('navigate') && modal._sessionKey === sessionKey && !modal.hidden && !rt.cancelRequested && !rt.processing) {
+      await navigation.navigateToModeAndTool(mode, target.toolId, { userInitiated: true });
+    }
+  }
 }
+
+async function executeContextualToolCall(tc, modal, sessionKey, ctx) {
+  const name = String(tc?.function?.name || '');
+  if (!['ask_user_questions', 'inspect_active_tool', 'inspect_related_diagnostic', 'open_product_tool', 'run_selected_comparison', 'apply_active_tool_change', 'request_current_execution', 'prepare_logi_result'].includes(name)) return null;
+  let args = {};
+  try { args = JSON.parse(tc?.function?.arguments || '{}'); } catch { args = {}; }
+  const surface = ctx?.surface;
+  if (ctx?._historyOnly && !['ask_user_questions', 'prepare_logi_result'].includes(name)) {
+    return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, error: 'historical_context_only', guidance: 'This is saved historical context. Ask the user to reopen the original item before inspecting current data or performing actions.' }) };
+  }
+  if (name === 'prepare_logi_result') {
+    const rt = getRuntime(sessionKey);
+    const lastUser = [...rt.messages].reverse().find((item) => item.role === 'user');
+    const artifact = normalizeLogiArtifact(args);
+    if (!artifact || modal.hidden || modal._sessionKey !== sessionKey || !isLogiArtifactRequested(lastUser, artifact.kind)) {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, error: 'invalid_or_unrequested_result' }) };
+    }
+    if (rt.messages.filter((item) => item.artifact).length >= MAX_LOGI_ARTIFACTS_PER_SESSION) {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, error: 'result_limit', guidance: 'Explain that this conversation has reached its local result limit and ask the user to start a new conversation.' }) };
+    }
+    if (artifact.kind === 'chart' || artifact.kind === 'diagram') {
+      const sourceContext = { ...buildLogContextForModal(modal, ctx.getParsed?.(), ctx.payload || {}, sessionKey) };
+      delete sourceContext.resumeSummary;
+      const sources = [sourceContext];
+      for (const message of rt.messages) {
+        if (message.role === 'user' && !message.surfaceActionId && !message.quickActionId) sources.push(String(message.displayText || message.content || ''));
+        if (message.role === 'tool' && ['inspect_active_tool', 'inspect_related_diagnostic', 'fetch_log_lines', 'fetch_parsed_section', 'search_log', 'get_stack_around', 'get_hotspots'].includes(message.name)) {
+          try {
+            const result = JSON.parse(String(message.content || '{}'));
+            const contextual = ['inspect_active_tool', 'inspect_related_diagnostic'].includes(message.name);
+            if (contextual ? result.ok === true : result && !result.error) sources.push(result);
+          } catch { /* ignore malformed results */ }
+        }
+      }
+      const verified = artifact.kind === 'chart' ? chartHasEvidence(artifact, sources) : diagramHasEvidence(artifact, sources);
+      if (!verified) return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, error: 'visualization_evidence_missing', guidance: 'Do not invent values or relationships; ask the user to load or provide the underlying data.' }) };
+    }
+    return { tc, name, args: {}, artifact, toolResult: JSON.stringify({ ok: true, result: 'preview_ready', guidance: 'Tell the user the preview is ready; downloading requires their click.' }) };
+  }
+  if (name === 'ask_user_questions') {
+    const questions = normalizeLogiClarificationQuestions(args.questions);
+    if (!questions || modal._sessionKey !== sessionKey || modal.hidden) {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, error: 'invalid_or_unavailable_questions' }) };
+    }
+    const rt = getRuntime(sessionKey);
+    const turnId = rt.activeTurnId;
+    if (!canAskLogiClarification(rt.messages, turnId)) {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, error: 'clarification_limit', guidance: 'Do not ask again this turn. Explain what remains uncertain and provide safe next steps.' }) };
+    }
+    clearTurnTimeout(sessionKey);
+    rt.thinkingStatus = t('logi.framework.clarify.waiting');
+    rt.thinkingReason = '';
+    refreshUiIfBound(modal, sessionKey);
+    stopThinkingRotation();
+    let interrupted = false;
+    const answers = await showLogiClarification({ questions, mount: modal.querySelector('#logiAdvisorApproval'), root: modal, t, escapeHtml, onInterrupt: () => { interrupted = true; } });
+    if (!interrupted && shouldApplyTurnResult(sessionKey, turnId) && modal._sessionKey === sessionKey && !modal.hidden) {
+      startTurnTimeout(sessionKey, turnId, modal, LOGI_TURN_TIMEOUT_MS);
+    }
+    return { tc, name, args: {}, interrupted, toolResult: JSON.stringify(answers ? { ok: true, answers } : { ok: false, error: 'user_cancelled' }) };
+  }
+  if (name === 'run_selected_comparison') {
+    const rt = getRuntime(sessionKey);
+    const lastUser = [...rt.messages].reverse().find((item) => item.role === 'user');
+    const turnId = rt.activeTurnId;
+    const isCurrent = () => modal._sessionKey === sessionKey && !modal.hidden &&
+      surface?.id === 'logi.metadata-type-compare' && surface.getOrgId?.() === ctx.payload.orgId &&
+      shouldApplyTurnResult(sessionKey, turnId);
+    const canProceed = async () => isCurrent() && await isLogiSurfaceAvailable(surface.id) &&
+      await isLogiAccessAllowed('compare', String(ctx.payload.orgId || '')) && isCurrent();
+    if (!isLogiComparisonRequested(lastUser) || !(await canProceed())) {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, reason: 'COMPARISON_NOT_AUTHORIZED' }) };
+    }
+    try {
+      const { runMetadataTypeComparisonForLogi } = await import('../../ui/metadataTypeComparePanel.js');
+      const result = await runMetadataTypeComparisonForLogi({ canProceed });
+      trackLogiUi('tool_call', { sfoc_surface: surface.id, sfoc_tool_id: surface.toolId, sfoc_internal_tool: name, sfoc_tool_ok: result.ok });
+      return { tc, name, args: {}, toolResult: JSON.stringify(result) };
+    } catch {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, reason: 'COMPARISON_FAILED' }) };
+    }
+  }
+  if (name === 'open_product_tool') {
+    const target = getLogiSurface(String(args.surface_id || ''));
+    const rt = getRuntime(sessionKey);
+    const turnId = rt.activeTurnId;
+    const lastUser = [...rt.messages].reverse().find((item) => item.role === 'user');
+    if (!target || target.id === 'logi.home' || target.id === surface?.id || modal._sessionKey !== sessionKey || modal.hidden ||
+        !(await isLogiAccessAllowed('navigate')) ||
+        !isLogiNavigationRequested(lastUser, target.id, target.toolId) || !(await isLogiSurfaceAvailable(target.id)) || modal._sessionKey !== sessionKey || !shouldApplyTurnResult(sessionKey, turnId)) {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, error: 'navigation_not_authorized' }) };
+    }
+    const navigation = await import('../../ui/appModeNav.js');
+    const mode = navigation.toolToMode(target.toolId);
+    if (!mode || !navigation.getVisibleToolsForMode(mode).includes(target.toolId) || modal._sessionKey !== sessionKey || !shouldApplyTurnResult(sessionKey, turnId)) {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, error: 'tool_not_available' }) };
+    }
+    rt.pendingNavigation = { surfaceId: target.id, turnId: rt.activeTurnId };
+    return { tc, name, args: {}, toolResult: JSON.stringify({ ok: true, queued: true, navigated: false, guidance: 'Navigation is queued until the response ends; it does not execute the destination tool.' }) };
+  }
+  if (name === 'inspect_related_diagnostic') {
+    const targetId = String(args.surface_id || '');
+    const actionId = String(args.action_id || '');
+    const target = getLogiSurface(targetId);
+    const orgId = String(ctx?.payload?.orgId || '');
+    const result = await readRelatedLogiDiagnostic({
+      source: surface, target, actionId, orgId, sessionKey,
+      isCurrent: () => modal._sessionKey === sessionKey && !modal.hidden,
+      isAvailable: isLogiSurfaceAvailable, readContext: readSurfaceContextForChat
+    });
+    trackLogiUi('tool_call', { sfoc_surface: surface?.id, sfoc_tool_id: surface?.toolId, sfoc_internal_tool: name, sfoc_tool_ok: result.ok });
+    if (!result.ok && result.error !== 'context_changed') {
+      const hint = result.hintKey ? tForLang('en', result.hintKey) : '';
+      result.guidance = hint && hint !== result.hintKey ? hint : 'Open the relevant tool in the extension and load its results first.';
+      delete result.hintKey;
+    }
+    return { tc, name, args: {}, toolResult: JSON.stringify(result) };
+  }
+  if (name === 'request_current_execution') {
+    const lastUser = [...getRuntime(sessionKey).messages].reverse().find((item) => item.role === 'user');
+    const asksToRun = isLogiExecutionRequested(lastUser);
+    if (modal._sessionKey !== sessionKey || !asksToRun || !['logi.anonymous-apex', 'logi.apex-tests'].includes(surface?.id)) {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, error: 'execution_not_requested' }) };
+    }
+    const risk = logiExecutionRisk(surface.id);
+    const orgId = String(ctx?.payload?.orgId || '');
+    if (!orgId || !risk || !(await isLogiAccessAllowed(risk, orgId))) {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, reason: 'EXECUTION_PERMISSION_DISABLED', guidance: `Ask the user to enable ${risk} execution permission in the Logi access menu for this organization.` }) };
+    }
+    try {
+      const readOnlyKey = 'sfocOrgReadOnlyById';
+      const turnId = getRuntime(sessionKey).activeTurnId;
+      const canProceed = async (orgIds) => {
+        const [permissions, allowed] = await Promise.all([chrome.storage.local.get(readOnlyKey), isLogiAccessAllowed(risk, orgId)]);
+        return modal._sessionKey === sessionKey && !modal.hidden &&
+          shouldApplyTurnResult(sessionKey, turnId) &&
+          allowed && surface.getOrgId?.() === ctx.payload.orgId &&
+          orgIds.length === 1 && orgIds[0] === ctx.payload.orgId &&
+          !permissions?.[readOnlyKey]?.[orgIds[0]];
+      };
+      if (!(await canProceed([ctx.payload.orgId]))) {
+        return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, reason: 'READ_ONLY_OR_CONTEXT_CHANGED' }) };
+      }
+      const autoField = risk === 'red' ? 'autoRed' : 'autoWarning';
+      const canSkipConfirmation = async (orgIds) => await isLogiAccessAllowed(autoField, orgId) && await canProceed(orgIds);
+      const confirmAction = async (action) => {
+        if (!(await canProceed([action.orgId]))) return false;
+        const context = resolveSfocOrgConfirmationContext(action.orgId);
+        const expectedSandbox = context.org?.isSandbox;
+        return showLogiExecutionApproval({
+          mount: modal.querySelector('#logiAdvisorApproval'), root: modal, context, action, risk, t, escapeHtml,
+          isStillValid: async () => {
+            if (!(await canProceed([action.orgId]))) return false;
+            const current = resolveSfocOrgConfirmationContext(action.orgId);
+            return current.id === context.id && current.label === context.label &&
+              current.org?.isSandbox === expectedSandbox;
+          }
+        });
+      };
+      const result = surface.id === 'logi.anonymous-apex'
+        ? await (await import('../../ui/anonymousApexPanel.js')).runAnonymousApex({ canProceed, canSkipConfirmation, confirmAction })
+        : await (await import('../../ui/apexTestsPanel.js')).runSelectedApexTestsForLogi({ canProceed, canSkipConfirmation, confirmAction });
+      const ok = result?.ok === true;
+      trackLogiUi('tool_call', { sfoc_surface: surface.id, sfoc_tool_id: surface.toolId, sfoc_internal_tool: name, sfoc_tool_ok: ok });
+      const safeResult = result?.ok
+        ? { ok: true, ...(result.jobId ? { jobId: result.jobId } : {}), ...(result.results ? { results: result.results.map(({ compiled, success }) => ({ compiled, success })) } : {}) }
+        : { ok: false, reason: result?.reason || 'NOT_STARTED' };
+      return { tc, name, args: {}, toolResult: JSON.stringify(safeResult) };
+    } catch {
+      return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, reason: 'EXECUTION_FAILED' }) };
+    }
+  }
+  const actionId = String(args.action_id || '');
+  const isEditorBufferAction = actionId === 'edit_current_buffer' && LOGI_LOCAL_EDITOR_SURFACES.includes(surface?.id);
+  const allowed = Boolean(modal._sessionKey === sessionKey && surface?.id && (surface.actionIds?.includes(actionId) || isEditorBufferAction));
+  if (!allowed) {
+    return { tc, name, args, toolResult: JSON.stringify({ ok: false, error: 'unsupported_capability' }) };
+  }
+  if (name === 'inspect_active_tool') {
+    try {
+      const prepared = await readSurfaceContextForChat(surface, actionId, {
+        requestRecordData: true,
+        sessionKey
+      });
+      if (modal._sessionKey !== sessionKey) {
+        return { tc, name, args, toolResult: JSON.stringify({ ok: false, error: 'context_changed' }) };
+      }
+      modal._ctx.surfaceContext = {
+        surface: { id: surface.id, toolId: surface.toolId, actionId },
+        context: prepared.context,
+        contextMeta: prepared.meta
+      };
+      trackLogiUi('tool_call', {
+        sfoc_surface: surface.id,
+        sfoc_tool_id: surface.toolId,
+        sfoc_action_id: actionId,
+        sfoc_internal_tool: 'inspect_active_tool',
+        sfoc_tool_ok: true
+      });
+      return { tc, name, args, toolResult: JSON.stringify({ ok: true, ...prepared }) };
+    } catch (error) {
+      trackLogiUi('tool_call', {
+        sfoc_surface: surface.id,
+        sfoc_tool_id: surface.toolId,
+        sfoc_action_id: actionId,
+        sfoc_internal_tool: 'inspect_active_tool',
+        sfoc_tool_ok: false,
+        sfoc_error_code: 'CONTEXT_ERROR'
+      });
+      const missing = String(error?.message || '') === 'LOGI_NO_CONTEXT';
+      const hintKey = String(error?.hintKey || '');
+      const hint = hintKey ? tForLang('en', hintKey) : '';
+      return { tc, name, args, toolResult: JSON.stringify(missing
+        ? { ok: false, error: 'context_unavailable', guidance: hint && hint !== hintKey ? hint : 'The required tool results are not available. Explain how to prepare or run the active tool.' }
+        : { ok: false, error: 'context_read_failed' }) };
+    }
+  }
+
+  const payloadText = typeof args.payload === 'string' && args.payload.length <= 100_000 ? args.payload.trim() : '';
+  const lastUser = [...getRuntime(sessionKey).messages].reverse().find((message) => message.role === 'user');
+  const userText = String(lastUser?.surfaceActionId ? lastUser.content : lastUser?.displayText || lastUser?.content || '').trim();
+  const explicitEdit = isLogiEditRequested(userText) || (LOGI_LOCAL_EDITOR_SURFACES.includes(surface.id) && isLogiEditFollowUp(getRuntime(sessionKey).messages));
+  const turnId = getRuntime(sessionKey).activeTurnId;
+  const prompt = getLogiPrompt(surface.id, actionId);
+  if (!payloadText || !explicitEdit || (!isEditorBufferAction && prompt?.mode !== 'assist') || typeof surface.onApply !== 'function' ||
+      !(await canApplyLogiTurn(modal, sessionKey, turnId, ctx))) {
+    return { tc, name, args: {}, toolResult: JSON.stringify({ ok: false, error: 'apply_not_allowed', guidance: 'The edit was not applied. The request, current permission, organization, editor or its content may have changed; explain the actual failure and ask the user to check the editor or Logi access.' }) };
+  }
+  try {
+    const canProceed = () => canApplyLogiTurn(modal, sessionKey, turnId, ctx);
+    const applied = await surface.onApply({ markdown: payloadText }, { actionId, payload: payloadText, source: 'chat', canProceed });
+    if (applied === false) throw new Error('APPLY_REJECTED');
+    trackLogiUi('apply_to_editor', {
+      sfoc_surface: surface.id,
+      sfoc_tool_id: surface.toolId,
+      sfoc_action_id: actionId,
+      sfoc_tool_ok: true
+    });
+    showLogiUndoForSurface(modal, surface, actionId);
+    return { tc, name, args, toolResult: JSON.stringify({ ok: true, appliedToLocalEditor: true, executed: false }) };
+  } catch (error) {
+    trackLogiUi('apply_to_editor', {
+      sfoc_surface: surface.id,
+      sfoc_tool_id: surface.toolId,
+      sfoc_action_id: actionId,
+      sfoc_tool_ok: false,
+      sfoc_error_code: 'APPLY_ERROR'
+    });
+    return { tc, name, args, toolResult: JSON.stringify({ ok: false, error: String(error?.message || error).slice(0, 80) }) };
+  }
+}
+
 
 /**
  * @param {object} [res]
@@ -2929,7 +3836,8 @@ function getLogiSettingsUrl() {
  * @param {object} payload
  * @param {string} sessionKey
  */
-function buildLogContextForModal(modal, parsed, payload, sessionKey) {
+function buildCurrentLogContext(modal, parsed, payload, sessionKey) {
+  if (modal?._ctx?._historyOnly) return modal._ctx._historyContext || {};
   const base = buildInitialLogContext(parsed, {
     orgId: payload.orgId,
     logId: payload.logId,
@@ -2938,7 +3846,12 @@ function buildLogContextForModal(modal, parsed, payload, sessionKey) {
   const rt = getRuntime(sessionKey);
   const summary = typeof rt.resumeSummary === 'string' ? rt.resumeSummary.trim() : '';
   const comparison = modal?._ctx?.getComparisonContext?.();
-  const withComparison = comparison && typeof comparison === 'object' ? { ...base, ...comparison } : base;
+  const liveSurface = modal?._ctx?.surfaceContext;
+  const withComparison = {
+    ...base,
+    ...(comparison && typeof comparison === 'object' ? comparison : {}),
+    ...(liveSurface && typeof liveSurface === 'object' ? liveSurface : {})
+  };
   if (!summary || !rt.isNewChat) return withComparison;
   const lang = getPromptLang(rt.messages);
   // Model-facing header: follows the chat language and lives in the i18n catalogue.
@@ -2946,12 +3859,31 @@ function buildLogContextForModal(modal, parsed, payload, sessionKey) {
   return { ...withComparison, resumeSummary: `${header}\n${summary}` };
 }
 
+/** Keep all snapshots locally; send as many recent historical snapshots as fit the transport budget. */
+function buildLogContextForModal(modal, parsed, payload, sessionKey) {
+  const current = buildCurrentLogContext(modal, parsed, payload, sessionKey);
+  const snapshots = getRuntime(sessionKey).contextSnapshots || [];
+  if (!snapshots.length) return current;
+  const retained = [];
+  let room = Math.max(0, 32000 - JSON.stringify(current).length);
+  for (let index = snapshots.length - 1; index >= 0; index -= 1) {
+    const snapshot = snapshots[index];
+    const item = { capturedAt: snapshot.capturedAt, context: snapshot.context };
+    const size = JSON.stringify(item).length + 4;
+    if (size > room) break;
+    retained.unshift(item);
+    room -= size;
+  }
+  return { ...current, logi_previous_contexts: retained, logi_history_omitted: snapshots.length - retained.length };
+}
+
 /**
  * @param {HTMLElement} modal
  * @param {string} actionId
  */
 async function runQuickAction(modal, actionId) {
-  const lang = getPromptLang();
+  if (modal?._ctx?._historyOnly) { showToast(t('logi.framework.history.archived'), 'info'); return; }
+  const lang = isLogiCustomQuickActionId(actionId) ? getPromptLang() : 'en';
   const prompt = quickActionUserMessage(actionId, lang, customQuickActionPrompts);
   await enqueueUserMessage(prompt, modal, { quickActionId: actionId });
 }

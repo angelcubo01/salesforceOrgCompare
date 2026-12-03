@@ -23,25 +23,43 @@ import {
   onLogiSurfaceRegistryChange,
   registerLogiSurface
 } from '../../shared/logi/logiSurfaces.js';
-import { isLogiAvailable, isLogiSurfaceAvailable, onLogiGateChange } from '../../shared/logi/logiGate.js';
+import { isLogiAvailable, isLogiEntryVisible, isLogiSurfaceAvailable, onLogiGateChange } from '../../shared/logi/logiGate.js';
 import { pickActiveSurface } from './logiSurfaceLogic.js';
 import {
-  buildSurfaceEntry,
-  cancelSurfaceAction,
-  closeOpenLogiMenu,
-  installLogiMenuOutsideClick,
   openChatFor
 } from './logiSurfaceRuntime.js';
 import { registerWave1Surfaces } from './logiSurfaces/wave1.js';
 import { registerWave2Surfaces } from './logiSurfaces/wave2.js';
 import { registerWave3Surfaces } from './logiSurfaces/wave3.js';
+import { MARKETING_CAPABILITIES, MARKETING_STEPS } from '../workbench/landingContentRegistry.js';
+
+const HOME_SURFACE_ID = 'logi.home';
+const HOME_SURFACE = {
+  id: HOME_SURFACE_ID,
+  toolId: 'Home',
+  panelId: 'workbenchHome',
+  dataClass: 'metadata',
+  actionIds: ['discover_tools', 'compare_orgs', 'debug_and_tests', 'security_and_permissions'],
+  getMount: () => null,
+  getOrgId: () => null,
+  getContext: () => ({
+    application: 'Salesforce Org Compare',
+    features: MARKETING_CAPABILITIES.map(({ titleKey, descriptionKey, toolIds }) => ({
+      title: t(titleKey),
+      description: t(descriptionKey),
+      tools: toolIds
+    })),
+    gettingStarted: MARKETING_STEPS.map(({ titleKey, descriptionKey }) => ({
+      title: t(titleKey), description: t(descriptionKey)
+    }))
+  })
+};
 
 const GLOBAL_ENTRY_ID = 'logiGlobalEntry';
 let initialized = false;
 let activeSurfaceId = '';
 let renderToken = 0;
-/** @type {Map<string, HTMLElement>} per-surface host elements currently attached to a mount */
-const hosts = new Map();
+let globalEntryToken = 0;
 
 /** @param {string} tag @param {string} [className] @param {string} [text] */
 function el(tag, className = '', text = '') {
@@ -64,44 +82,29 @@ function activeToolId() {
 }
 
 function resolveActiveSurface() {
-  return pickActiveSurface(listLogiSurfaces(), { toolId: activeToolId(), isPanelVisible });
+  if (state.appNavMode === 'home') return getLogiSurface(HOME_SURFACE_ID);
+  return pickActiveSurface(listLogiSurfaces(), { toolId: activeToolId(), isPanelVisible })
+    || getLogiSurface(HOME_SURFACE_ID);
 }
 
 /* ----------------------------------------------------------- per-tool entry */
 
-function detachSurfaceHosts() {
-  closeOpenLogiMenu();
-  for (const [surfaceId, host] of hosts) {
-    host.remove();
-    hosts.delete(surfaceId);
-    cancelSurfaceAction(surfaceId);
-  }
-}
-
-/** Mounts the active surface's entry. Idempotent: re-running for the same surface keeps the existing host. */
+/** Tracks the active registered surface. Per-tool Logi buttons were intentionally retired. */
 async function mountActiveSurface() {
   const token = ++renderToken;
   const surface = resolveActiveSurface();
-  if (!surface) { activeSurfaceId = ''; detachSurfaceHosts(); return; }
-  if (!(await isLogiSurfaceAvailable(surface.id))) { activeSurfaceId = ''; detachSurfaceHosts(); return; }
+  if (!surface) { activeSurfaceId = ''; return; }
+  if (!(await isLogiSurfaceAvailable(surface.id))) { activeSurfaceId = ''; return; }
   if (token !== renderToken) return; // a newer navigation superseded this one
-
-  const mount = (() => { try { return surface.getMount(); } catch { return null; } })();
-  if (!mount) { detachSurfaceHosts(); return; }
-  const existing = hosts.get(surface.id);
-  if (existing?.isConnected && existing.parentElement === mount && activeSurfaceId === surface.id) return;
-  detachSurfaceHosts();
+  const changed = activeSurfaceId !== surface.id;
   activeSurfaceId = surface.id;
-
-  const host = el('div', 'logi-surface-host');
-  host.dataset.logiSurface = surface.id;
-  const resultHost = el('div', 'logi-surface-result');
-  resultHost.setAttribute('aria-live', 'polite');
-  const { wrap, hasActions } = buildSurfaceEntry(surface, resultHost);
-  if (!hasActions) return;
-  host.append(wrap, resultHost);
-  mount.appendChild(host);
-  hosts.set(surface.id, host);
+  const openModal = document.querySelector('.logi-advisor-modal:not([hidden])');
+  const currentOrg = String(surface.getOrgId?.() || '');
+  const modalOrg = String(openModal?._ctx?.payload?.orgId || '');
+  if ((changed || currentOrg !== modalOrg) && openModal) {
+    const context = surface.id === HOME_SURFACE_ID ? surface.getContext() : {};
+    await openChatFor(surface, '', context);
+  }
 }
 
 /* ------------------------------------------------------- global (header) entry */
@@ -110,6 +113,7 @@ async function mountActiveSurface() {
 async function openGlobalChat() {
   if (!(await isLogiAvailable())) return;
   const surface = resolveActiveSurface();
+  if (surface && !(await isLogiSurfaceAvailable(surface.id))) return;
   const { openLogiAdvisor } = await import('../lib/logi/logiAdvisorModal.js');
   if (!surface) {
     await openLogiAdvisor({
@@ -122,7 +126,7 @@ async function openGlobalChat() {
   const firstAction = surface.actionIds[0];
   let context = null;
   try { context = await surface.getContext({ actionId: firstAction }); } catch { context = null; }
-  await openChatFor(surface, firstAction, context || {});
+  if (resolveActiveSurface()?.id === surface.id) await openChatFor(surface, firstAction, context || {});
 }
 
 /**
@@ -149,7 +153,7 @@ function ensureGlobalEntry() {
   const button = el('button', 'logi-entry-btn');
   button.type = 'button';
   button.id = 'logiGlobalEntryBtn';
-  const label = t('logi.entry.ask');
+  const label = t('logi.framework.entry.label');
   button.title = label;
   button.setAttribute('aria-label', label);
   button.appendChild(createIcon(LOGI_ICON, { size: 20 }));
@@ -160,7 +164,10 @@ function ensureGlobalEntry() {
 }
 
 async function syncGlobalEntry() {
-  if (!(await isLogiAvailable())) { document.getElementById(GLOBAL_ENTRY_ID)?.remove(); return; }
+  const token = ++globalEntryToken;
+  const visible = await isLogiEntryVisible();
+  if (token !== globalEntryToken) return;
+  if (!visible) { document.getElementById(GLOBAL_ENTRY_ID)?.remove(); return; }
   ensureGlobalEntry();
 }
 
@@ -204,13 +211,13 @@ export async function setupLogiSurfaceEntrypoints() {
   for (const register of [registerWave1Surfaces, registerWave2Surfaces, registerWave3Surfaces]) {
     try { register({ registerLogiSurface }); } catch (error) { console.warn('[logi] surface registration failed', error); }
   }
+  registerLogiSurface(HOME_SURFACE);
   installShortcut();
-  installLogiMenuOutsideClick();
   document.addEventListener('sfoc:navigationchange', scheduleSync);
   document.addEventListener('sfoc:artifact-ui-applied', scheduleSync);
   document.addEventListener('sfoc:theme-ui-synced', scheduleSync);
   onLogiSurfaceRegistryChange(scheduleSync);
-  onLogiGateChange(() => { detachSurfaceHosts(); activeSurfaceId = ''; scheduleSync(); });
+  onLogiGateChange(() => { activeSurfaceId = ''; scheduleSync(); });
   // The v2 workbench header is rebuilt on navigation; keep the global entry attached to it.
   try {
     const container = document.getElementById('editorContainer') || document.body;

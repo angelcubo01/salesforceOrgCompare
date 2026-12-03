@@ -15,7 +15,11 @@ export function parseUsageHint(usageRes) {
   if (usageRes?.remaining?.today != null) {
     return {
       remainingToday: Number(usageRes.remaining.today),
-      maxToday: Number(usageRes.max?.today)
+      maxToday: Number(usageRes.max?.today),
+      ...(usageRes.remaining.month != null && usageRes.max?.month != null
+        ? { remainingMonth: Number(usageRes.remaining.month), maxMonth: Number(usageRes.max.month) } : {}),
+      ...(usageRes.remaining.user != null && usageRes.max?.user != null
+        ? { remainingUser: Number(usageRes.remaining.user), maxUser: Number(usageRes.max.user) } : {})
     };
   }
   if (usageRes?.usage && usageRes?.max) {
@@ -50,9 +54,12 @@ export function formatUsageTooltip(usageHint, t) {
 export function updateIterationsLabel(modal, deps) {
   const el = modal.querySelector('#logiAdvisorIterations');
   const remEl = modal.querySelector('#logiAdvisorChatsRemaining');
+  const separator = modal.querySelector('#logiAdvisorUsageSeparator');
   const max = deps.getMaxIterations();
   const iteration = deps.getIteration();
   const usageHint = deps.getUsageHint();
+  const usageButton = modal.querySelector('#logiAdvisorUsageButton');
+  const usageDetails = modal.querySelector('#logiAdvisorUsageDetails');
 
   if (el) {
     el.textContent = deps.t('apexLogViewer.logi.iterations', {
@@ -69,13 +76,49 @@ export function updateIterationsLabel(modal, deps) {
   if (remEl) {
     if (usageHint && Number.isFinite(usageHint.remainingToday)) {
       remEl.hidden = false;
-      remEl.textContent = deps.t('apexLogViewer.logi.chatsRemaining', {
+      remEl.textContent = deps.t('logi.framework.usage.chatsCompact', {
         remaining: usageHint.remainingToday
       });
     } else {
       remEl.hidden = true;
       remEl.textContent = '';
     }
+  }
+  if (separator) separator.hidden = !usageHint || !Number.isFinite(usageHint.remainingToday);
+  if (usageButton && usageDetails) {
+    const remaining = usageHint?.remainingToday;
+    const dailyMax = usageHint?.maxToday;
+    const available = Number.isFinite(remaining) && Number.isFinite(dailyMax) && dailyMax >= 0;
+    const percent = available && dailyMax > 0 ? Math.max(0, Math.min(100, (remaining / dailyMax) * 100)) : 0;
+    usageButton.style.setProperty('--logi-usage-percent', `${percent}%`);
+    usageButton.classList.toggle('is-low', available && percent <= 20);
+    usageButton.classList.toggle('is-unknown', !available);
+    const summary = [deps.t('logi.framework.usage.open')];
+    if (remEl && !remEl.hidden) summary.push(remEl.textContent);
+    if (el) summary.push(el.textContent);
+    usageButton.setAttribute('aria-label', summary.join(' · '));
+    usageDetails.replaceChildren();
+    const title = document.createElement('strong');
+    title.textContent = deps.t('logi.framework.usage.title');
+    usageDetails.appendChild(title);
+    const addRow = (label, value) => {
+      const row = document.createElement('div');
+      const name = document.createElement('span');
+      const count = document.createElement('b');
+      name.textContent = label;
+      count.textContent = value;
+      row.append(name, count);
+      usageDetails.appendChild(row);
+    };
+    if (available) addRow(deps.t('logi.framework.usage.today'), deps.t('logi.framework.usage.remaining', { remaining, max: dailyMax }));
+    if (Number.isFinite(usageHint?.remainingMonth) && Number.isFinite(usageHint?.maxMonth)) {
+      addRow(deps.t('logi.framework.usage.month'), deps.t('logi.framework.usage.remaining', { remaining: usageHint.remainingMonth, max: usageHint.maxMonth }));
+    }
+    if (Number.isFinite(usageHint?.remainingUser) && Number.isFinite(usageHint?.maxUser)) {
+      addRow(deps.t('logi.framework.usage.total'), deps.t('logi.framework.usage.remaining', { remaining: usageHint.remainingUser, max: usageHint.maxUser }));
+    }
+    addRow(deps.t('logi.framework.usage.iterations'), deps.t('logi.framework.usage.remaining', { remaining: Math.max(0, max - iteration), max }));
+    if (!available) addRow(deps.t('logi.framework.usage.today'), deps.t('logi.framework.usage.unavailable'));
   }
 }
 

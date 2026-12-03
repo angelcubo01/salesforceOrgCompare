@@ -1000,16 +1000,18 @@ export function getQueryExplorerEditorRawText() {
 }
 
 /** Sustituye el texto del editor y persiste en `localStorage` como el flujo normal del panel. */
-export async function setQueryExplorerEditorValue(value) {
+export async function setQueryExplorerEditorValue(value, { canProceed } = {}) {
   await ensureQueryExplorerEditor();
-  if (!editorInstance) return;
+  if (!editorInstance) return false;
+  if (typeof canProceed === 'function' && !(await canProceed())) return false;
   const v = String(value ?? '');
   try {
     editorInstance.setValue(v);
-    localStorage.setItem(STORAGE_KEY, v);
   } catch {
-    /* ignore */
+    return false;
   }
+  try { localStorage.setItem(STORAGE_KEY, v); } catch { /* the editor has already changed */ }
+  return true;
 }
 
 /**

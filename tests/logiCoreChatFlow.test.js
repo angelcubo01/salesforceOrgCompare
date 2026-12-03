@@ -26,7 +26,7 @@ const OPENAI_OK = () => sseResponse([
   { type: 'response.completed', response: { usage: { input_tokens: 100, output_tokens: 20 } } }
 ]);
 
-async function setup({ byok = true, provider = 'openai' } = {}) {
+async function setup({ byok = true, provider = 'openai', maxChatsPerDay = 100 } = {}) {
   vi.resetModules();
   posthog = [];
   providerCalls = [];
@@ -46,7 +46,7 @@ async function setup({ byok = true, provider = 'openai' } = {}) {
   originalFetch = globalThis.fetch;
   globalThis.fetch = vi.fn(async (url, init = {}) => {
     const u = String(url);
-    if (u.includes('posthog.com')) {
+    if (new URL(u).hostname === 'eu.i.posthog.com') {
       const body = JSON.parse(String(init.body || '{}'));
       posthog.push({ event: body.event, properties: body.properties });
       return json({ status: 'Ok' });
@@ -57,7 +57,7 @@ async function setup({ byok = true, provider = 'openai' } = {}) {
         ok: true,
         payload: {
           enabled: true, showButton: true, showLogiSettings: true, requireTelemetry: false, transport: 'proxy', proxyUrl: PROXY,
-          maxChatsPerDay: 100, maxChatsPerMonth: 100, maxChatsPerUser: 100, maxIterationsPerChat: 50,
+          maxChatsPerDay, maxChatsPerMonth: 100, maxChatsPerUser: 100, maxIterationsPerChat: 50,
           modes: { free: { enabled: true, default: false }, byok: { enabled: byok } }
         },
         quotaBonus: {}
@@ -95,7 +95,75 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('common usage policy', () => {
+  it.each([
+    ['Free', false],
+    ['BYOK', true]
+  ])('blocks %s before selecting a transport when the shared limit is exhausted', async (_label, byok) => {
+    const { handleLogiAdvisorChat } = await setup({ byok, maxChatsPerDay: 0 });
+    const res = await handleLogiAdvisorChat(chatMessage());
+    expect(res).toMatchObject({ ok: false, reason: 'MAX_CHATS_DAY' });
+    expect(providerCalls).toHaveLength(0);
+  });
+});
+
 describe('chat success through a direct provider', () => {
+  it('sends the current turn access snapshot and does not rely on old chat statements', async () => {
+    const { handleLogiAdvisorChat } = await setup();
+    providerResponses.push(OPENAI_OK());
+    expect((await handleLogiAdvisorChat(chatMessage({ surfaceId: 'logi.anonymous-apex', surfaceCanApply: true, surfaceAccess: { known: true, edit: true, navigate: true, execute: true, compare: false } }))).ok).toBe(true);
+    const body = JSON.stringify(providerCalls[0].body);
+    expect(body).toContain('CURRENT ACCESS FOR THIS TURN');
+    expect(body).toContain('supersedes earlier assistant statements');
+    expect(body).toContain('edit_current_buffer');
+    expect(body).toContain('explicit request');
+  });
+  it.each(['logi.home', 'logi.anonymous-apex', 'logi.apex-log-viewer'])('offers local result preparation for %s', async (surfaceId) => {
+    const { handleLogiAdvisorChat } = await setup();
+    providerResponses.push(OPENAI_OK());
+    expect((await handleLogiAdvisorChat(chatMessage({ surfaceId }))).ok).toBe(true);
+    expect(providerCalls[0].body.tools.some((tool) => tool.name === 'prepare_logi_result')).toBe(true);
+  });
+  it('does not send result contents or tool arguments to telemetry', async () => {
+    const { handleLogiAdvisorChat } = await setup();
+    providerResponses.push(OPENAI_OK());
+    const secret = 'private-result-913658';
+    const res = await handleLogiAdvisorChat(chatMessage({ surfaceId: 'logi.home', isNewChat: false, skipIterationReserve: true, messages: [
+      { role: 'user', content: 'Make a report' },
+      { role: 'assistant', content: '', tool_calls: [{ id: 'result_1', type: 'function', function: { name: 'prepare_logi_result', arguments: JSON.stringify({ kind: 'document', title: 'Result', body: secret }) } }] },
+      { role: 'tool', tool_call_id: 'result_1', name: 'prepare_logi_result', content: '{"ok":true}' }
+    ] }));
+    expect(res.ok).toBe(true);
+    expect(JSON.stringify(providerCalls[0].body)).toContain(secret);
+    await vi.waitFor(() => expect(posthog.some((event) => event.event === '$ai_generation')).toBe(true));
+    expect(JSON.stringify(posthog)).not.toContain(secret);
+  });
+  it.each(['logi.home', 'logi.anonymous-apex', 'logi.apex-log-viewer'])('offers clarification in %s without exposing its contents in telemetry', async (surfaceId) => {
+    const { handleLogiAdvisorChat } = await setup();
+    providerResponses.push(OPENAI_OK());
+    const res = await handleLogiAdvisorChat(chatMessage({ surfaceId, toolId: 'test-tool' }));
+    expect(res.ok).toBe(true);
+    expect(providerCalls[0].body.tools.some((tool) => tool.name === 'ask_user_questions')).toBe(true);
+    await vi.waitFor(() => expect(posthog.some((event) => event.event === '$ai_generation')).toBe(true));
+    expect(JSON.stringify(posthog)).not.toContain('ask_user_questions');
+  });
+  it('sends clarification answers to the provider but excludes them from telemetry', async () => {
+    const { handleLogiAdvisorChat } = await setup();
+    providerResponses.push(OPENAI_OK());
+    const secretAnswer = 'private-clarification-answer-739';
+    const res = await handleLogiAdvisorChat(chatMessage({
+      surfaceId: 'logi.home', isNewChat: false, skipIterationReserve: true,
+      messages: [
+        { role: 'user', content: 'Help me choose' },
+        { role: 'assistant', content: '', tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'ask_user_questions', arguments: '{"questions":[]}' } }] },
+        { role: 'tool', tool_call_id: 'call_1', content: JSON.stringify({ ok: true, answers: [{ question: 'Which?', answer: secretAnswer }] }) }
+      ]
+    }));
+    expect(res.ok).toBe(true);
+    expect(JSON.stringify(providerCalls[0].body)).toContain(secretAnswer);
+    await vi.waitFor(() => expect(posthog.some((event) => event.event === '$ai_generation')).toBe(true));
+    expect(JSON.stringify(posthog)).not.toContain(secretAnswer);
+  });
   it('returns the content, flags toolsSupported and emits $ai_generation with tokens and provider', async () => {
     const { handleLogiAdvisorChat } = await setup();
     providerResponses.push(OPENAI_OK());
@@ -109,7 +177,8 @@ describe('chat success through a direct provider', () => {
     const gen = posthog.find((e) => e.event === '$ai_generation').properties;
     expect(gen).toMatchObject({
       $ai_model: 'gpt-4o', $ai_input_tokens: 100, $ai_output_tokens: 20, $ai_provider: 'openai', sfoc_provider: 'openai',
-      sfoc_transport: 'provider:openai', sfoc_usage_source: 'provider', sfoc_feature: 'apex_log_ai_advisor'
+      sfoc_transport: 'provider:openai', sfoc_usage_source: 'provider', sfoc_feature: 'apex_log_ai_advisor',
+      sfoc_model_configured: 'gpt-4o', sfoc_model_resolved: 'gpt-4o', sfoc_model_source: 'configured'
     });
     expect(res.aiMetrics).toMatchObject({ sfoc_total_tokens: 120, sfoc_transport: 'provider:openai', sfoc_model: 'gpt-4o', sfoc_provider: 'openai' });
   });
@@ -122,6 +191,15 @@ describe('chat success through a direct provider', () => {
     const settings = await loadLogiUserSettings();
     expect(settings.logiSelectedByokModel).toBeNull();
     expect(settings.logiSelectedModelByProvider).toEqual({ p1: 'gpt-4o-mini' });
+    expect(providerCalls[0].body.model).toBe('gpt-4o-mini');
+  });
+
+  it('resolves the selected model from the active provider when the chat supplies no override', async () => {
+    const { handleLogiAdvisorChat } = await setup();
+    const { saveLogiUserSettings } = await import('../shared/logi/logiUserSettings.js');
+    await saveLogiUserSettings({ logiSelectedModelByProvider: { p1: 'gpt-4o-mini' } });
+    providerResponses.push(OPENAI_OK());
+    expect((await handleLogiAdvisorChat(chatMessage())).ok).toBe(true);
     expect(providerCalls[0].body.model).toBe('gpt-4o-mini');
   });
 });
@@ -195,7 +273,7 @@ describe('failures: real reason, right source, real transport', () => {
     providerResponses.push(() => new Promise(() => {}));
     const realFetch = globalThis.fetch;
     globalThis.fetch = vi.fn((url, init = {}) => {
-      if (String(url).startsWith('https://api.openai.com')) {
+      if (new URL(String(url)).origin === 'https://api.openai.com') {
         providerCalls.push({ url: String(url), body: {}, headers: init.headers });
         return new Promise((_resolve, reject) => {
           init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
@@ -220,7 +298,7 @@ describe('BYOK switched off remotely: no direct-provider traffic', () => {
     providerResponses.push(json({ error: 'nope' }, 500));
     await handleLogiAdvisorChat(chatMessage());
     // the saved provider's host was never contacted
-    expect(providerCalls.some((c) => c.url.startsWith('https://api.openai.com'))).toBe(false);
+    expect(providerCalls.some((c) => new URL(c.url).origin === 'https://api.openai.com')).toBe(false);
   });
 });
 

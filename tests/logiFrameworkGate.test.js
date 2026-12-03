@@ -4,10 +4,13 @@ import {
   getLogiGateState,
   invalidateLogiGate,
   isLogiAvailable,
+  isLogiEntryVisible,
   isLogiConfigAvailable,
   isLogiSurfaceAvailable,
   isLogiSurfaceEnabled,
   LOGI_GATE_CACHE_STORAGE_KEY,
+  LOGI_ENTRY_VISIBILITY_STORAGE_KEY,
+  LOGI_ENTRY_VISIBILITY_TTL_MS,
   LOGI_SURFACE_DISABLED,
   LogiSurfaceDisabledError,
   onLogiGateChange,
@@ -144,5 +147,63 @@ describe('UI gate: one shared bootstrap, no request storm', () => {
 
   it('uses the same storage key as the advisor cache', () => {
     expect(LOGI_GATE_CACHE_STORAGE_KEY).toBe(LOGI_ADVISOR_STORAGE_KEY);
+  });
+});
+
+describe('display-only Logi entry lease', () => {
+  function mockStorage(entry) {
+    const data = entry === undefined ? {} : { [LOGI_ENTRY_VISIBILITY_STORAGE_KEY]: entry };
+    const set = vi.fn(async (value) => Object.assign(data, value));
+    vi.stubGlobal('chrome', { storage: { local: { get: async () => ({ ...data }), set } } });
+    return { data, set };
+  }
+
+  it('draws a recent positive entry before validation, but does not authorize usage', async () => {
+    const { data } = mockStorage({ available: true, checkedAt: Date.now() - 1000 });
+    let resolveCheck;
+    setLogiGateTransportForTests(() => new Promise((resolve) => { resolveCheck = resolve; }));
+    try {
+      expect(await isLogiEntryVisible()).toBe(true);
+      let completed = false;
+      const usable = isLogiAvailable().then((value) => { completed = true; return value; });
+      await Promise.resolve();
+      expect(completed).toBe(false);
+      resolveCheck(denied);
+      expect(await usable).toBe(false);
+      expect(await isLogiEntryVisible()).toBe(false);
+      expect(data[LOGI_ENTRY_VISIBILITY_STORAGE_KEY].available).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it.each([
+    undefined,
+    { available: true, checkedAt: Date.now() - LOGI_ENTRY_VISIBILITY_TTL_MS - 1000 },
+    { available: true, checkedAt: Date.now() + 60_000 },
+    { available: false, checkedAt: Date.now() },
+    { available: true, checkedAt: 'invalid' }
+  ])('waits for the gate without a valid lease (%j)', async (entry) => {
+    mockStorage(entry);
+    setLogiGateTransportForTests(async () => denied);
+    try { expect(await isLogiEntryVisible()).toBe(false); }
+    finally { vi.unstubAllGlobals(); }
+  });
+
+  it('stores only availability and its timestamp after a real successful check', async () => {
+    const { data } = mockStorage();
+    setLogiGateTransportForTests(async () => ({ ...entitled, secret: 'must-not-be-persisted' }));
+    try {
+      expect(await isLogiEntryVisible()).toBe(true);
+      expect(data[LOGI_ENTRY_VISIBILITY_STORAGE_KEY]).toEqual({ available: true, checkedAt: expect.any(Number) });
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('invalidates an entry on transport failure', async () => {
+    const { data } = mockStorage({ available: true, checkedAt: Date.now() });
+    setLogiGateTransportForTests(async () => { throw new Error('unavailable'); });
+    try {
+      await isLogiEntryVisible();
+      expect(await isLogiAvailable()).toBe(false);
+      expect(data[LOGI_ENTRY_VISIBILITY_STORAGE_KEY].available).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
   });
 });

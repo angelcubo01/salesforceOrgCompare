@@ -9,6 +9,7 @@
  * injectable collaborators, so it never imports the app's tool panels.
  */
 import { bg } from '../core/bridge.js';
+import { isLogiAccessAllowed } from '../lib/logi/logiAccessSettings.js';
 import { t } from '../../shared/i18n.js';
 import { createIcon, LOGI_ICON } from '../workbench/iconRegistry.js';
 import { getLogiPrompt } from '../../shared/logi/logiPromptRegistry.js';
@@ -47,6 +48,7 @@ export function orgIdFor(surface) {
 }
 
 function surfaceTitle(surface) {
+  if (surface.id === 'logi.home') return 'Logi';
   const key = `logi.framework.title.${surface.id}`;
   return t(key) !== key ? t(key) : surface.toolId;
 }
@@ -70,10 +72,45 @@ export async function openChatFor(surface, actionId, context) {
     getParsed: () => ({}),
     getRawContent: () => '',
     getComparisonContext: () => ({ surface: { id: surface.id, actionId }, context: safe }),
+    surface,
     payload: buildChatSessionPayload({
       surface, actionId, orgId: orgIdFor(surface), title: surfaceTitle(surface), context: safe
     })
   });
+}
+
+/**
+ * Reads and privacy-budgets one capability for the contextual chat. Record rows
+ * remain excluded until this page session has explicitly granted consent.
+ */
+export async function readSurfaceContextForChat(surface, actionId, opts = {}) {
+  const prompt = getLogiPrompt(surface?.id, actionId);
+  if (!surface || !prompt || !surface.actionIds.includes(actionId)) {
+    throw new Error('LOGI_ACTION_UNKNOWN');
+  }
+  const raw = await surface.getContext({ actionId, ...(opts.scopeOrgId ? { scopeOrgId: opts.scopeOrgId } : {}) });
+  const consentSession = String(opts.sessionKey || 'page');
+  let confirmed = prompt.dataClass === 'record-data' && consent.has(surface.id, orgIdFor(surface), consentSession);
+  if (prompt.dataClass === 'record-data' && !confirmed && opts.requestRecordData === true) {
+    const accepted = window.confirm(t('logi.privacy.recordData.body', { max: LOGI_RECORD_ROW_CAP }));
+    if (accepted) {
+      consent.grant(surface.id, orgIdFor(surface), consentSession);
+      confirmed = true;
+    }
+  }
+  const budgeted = budgetLogiContext(raw, {
+    dataClass: prompt.dataClass,
+    confirmedRecordData: confirmed
+  });
+  return {
+    context: budgeted.context,
+    meta: {
+      dataClass: prompt.dataClass,
+      confirmedRecordData: confirmed,
+      truncated: budgeted.truncated,
+      droppedRecordData: budgeted.droppedRecordData
+    }
+  };
 }
 
 /**
@@ -245,8 +282,9 @@ export async function runSurfaceAction(surface, actionId, resultHost) {
       droppedRecordData: response.meta?.droppedRecordData,
       // `apply` gets the full result plus the step so the tool can pick the payload itself.
       onApply: typeof surface.onApply === 'function'
-        ? (payload, step) => {
-            try { void surface.onApply(response.result, { actionId, payload, step }); } catch { /* the tool reports its own apply errors */ }
+        ? async (payload, step) => {
+            if (!(await isLogiAccessAllowed('edit'))) { notify(t('logi.framework.access.editDisabled'), 'error'); return; }
+            try { await surface.onApply(response.result, { actionId, payload, step }); } catch { /* the tool reports its own apply errors */ }
           }
         : undefined,
       onAsk: () => { void openChatFor(surface, actionId, context); },

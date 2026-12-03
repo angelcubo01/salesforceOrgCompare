@@ -1629,6 +1629,7 @@ export function getLightningQuickEditLogiState() {
   const sameComponent = !!draft && String(draft.bundleName) === String(bundleState.bundleName);
   return {
     kind: bundleState.artifactType === 'Aura' ? 'aura' : 'lwc',
+    tabId: String(tab?.id || ''),
     orgId: String(bundleState.sourceOrgId || editorSession.orgId || state.leftOrgId || ''),
     name: String(bundleState.bundleName || ''),
     activeFileName: String(bundleState.activeFileName || ''),
@@ -1646,4 +1647,58 @@ export function getLightningQuickEditLogiState() {
           }
         : null
   };
+}
+
+/** Replaces only the active LWC/Aura file buffer. The edit is undoable and never deploys. */
+let lastLogiEdit = null;
+export async function applyLightningQuickEditLogiCode(code, { canProceed } = {}) {
+  const value = String(code ?? '');
+  const tab = getActiveTab();
+  if (!bundleState?.activeFileName || !tab || !value.trim() || isTabContentBlockedByAuth(tab, 'bundle')) return false;
+  const expectedFileName = bundleState.activeFileName;
+  const editor = await ensureEditor();
+  const fileName = bundleState.activeFileName;
+  const file = bundleState.files.get(fileName);
+  const docId = fileDocumentId(tab.id, fileName);
+  if (!editor || !file || !lightningWorkbench.hasTab(docId) || getActiveTab()?.id !== tab.id || fileName !== expectedFileName) return false;
+  if (typeof canProceed === 'function' && !(await canProceed())) return false;
+  if (getActiveTab()?.id !== tab.id || bundleState?.activeFileName !== expectedFileName) return false;
+  lastLogiEdit = null;
+  const model = editor.getModel();
+  try {
+    if (model && typeof editor.executeEdits === 'function') {
+      editor.pushUndoStop();
+      if (!editor.executeEdits('logi', [{ range: model.getFullModelRange(), text: value, forceMoveMarkers: true }])) return false;
+      lastLogiEdit = { model, version: model.getVersionId() };
+      editor.pushUndoStop();
+    } else {
+      lightningWorkbench.setValue(docId, value);
+    }
+  } catch {
+    lightningWorkbench.setValue(docId, value);
+  }
+  file.content = value;
+  syncActiveTabFromBundleState();
+  renderBundleDocTabs();
+  updateEditorActionButtons();
+  flushPersistSession();
+  editor.focus?.();
+  return true;
+}
+
+export function undoLightningQuickEditLogiCode() {
+  const editor = lightningWorkbench.getEditor();
+  const model = editor?.getModel();
+  if (!model || model !== lastLogiEdit?.model || model.getVersionId() !== lastLogiEdit.version) return false;
+  lastLogiEdit = null;
+  const tab = getActiveTab();
+  if (!editor || !tab || !bundleState?.activeFileName) return false;
+  editor.trigger?.('logi', 'undo', null);
+  persistActiveEditorContent();
+  syncActiveTabFromBundleState();
+  renderBundleDocTabs();
+  updateEditorActionButtons();
+  flushPersistSession();
+  editor.focus?.();
+  return true;
 }

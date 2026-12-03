@@ -573,6 +573,7 @@ describe('logiSettingsLogic: provider settings gating', () => {
     expect(needsTest.status.map((s) => s.key)).toContain('settings.logi.statusNeedsTest');
 
     const noModel = computeProviderCardState({ saved: { configured: true, keySuffix: '9999' }, active: false, tested: false, dirty: false });
+    expect(noModel.canLoadModels).toBe(true);
     expect(noModel.canUse).toBe(false);
     expect(noModel.canTest).toBe(false);
     expect(noModel.status.map((s) => s.key)).toContain('settings.logi.statusNeedsModel');

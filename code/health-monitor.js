@@ -1,12 +1,12 @@
 import '../shared/installEarlyExceptionCapture.js';
-import { loadLang, getCurrentLang } from '../shared/i18n.js';
+import { loadLang, getCurrentLang, t } from '../shared/i18n.js';
 import { loadExtensionSettings, applyUiThemeToDocument } from '../shared/extensionSettings.js';
 import { setupStandaloneCommandPalette } from '../shared/commandPaletteBridge.js';
 import { registerLogiSurface, getLogiSurface } from '../shared/logi/logiSurfaces.js';
 import { isLogiSurfaceAvailable } from '../shared/logi/logiGate.js';
-import { buildSurfaceEntry, installLogiMenuOutsideClick } from './ui/logiSurfaceRuntime.js';
+import { openChatFor } from './ui/logiSurfaceRuntime.js';
 import { buildHealthMonitorContext } from './ui/logiSurfaceLogic.js';
-import { ensureWorkbenchIconSprite } from './workbench/iconRegistry.js';
+import { createIcon, ensureWorkbenchIconSprite, LOGI_ICON } from './workbench/iconRegistry.js';
 
 const COPY = {
   es: {
@@ -52,10 +52,6 @@ async function setupHealthLogi() {
   const mount = document.createElement('span');
   mount.id = 'healthMonitorLogiHost';
   mount.className = 'hm-logi-host';
-  const resultHost = document.createElement('div');
-  resultHost.id = 'healthMonitorLogiResult';
-  resultHost.className = 'hm-logi-result logi-surface-result';
-  resultHost.setAttribute('aria-live', 'polite');
   registerLogiSurface({
     id: HEALTH_SURFACE_ID, toolId: 'HealthMonitor', panelId: 'healthMonitorRoot', dataClass: 'metadata',
     actionIds: ['interpret_health', 'executive_summary'],
@@ -65,12 +61,13 @@ async function setupHealthLogi() {
   });
   const surface = getLogiSurface(HEALTH_SURFACE_ID);
   if (!surface) return;
-  const { wrap, hasActions } = buildSurfaceEntry(surface, resultHost, { iconSize: 16 });
-  if (!hasActions) return;
-  mount.appendChild(wrap);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'hm-logi-button';
+  button.append(createIcon(LOGI_ICON, { size: 16 }), document.createTextNode(t('logi.framework.entry.label')));
+  button.addEventListener('click', () => void openChatFor(surface, surface.actionIds[0], {}));
+  mount.appendChild(button);
   toolbar.appendChild(mount);
-  toolbar.after(resultHost);
-  installLogiMenuOutsideClick();
 }
 function groupLabel(group) { return tr(group); }
 function sectionLabel(section) { return tr(section.title); }

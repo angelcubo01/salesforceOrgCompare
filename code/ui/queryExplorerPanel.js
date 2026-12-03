@@ -2397,11 +2397,11 @@ export function getQueryExplorerLogiSchema(pickObjects) {
 }
 
 /** Pone el texto en el editor SOQL/SOSL. No ejecuta nada. */
-export async function applyQueryExplorerLogiText(textValue) {
+export async function applyQueryExplorerLogiText(textValue, { canProceed } = {}) {
   const value = String(textValue ?? '').trim();
   if (!value) return false;
   await ensureQueryExplorerEditor();
-  await setQueryExplorerEditorValue(value);
+  if (!(await setQueryExplorerEditorValue(value, { canProceed }))) return false;
   syncQueryExplorerEditorLanguage();
   return true;
 }

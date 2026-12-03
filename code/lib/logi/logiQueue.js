@@ -1,4 +1,6 @@
-/** @typedef {{ id: string, text: string, quickActionId?: string, lineRef?: object, quoteRef?: object, summaryRef?: object, displayText?: string }} QueuedMessage */
+import { visibleLogiUserMessage } from '../../../shared/logi/logiVisibleMessage.js';
+
+/** @typedef {{ id: string, text: string, quickActionId?: string, surfaceActionId?: string, inputKind?: string, lineRef?: object, quoteRef?: object, summaryRef?: object, displayText?: string }} QueuedMessage */
 
 /**
  * @typedef {object} LogiQueueDeps
@@ -34,6 +36,12 @@ export function normalizeQueueItem(item, deps) {
   const out = { id: String(o.id || deps.createRequestId()), text };
   if (o.quickActionId && typeof o.quickActionId === 'string') {
     out.quickActionId = o.quickActionId;
+  }
+  if (o.surfaceActionId && typeof o.surfaceActionId === 'string') {
+    out.surfaceActionId = o.surfaceActionId.slice(0, 96);
+  }
+  if (o.inputKind && typeof o.inputKind === 'string') {
+    out.inputKind = o.inputKind.slice(0, 32);
   }
   const lineRef = deps.normalizeLineRef(o.lineRef);
   if (lineRef) out.lineRef = lineRef;
@@ -87,13 +95,14 @@ export function renderQueuePanel(modal, deps) {
 
   listEl.innerHTML = items
     .map((item) => {
-      const preview = item.text.length > 96 ? `${item.text.slice(0, 96)}…` : item.text;
+      const visibleText = visibleLogiUserMessage({ ...item, content: item.text }, deps.t('apexLogViewer.logi.quickActionRan'));
+      const preview = visibleText.length > 96 ? `${visibleText.slice(0, 96)}…` : visibleText;
       const editLabel = deps.t('apexLogViewer.logi.queueEdit');
       const removeLabel = deps.t('apexLogViewer.logi.queueRemove');
       return `<li class="logi-advisor-queue-item">
-        <span class="logi-advisor-queue-item-text" title="${deps.escapeHtml(item.text)}">${deps.escapeHtml(preview)}</span>
+        <span class="logi-advisor-queue-item-text" title="${deps.escapeHtml(visibleText)}">${deps.escapeHtml(preview)}</span>
         <span class="logi-advisor-queue-item-actions">
-          <button type="button" class="logi-advisor-queue-edit" data-queue-id="${deps.escapeHtml(item.id)}" title="${deps.escapeHtml(editLabel)}">${deps.escapeHtml(editLabel)}</button>
+          ${item.surfaceActionId || item.quickActionId ? '' : `<button type="button" class="logi-advisor-queue-edit" data-queue-id="${deps.escapeHtml(item.id)}" title="${deps.escapeHtml(editLabel)}">${deps.escapeHtml(editLabel)}</button>`}
           <button type="button" class="logi-advisor-queue-remove" data-queue-id="${deps.escapeHtml(item.id)}" title="${deps.escapeHtml(removeLabel)}">${deps.escapeHtml(removeLabel)}</button>
         </span>
       </li>`;

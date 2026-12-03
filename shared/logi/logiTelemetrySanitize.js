@@ -23,6 +23,7 @@ export const LOGI_TELEMETRY_FORBIDDEN_KEYS = Object.freeze(
     'apiKey', 'api_key', 'authorization', 'token', 'secret',
     'sfoc_content', 'sfoc_messages', 'sfoc_prompt', 'sfoc_completion', 'sfoc_text',
     'sfoc_markdown', 'sfoc_result', 'sfoc_context', 'sfoc_records', 'sfoc_rows',
+    'artifact', 'sfoc_artifact', 'sfoc_artifact_title', 'sfoc_artifact_description', 'sfoc_artifact_body', 'sfoc_artifact_data',
     'sfoc_soql', 'sfoc_query', 'sfoc_query_text', 'sfoc_body', 'sfoc_xml', 'sfoc_diff',
     'sfoc_answer', 'sfoc_response', 'sfoc_system', 'sfoc_input', 'sfoc_output',
     'sfoc_api_key', 'sfoc_token', 'sfoc_arguments', 'sfoc_error_message', 'sfoc_provider_message'

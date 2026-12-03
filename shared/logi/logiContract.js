@@ -40,6 +40,7 @@
  *           Throw `new Error('LOGI_NO_CONTEXT')` when there is nothing to analyse yet.
  * @property {(result: LogiInsight | { markdown: string }, ctx: { actionId: string }) => void} [onApply]
  *           Handles `kind:'apply'` next steps (e.g. fill the editor). MUST NOT write to the org.
+ * @property {() => boolean | Promise<boolean>} [onUndo] Reverts the last local editor apply.
  * @property {() => string | null} [getOrgId] Org the context belongs to (isolates chat sessions per org).
  *
  * Runtime API handed to wave registration code (code/ui/logiSurfaces/waveN.js):

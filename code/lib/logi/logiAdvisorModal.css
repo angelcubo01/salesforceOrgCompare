@@ -1,3 +1,20 @@
+.logi-advisor-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.logi-advisor-heading .logi-advisor-surface-badge { margin: 0; }
+.logi-advisor-header-text .logi-advisor-header-meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+.logi-advisor-header-text .logi-advisor-model-select { max-width: min(230px, 100%); min-width: 0; }
+.logi-advisor-header-text .logi-advisor-model-select[hidden] { display: none; }
+.logi-advisor-suggestions-button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.logi-advisor-suggestions-button[aria-expanded='true'] { background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 12%, transparent); border-color: var(--sfoc-color-focus, #38bdf8); }
+.logi-advisor-context-card-icon { position: absolute; top: 11px; left: 12px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; color: var(--sfoc-color-focus, #38bdf8); background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 13%, transparent); }
+.logi-advisor-context-card-icon svg, .logi-advisor-suggestions-button svg { width: 16px; height: 16px; }
+.logi-advisor-context-card { padding-left: 42px !important; }
+.logi-advisor-msg--user .logi-advisor-msg-body.logi-advisor-contextual-turn { display: flex; align-items: center; gap: 10px; padding: 9px 12px; color: var(--sfoc-color-text, #e2e8f0); background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 10%, var(--sfoc-color-canvas, #0f172a)); border: 1px solid color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 32%, transparent); border-radius: 12px 12px 4px 12px; white-space: normal; }
+.logi-advisor-contextual-icon { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 15%, transparent); }
+.logi-advisor-contextual-copy { display: grid; gap: 2px; min-width: 0; text-align: left; }
+.logi-advisor-contextual-prefix { color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .65rem; font-weight: 650; }
+.logi-advisor-contextual-copy strong { font-size: .82rem; line-height: 1.35; }
+@media (max-width: 600px) { .logi-advisor-suggestions-label { display: none; } }
+
 .logi-ask-selection-btn {
   position: fixed;
   z-index: var(--sfoc-z-logi, 1402);
@@ -190,7 +207,7 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 14px 16px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--sfoc-color-border, #334155);
   flex-shrink: 0;
 }
@@ -200,6 +217,79 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+}
+.logi-advisor-header-icon { display: inline-grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; padding: 6px; border-radius: 8px; }
+.logi-advisor-header-icon:disabled { opacity: .45; cursor: not-allowed; }
+.logi-advisor-options > summary.logi-advisor-header-icon { padding: 6px; }
+.logi-history { position: absolute; z-index: 30; top: 58px; right: 12px; width: min(390px, calc(100% - 24px)); max-height: min(65vh, 500px); display: flex; flex-direction: column; box-sizing: border-box; padding: 12px; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 12px; background: var(--sfoc-color-panel, #1e293b); color: var(--sfoc-color-text, #e2e8f0); box-shadow: 0 16px 36px rgba(0,0,0,.3); }
+.logi-history[hidden], .logi-history-notice[hidden] { display: none; }
+.logi-history-heading { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 2px 3px 9px; }
+.logi-history-heading strong { font-size: .85rem; }
+.logi-history-heading p { margin: 4px 0 0; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .68rem; line-height: 1.4; }
+.logi-history-heading button { flex: 0 0 28px; height: 28px; border: 0; border-radius: 7px; color: var(--sfoc-color-text-secondary, #94a3b8); background: transparent; font-size: 20px; cursor: pointer; }
+.logi-history-heading button:hover { color: var(--sfoc-color-text, #e2e8f0); background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 12%, transparent); }
+.logi-history-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.logi-history-item { display: grid; width: 100%; gap: 4px; padding: 9px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.logi-history-item:hover, .logi-history-item[aria-current='true'] { border-color: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 30%, transparent); background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 9%, transparent); }
+.logi-history-item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .77rem; font-weight: 650; }
+.logi-history-item-meta, .logi-history-empty { color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .68rem; }
+.logi-history-empty { margin: 4px; padding: 12px 4px; line-height: 1.45; }
+.logi-history-notice { flex: 0 0 auto; padding: 8px 14px; border-bottom: 1px solid var(--sfoc-color-border, #334155); color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .7rem; line-height: 1.4; }
+
+.logi-advisor-model-menu, .logi-advisor-options { position: relative; }
+.logi-advisor-model-menu > summary, .logi-advisor-options > summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--sfoc-color-text-secondary, #94a3b8);
+  font-size: .72rem;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.logi-advisor-model-menu > summary::-webkit-details-marker,
+.logi-advisor-options > summary::-webkit-details-marker { display: none; }
+.logi-advisor-model-menu[open] .logi-advisor-header-meta,
+.logi-advisor-options-menu {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  min-width: 180px;
+  padding: 10px;
+  background: var(--sfoc-color-panel, #1e293b);
+  border: 1px solid var(--sfoc-color-border, #334155);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.24);
+}
+.logi-advisor-options-menu { right: 0; display: grid; gap: 4px; }
+.logi-advisor-options-menu button { text-align: left; }
+.logi-advisor-execution-permission { display: flex; align-items: flex-start; gap: 8px; max-width: 240px; padding: 8px; color: var(--sfoc-color-text, #e2e8f0); font-size: .73rem; line-height: 1.4; }
+.logi-advisor-execution-permission[hidden] { display: none; }
+html[data-ui-theme='light'] .logi-advisor-model-menu[open] .logi-advisor-header-meta,
+html[data-ui-theme='light'] .logi-advisor-options-menu {
+  background: var(--sfoc-color-panel, #fff);
+  color: var(--sfoc-color-text, #172033);
+}
+.logi-advisor-suggestions-button {
+  align-self: flex-end;
+  padding: 8px;
+  border: 1px solid var(--sfoc-color-border, #334155);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sfoc-color-focus, #38bdf8);
+  cursor: pointer;
+}
+.logi-advisor-msg-actions { opacity: 0; transition: opacity .15s ease; }
+.logi-advisor-msg:hover .logi-advisor-msg-actions,
+.logi-advisor-msg:focus-within .logi-advisor-msg-actions { opacity: 1; }
+.logi-advisor-dialog :is(button, summary, select, textarea):focus-visible {
+  outline: 2px solid var(--sfoc-color-focus, #38bdf8);
+  outline-offset: 2px;
+}
+@media (hover: none) { .logi-advisor-msg-actions { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .logi-advisor-msg-actions { transition: none; } }
+@media (max-width: 600px) {
+  .logi-advisor-modal--docked .logi-advisor-dialog { width: 100%; min-width: 0; max-width: 100%; }
+  .logi-advisor-header { gap: 6px; }
+  .logi-advisor-header-btn { padding: 6px; font-size: .68rem; }
 }
 
 .logi-advisor-header-btn {
@@ -283,6 +373,12 @@
   flex-shrink: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 28%, transparent);
   background: linear-gradient(180deg, rgba(14, 165, 233, 0.12) 0%, color-mix(in srgb, var(--sfoc-color-canvas, #0f172a) 20%, transparent) 100%);
+}
+.logi-advisor-messages > .logi-advisor-quick-section,
+.logi-advisor-footer > .logi-advisor-quick-section {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
 }
 
 .logi-advisor-quick-toolbar {
@@ -411,6 +507,67 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+}
+
+.logi-advisor-surface-badge {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 35%, transparent);
+  border-radius: 999px;
+  color: var(--sfoc-color-text-secondary, #94a3b8);
+  font-size: .68rem;
+  font-weight: 650;
+}
+.logi-advisor-surface-badge[hidden] { display: none; }
+
+.logi-advisor-context-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 5px;
+  padding: 13px 32px 13px 13px;
+  font: inherit;
+  text-align: left;
+  color: var(--sfoc-color-text, #e2e8f0);
+  background: color-mix(in srgb, var(--sfoc-color-panel, #172033) 88%, var(--sfoc-color-focus, #38bdf8));
+  border: 1px solid color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 25%, transparent);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.logi-advisor-context-card::after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  right: 14px;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+  opacity: .65;
+}
+.logi-advisor-quick:has(.logi-advisor-context-card[data-surface-action]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.logi-advisor-context-card:hover { transform: translateY(-1px); border-color: var(--sfoc-color-focus, #38bdf8); }
+.logi-advisor-context-card:focus-visible { outline: 3px solid color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 35%, transparent); outline-offset: 2px; }
+.logi-advisor-context-card-label { font-weight: 750; }
+.logi-advisor-context-card-desc { color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .72rem; line-height: 1.35; }
+.logi-advisor-chip-description { display: block; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .7rem; font-weight: 400; line-height: 1.35; }
+.logi-advisor-custom-actions { grid-column: 1 / -1; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .78rem; }
+.logi-advisor-custom-actions summary { cursor: pointer; padding: 8px 0; }
+.logi-advisor-custom-action { display: flex; gap: 6px; margin-bottom: 5px; }
+.logi-advisor-custom-action button { color: inherit; background: transparent; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 6px; padding: 6px 9px; cursor: pointer; }
+.logi-advisor-undo { align-self: flex-start; margin: 0 0 7px; padding: 6px 10px; border: 1px solid color-mix(in srgb,var(--sfoc-color-focus,#38bdf8) 40%,transparent); border-radius: 8px; background: transparent; color: var(--sfoc-color-focus,#38bdf8); font: inherit; font-weight: 700; cursor: pointer; }
+.logi-advisor-undo:focus-visible { outline: 3px solid color-mix(in srgb,var(--sfoc-color-focus,#38bdf8) 35%,transparent); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .logi-advisor-context-card { transition: none; }
+  .logi-advisor-context-card:hover { transform: none; }
 }
 
 .logi-advisor-chip-wrap {
@@ -1007,10 +1164,15 @@
 .logi-advisor-footer-meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 8px 12px;
   margin-top: 6px;
 }
+.logi-advisor-close-group { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.logi-advisor-close-group .logi-advisor-beta { margin: 0; font-size: .55rem; padding: 1px 4px; }
+.logi-advisor-footer-meta .logi-advisor-model-select { max-width: min(200px, 100%); min-width: 0; margin-left: auto; }
+.logi-advisor-footer-meta .logi-advisor-model-select[hidden],
+.logi-advisor-footer-meta .logi-advisor-mode-badge[hidden] { display: none; }
 
 .logi-advisor-iterations {
   display: block;
@@ -1593,6 +1755,51 @@
 }
 
 /* Approval card inline in the Logi conversation (never a blocking modal). */
+.logi-advisor-approval-mount:not(:empty) {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(45%, 340px);
+  overflow: auto;
+  padding: 8px 14px;
+}
+.logi-clarification { padding: 14px 15px 12px; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 12px; color: var(--sfoc-color-text, #e2e8f0); background: var(--sfoc-color-panel, #1e293b); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.logi-clarification-head, .logi-clarification-nav, .logi-clarification-footer { display: flex; align-items: center; gap: 8px; }
+.logi-clarification-head { justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.logi-clarification-eyebrow { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .7rem; font-weight: 650; }
+.logi-clarification-eyebrow svg { flex: 0 0 auto; color: var(--sfoc-color-focus, #38bdf8); }
+.logi-clarification-nav { color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.logi-clarification-nav button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; color: inherit; background: transparent; cursor: pointer; }
+.logi-clarification-nav button:not(:disabled):hover { color: var(--sfoc-color-text, #e2e8f0); background: color-mix(in srgb, var(--sfoc-color-text, #e2e8f0) 8%, transparent); }
+.logi-clarification-nav button:disabled { opacity: .35; cursor: not-allowed; }
+.logi-clarification-close { margin-left: 2px; font-size: 1rem; }
+.logi-clarification-question { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.logi-clarification-question legend { margin-bottom: 8px; font-size: .9rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.logi-clarification-choice { display: flex; gap: 9px; align-items: flex-start; padding: 6px 7px; border-radius: 7px; cursor: pointer; }
+.logi-clarification-choice:hover, .logi-clarification-choice:has(input:checked) { background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 8%, transparent); }
+.logi-clarification-choice input { margin: 3px 0 0; accent-color: var(--sfoc-color-focus, #38bdf8); }
+.logi-clarification-choice-copy { display: grid; gap: 3px; min-width: 0; }
+.logi-clarification-choice-title { font-size: .79rem; font-weight: 650; overflow-wrap: anywhere; }
+.logi-clarification-description { color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .73rem; line-height: 1.35; overflow-wrap: anywhere; }
+.logi-clarification-recommended { display: inline-block; margin-left: 4px; padding: 2px 6px; border-radius: 999px; color: var(--sfoc-color-focus, #38bdf8); background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 12%, transparent); font-size: .65rem; }
+.logi-clarification-custom { width: 100%; min-height: 34px; box-sizing: border-box; resize: vertical; margin-top: 5px; padding: 8px 9px; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 8px; color: var(--sfoc-color-text, #e2e8f0); background: color-mix(in srgb, var(--sfoc-color-canvas, #0f172a) 50%, transparent); font: inherit; font-size: .78rem; }
+.logi-clarification-footer { justify-content: flex-end; margin-top: 12px; }
+.logi-clarification-footer button { padding: 7px 12px; border: 1px solid transparent; border-radius: 999px; color: var(--sfoc-color-text, #e2e8f0); background: color-mix(in srgb, var(--sfoc-color-text, #e2e8f0) 9%, transparent); font-size: .75rem; font-weight: 650; cursor: pointer; }
+.logi-clarification-footer .logi-clarification-submit { border-color: var(--sfoc-color-focus, #38bdf8); color: #071521; background: var(--sfoc-color-focus, #38bdf8); }
+.logi-clarification-footer button:disabled { opacity: .45; cursor: not-allowed; }
+.logi-clarification :is(button, input, textarea):focus-visible { outline: 2px solid var(--sfoc-color-focus, #38bdf8); outline-offset: 2px; }
+
+.logi-advisor-execution-approval--red {
+  border-color: color-mix(in srgb, #f87171 55%, var(--sfoc-color-border, #334155)) !important;
+}
+.logi-advisor-execution-approval--red .logi-advisor-approval-card-icon { background: #fca5a5; color: #450a0a; }
+.logi-advisor-execution-confirm-label { display: grid; gap: 6px; margin: 0 0 12px; font-size: .8rem; font-weight: 600; }
+.logi-advisor-execution-confirm-input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 7px; color: var(--sfoc-color-text, #e2e8f0); background: var(--sfoc-color-canvas, #0f172a); font: inherit; }
+.logi-advisor-execution-confirm-input:focus-visible, .logi-advisor-execution-details summary:focus-visible { outline: 2px solid var(--sfoc-color-focus, #38bdf8); outline-offset: 2px; }
+.logi-advisor-execution-details { margin: 0 0 12px; font-size: .8rem; }
+.logi-advisor-execution-details summary { cursor: pointer; margin-bottom: 6px; }
+.logi-advisor-execution-details pre { max-height: 150px; overflow: auto; }
+.logi-advisor-execution-approval .logi-advisor-approval-approve:disabled { opacity: .48; cursor: not-allowed; filter: none; }
+
 .logi-advisor-approval-card {
   display: grid;
   grid-template-columns: 2rem minmax(0, 1fr);
@@ -2170,4 +2377,437 @@ html[data-ui-theme='light'] .logi-advisor-model-select {
   border: 0;
   opacity: 0;
   pointer-events: none;
+}
+
+/* Contextual suggestions share the conversation's scroll, leaving each card readable. */
+.logi-advisor-messages > .logi-advisor-quick-section,
+.logi-advisor-footer > .logi-advisor-quick-section {
+  min-width: 0;
+  margin: 2px 0 8px;
+  border: 0;
+  background: transparent;
+}
+.logi-advisor-quick-toggle {
+  padding: 8px 2px 12px;
+  color: var(--sfoc-color-text, #e2e8f0);
+  font-size: .75rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.logi-advisor-quick-toggle:hover { background: transparent; }
+.logi-advisor-messages .logi-advisor-quick-panel { max-height: none; overflow: visible; }
+.logi-advisor-messages .logi-advisor-quick-section--collapsed .logi-advisor-quick-panel { max-height: 0; overflow: hidden; }
+.logi-advisor-quick {
+  gap: 6px;
+  padding: 0;
+  scrollbar-gutter: auto;
+}
+.logi-advisor-messages .logi-advisor-quick { max-height: none; overflow: visible; }
+.logi-advisor-footer .logi-advisor-quick { max-height: min(35vh, 300px); }
+.logi-advisor-context-card {
+  gap: 3px;
+  padding: 11px 32px 11px 42px;
+  border-color: var(--sfoc-color-border, #334155);
+  background: color-mix(in srgb, var(--sfoc-color-canvas, #0f172a) 55%, transparent);
+  box-shadow: none;
+}
+.logi-advisor-context-card-label { font-size: .8rem; line-height: 1.35; }
+.logi-advisor-context-card-desc { font-size: .72rem; line-height: 1.45; }
+.logi-advisor-quick-manage { margin: 10px 0 0; font-size: .72rem; color: var(--sfoc-color-text-secondary, #94a3b8); }
+.logi-advisor-quick-manage summary { width: fit-content; padding: 5px 2px; cursor: pointer; }
+.logi-advisor-quick-toolbar { justify-content: flex-start; padding: 4px 0; }
+.logi-advisor-quick-io-btn { text-transform: none; letter-spacing: 0; font-size: .72rem; }
+.logi-advisor-quick-manage summary:focus-visible { outline: 2px solid var(--sfoc-color-focus, #38bdf8); outline-offset: 3px; border-radius: 3px; }
+
+/* Composer and usage: compact controls that remain usable at narrow widths. */
+.logi-advisor-footer { padding: 12px 16px; }
+.logi-advisor-input-row { gap: 8px; align-items: flex-end; }
+.logi-advisor-input { min-width: 0; min-height: 44px; max-height: 180px; resize: none; line-height: 1.4; }
+.logi-advisor-suggestions-button, .logi-advisor-send, .logi-advisor-stop {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: .75rem;
+  font-weight: 700;
+}
+.logi-advisor-suggestions-button { color: var(--sfoc-color-focus, #38bdf8); background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 8%, transparent); }
+.logi-advisor-suggestions-button > span:first-child { font-size: 1rem; line-height: 1; }
+.logi-advisor-send svg { display: block; flex-shrink: 0; }
+.logi-advisor-stop::before { content: '■'; font-size: .65rem; line-height: 1; }
+.logi-advisor-send[hidden], .logi-advisor-stop[hidden] { display: none; }
+.logi-advisor-footer-meta { align-items: center; gap: 7px 10px; margin-top: 6px; }
+.logi-advisor-mode-badge { display: inline-flex; align-items: center; font-size: .67rem; padding: 3px 8px; }
+.logi-advisor-footer-meta .logi-advisor-model-select {
+  min-height: 30px;
+  max-width: min(185px, 45%);
+  padding: 5px 25px 5px 9px;
+  font: inherit;
+  font-size: .7rem;
+  border-color: var(--sfoc-color-border, #334155);
+  border-radius: 8px;
+}
+.logi-advisor-usage { position: relative; display: inline-block; max-width: 100%; }
+.logi-advisor-usage-button {
+  --logi-usage-percent: 0%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sfoc-color-text-secondary, #94a3b8);
+  font-size: .68rem;
+  line-height: 1.2;
+  cursor: pointer;
+  list-style: none;
+}
+.logi-advisor-usage-button::-webkit-details-marker { display: none; }
+.logi-advisor-usage-button:hover, .logi-advisor-usage[open] .logi-advisor-usage-button { background: color-mix(in srgb, var(--sfoc-color-text, #e2e8f0) 7%, transparent); }
+.logi-advisor-usage-button:focus-visible { outline: 2px solid var(--sfoc-color-focus, #38bdf8); outline-offset: 2px; }
+.logi-advisor-usage-ring { display: grid; flex: 0 0 16px; place-items: center; width: 16px; height: 16px; padding: 2px; box-sizing: border-box; border-radius: 50%; background: conic-gradient(var(--sfoc-color-focus, #38bdf8) var(--logi-usage-percent), color-mix(in srgb, var(--sfoc-color-text-secondary, #94a3b8) 25%, transparent) 0); }
+.logi-advisor-usage-ring > span { width: 100%; height: 100%; border-radius: 50%; background: var(--sfoc-color-canvas, #0f172a); }
+.logi-advisor-usage-button.is-low .logi-advisor-usage-ring { background: conic-gradient(var(--sfoc-color-warning, #f59e0b) var(--logi-usage-percent), color-mix(in srgb, var(--sfoc-color-text-secondary, #94a3b8) 25%, transparent) 0); }
+.logi-advisor-usage-button.is-unknown .logi-advisor-usage-ring { background: color-mix(in srgb, var(--sfoc-color-text-secondary, #94a3b8) 25%, transparent); }
+.logi-advisor-usage-button :is(.logi-advisor-chats-remaining, .logi-advisor-iterations) { min-width: 0; overflow: hidden; color: inherit; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.logi-advisor-usage-button .logi-advisor-chats-remaining { color: var(--sfoc-color-text, #e2e8f0); font-weight: 600; }
+.logi-advisor-usage-button [hidden] { display: none; }
+.logi-advisor-usage-chevron { flex: 0 0 auto; opacity: .7; }
+.logi-advisor-usage[open] .logi-advisor-usage-chevron { transform: rotate(180deg); }
+.logi-advisor-usage-details {
+  position: absolute;
+  z-index: 25;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: min(270px, 75vw);
+  padding: 12px;
+  border: 1px solid var(--sfoc-color-border, #334155);
+  border-radius: 10px;
+  background: var(--sfoc-color-surface, #1e293b);
+  color: var(--sfoc-color-text, #e2e8f0);
+  box-shadow: 0 12px 30px rgba(0,0,0,.24);
+  font-size: .73rem;
+}
+.logi-advisor-usage-details strong { display: block; margin-bottom: 8px; font-size: .78rem; }
+.logi-advisor-usage-details div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.logi-advisor-usage-details div span { color: var(--sfoc-color-text-secondary, #94a3b8); }
+.logi-advisor-usage-details div b { font-weight: 650; text-align: right; white-space: nowrap; }
+.logi-artifact { margin: 8px 0 12px 38px; padding: 12px; min-width: 0; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 12px; background: color-mix(in srgb, var(--sfoc-color-canvas, #0f172a) 78%, transparent); color: var(--sfoc-color-text, #e2e8f0); }
+.logi-artifact-heading { display: flex; gap: 9px; align-items: flex-start; font-size: .82rem; }
+.logi-artifact-heading > span { display: grid; flex: 0 0 28px; height: 28px; place-items: center; border-radius: 8px; color: var(--sfoc-color-focus, #38bdf8); background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 12%, transparent); }
+.logi-artifact-heading strong, .logi-artifact-heading p { overflow-wrap: anywhere; }
+.logi-artifact-heading p, .logi-artifact-note { margin: 4px 0 0; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .7rem; line-height: 1.4; }
+.logi-artifact-note { margin: 9px 0; }
+.logi-artifact-preview summary { color: var(--sfoc-color-focus, #38bdf8); font-size: .73rem; cursor: pointer; }
+.logi-artifact-preview pre { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .73rem; line-height: 1.5; }
+.logi-artifact-table-wrap { max-height: 220px; overflow: auto; }
+.logi-artifact-data { border-collapse: collapse; font-size: .7rem; }
+.logi-artifact-data :is(th, td) { padding: 5px 8px; border: 1px solid var(--sfoc-color-border, #334155); text-align: left; overflow-wrap: anywhere; }
+.logi-artifact-chart, .logi-artifact-diagram { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .7rem; }
+.logi-artifact-chart caption, .logi-artifact-diagram caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.logi-artifact-chart th, .logi-artifact-chart td, .logi-artifact-diagram th, .logi-artifact-diagram td { padding: 4px 3px; text-align: left; overflow-wrap: anywhere; }
+.logi-artifact-chart th, .logi-artifact-diagram th { width: 32%; font-weight: 500; }
+.logi-artifact-diagram td:nth-child(2) { width: 25px; color: var(--sfoc-color-focus, #38bdf8); text-align: center; }
+.logi-artifact-diagram :is(th, td) > span { display: block; padding: 6px; border: 1px solid color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 35%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 8%, transparent); }
+.logi-artifact-chart td:last-child { width: 22%; text-align: right; }
+.logi-artifact-bar { position: relative; display: block; height: 7px; border-radius: 8px; background: color-mix(in srgb, var(--sfoc-color-text-secondary, #94a3b8) 16%, transparent); }
+.logi-artifact-bar i { position: absolute; display: block; height: 100%; border-radius: inherit; background: var(--sfoc-color-focus, #38bdf8); }
+.logi-artifact-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.logi-artifact-actions button { padding: 5px 9px; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 7px; background: transparent; color: var(--sfoc-color-text, #e2e8f0); font: inherit; font-size: .68rem; cursor: pointer; }
+.logi-artifact-actions button:hover { border-color: var(--sfoc-color-focus, #38bdf8); }
+.logi-artifact :is(button, summary):focus-visible { outline: 2px solid var(--sfoc-color-focus, #38bdf8); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .logi-advisor-suggestions-button { min-width: 40px; padding: 8px; }
+  .logi-advisor-footer-meta .logi-advisor-model-select { max-width: 100%; }
+}
+
+.logi-advisor-composer {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--sfoc-color-border, #334155);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--sfoc-color-canvas, #0f172a) 72%, transparent);
+  transition: border-color .15s, box-shadow .15s;
+}
+.logi-advisor-composer:focus-within {
+  border-color: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 65%, var(--sfoc-color-border, #334155));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 12%, transparent);
+}
+.logi-advisor-composer .logi-advisor-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.logi-advisor-composer .logi-advisor-input:focus { border: 0; box-shadow: none; }
+.logi-advisor-composer .logi-advisor-input-row { align-items: center; gap: 6px; min-width: 0; }
+.logi-advisor-access { position: static; flex: 0 0 auto; }
+.logi-advisor-access-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; height: 34px; padding: 6px 8px; border-radius: 8px; color: var(--logi-access-color, #94a3b8); font: inherit; font-size: .72rem; font-weight: 650; line-height: 1; white-space: nowrap; cursor: pointer; list-style: none; }
+.logi-advisor-access-trigger::-webkit-details-marker { display: none; }
+.logi-advisor-access-trigger[data-mode='read'] { --logi-access-color: #b6c3d6; }
+.logi-advisor-access-trigger[data-mode='edit'] { --logi-access-color: #55c5ff; }
+.logi-advisor-access-trigger[data-mode='confirm'] { --logi-access-color: #f9c86d; }
+.logi-advisor-access-trigger[data-mode='sandbox'] { --logi-access-color: #ff9696; }
+.logi-advisor-access-trigger[data-mode='custom'] { --logi-access-color: #cbbcff; }
+.logi-advisor-access-trigger[data-mode='unavailable'] { --logi-access-color: #a0a8b7; }
+.logi-advisor-access[open] .logi-advisor-access-trigger, .logi-advisor-access-trigger:hover { background: color-mix(in srgb, var(--logi-access-color, #94a3b8) 12%, transparent); }
+.logi-advisor-access-chevron { opacity: .7; }
+html[data-ui-theme='light'] .logi-advisor-access-trigger[data-mode='read'] { --logi-access-color: #475569; }
+html[data-ui-theme='light'] .logi-advisor-access-trigger[data-mode='edit'] { --logi-access-color: #0369a1; }
+html[data-ui-theme='light'] .logi-advisor-access-trigger[data-mode='confirm'] { --logi-access-color: #945305; }
+html[data-ui-theme='light'] .logi-advisor-access-trigger[data-mode='sandbox'] { --logi-access-color: #b42318; }
+html[data-ui-theme='light'] .logi-advisor-access-trigger[data-mode='custom'] { --logi-access-color: #6941c6; }
+.logi-advisor-access-menu { position: absolute; z-index: 20; bottom: calc(100% + 8px); left: 0; right: 0; width: auto; max-height: min(55vh, 430px); box-sizing: border-box; overflow-y: auto; padding: 14px; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 12px; background: var(--sfoc-color-panel, #1e293b); color: var(--sfoc-color-text, #e2e8f0); box-shadow: 0 12px 30px rgba(0,0,0,.25); }
+.logi-advisor-access-menu > strong { display: block; margin-bottom: 8px; font-size: .86rem; }
+.logi-advisor-access-presets { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.logi-advisor-access-preset { display: flex; align-items: flex-start; gap: 9px; padding: 8px; border: 1px solid transparent; border-radius: 9px; cursor: pointer; }
+.logi-advisor-access-preset:hover { background: color-mix(in srgb, var(--sfoc-color-text, #e2e8f0) 5%, transparent); }
+.logi-advisor-access-preset:has(input:checked) { border-color: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 40%, var(--sfoc-color-border, #334155)); background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 9%, transparent); }
+.logi-advisor-access-preset:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+.logi-advisor-access-preset input { flex: 0 0 auto; margin: 3px 0 0; accent-color: var(--sfoc-color-focus, #38bdf8); }
+.logi-advisor-access-preset svg { flex: 0 0 auto; margin-top: 1px; color: var(--sfoc-color-text-secondary, #94a3b8); }
+.logi-advisor-access-preset[data-preset='edit'] svg { color: #55c5ff; }
+.logi-advisor-access-preset[data-preset='confirm'] svg { color: #f9c86d; }
+.logi-advisor-access-preset[data-preset='sandbox'] svg { color: #ff9696; }
+html[data-ui-theme='light'] .logi-advisor-access-preset[data-preset='edit'] svg { color: #0369a1; }
+html[data-ui-theme='light'] .logi-advisor-access-preset[data-preset='confirm'] svg { color: #945305; }
+html[data-ui-theme='light'] .logi-advisor-access-preset[data-preset='sandbox'] svg { color: #b42318; }
+.logi-advisor-access-preset span { display: grid; min-width: 0; gap: 2px; }
+.logi-advisor-access-preset b { font-size: .76rem; }
+.logi-advisor-access-preset small { color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .69rem; line-height: 1.35; }
+.logi-advisor-access-advanced { margin-top: 9px; border-top: 1px solid var(--sfoc-color-border, #334155); }
+.logi-advisor-access-advanced > summary { padding: 10px 0 2px; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .72rem; font-weight: 650; cursor: pointer; }
+.logi-advisor-access-caption { display: block; margin: 10px 0 5px; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .7rem; font-weight: 650; overflow-wrap: anywhere; }
+.logi-advisor-access-fields { display: grid; gap: 3px; margin: 0; padding: 0; border: 0; }
+.logi-advisor-access-fields label { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; font-size: .75rem; line-height: 1.35; cursor: pointer; }
+.logi-advisor-access-fields input { flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--sfoc-color-focus, #38bdf8); }
+.logi-advisor-access-fields input:disabled + span { opacity: .55; }
+.logi-advisor-access-fields .logi-advisor-access-sub { padding-left: 18px; }
+.logi-advisor-access-menu p { margin: 9px 0 0; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .7rem; line-height: 1.4; }
+@media (max-width: 600px) { .logi-advisor-access-chevron { display: none; } }
+.logi-advisor-composer-spacer { flex: 1 1 auto; min-width: 0; }
+.logi-advisor-composer .logi-advisor-suggestions-button {
+  box-sizing: border-box;
+  height: 34px;
+  align-self: center;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-color: transparent;
+  background: transparent;
+}
+.logi-advisor-composer .logi-advisor-suggestions-button[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 12%, transparent);
+}
+.logi-model-picker { position: static; flex: 0 1 200px; min-width: 74px; max-width: 200px; }
+.logi-model-trigger { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 4px 6px; border: 1px solid transparent; border-radius: 9px; color: var(--sfoc-color-text, #e2e8f0); background: transparent; text-align: left; cursor: pointer; }
+.logi-model-trigger:hover, .logi-model-trigger[aria-expanded='true'] { border-color: var(--sfoc-color-border, #334155); background: color-mix(in srgb, var(--sfoc-color-text, #e2e8f0) 5%, transparent); }
+.logi-model-trigger:disabled { opacity: .58; cursor: not-allowed; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='free'] { --logi-model-accent: #6ee7b7; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='0'] { --logi-model-accent: #c4b5fd; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='1'] { --logi-model-accent: #67e8f9; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='2'] { --logi-model-accent: #fdba74; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='3'] { --logi-model-accent: #f9a8d4; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='4'] { --logi-model-accent: #a5b4fc; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='5'] { --logi-model-accent: #fcd34d; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='6'] { --logi-model-accent: #5eead4; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='7'] { --logi-model-accent: #fda4af; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='8'] { --logi-model-accent: #93c5fd; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='9'] { --logi-model-accent: #d8b4fe; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='10'] { --logi-model-accent: #bef264; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='11'] { --logi-model-accent: #fca5a5; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='12'] { --logi-model-accent: #7dd3fc; }
+:is(.logi-model-trigger, .logi-model-option)[data-model-tone='13'] { --logi-model-accent: #f0abfc; }
+.logi-model-trigger-icon, .logi-model-option-icon { display: grid; flex: 0 0 auto; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--logi-model-accent, #38bdf8); background: color-mix(in srgb, var(--logi-model-accent, #38bdf8) 14%, transparent); }
+html[data-ui-theme='light'] :is(.logi-model-trigger-icon, .logi-model-option-icon) { color: color-mix(in srgb, var(--logi-model-accent, #38bdf8) 55%, #1e293b); }
+.logi-model-trigger-icon svg, .logi-model-option-icon svg { width: 15px; height: 15px; }
+.logi-model-trigger-name, .logi-model-option-copy { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logi-model-trigger-name { font-size: .72rem; font-weight: 650; line-height: 1.15; }
+.logi-model-trigger-chevron { flex: 0 0 auto; color: var(--sfoc-color-text-secondary, #94a3b8); }
+.logi-model-menu { position: absolute; z-index: 25; right: 0; bottom: calc(100% + 8px); left: 0; display: flex; flex-direction: column; max-height: min(60vh, 480px); box-sizing: border-box; padding: 12px; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 13px; color: var(--sfoc-color-text, #e2e8f0); background: var(--sfoc-color-panel, #1e293b); box-shadow: 0 16px 36px rgba(0,0,0,.3); }
+.logi-model-menu[hidden] { display: none; }
+.logi-model-menu-head { display: flex; align-items: center; padding: 1px 2px 6px; }
+.logi-model-menu-head strong { font-size: .85rem; }
+.logi-model-options { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.logi-model-group + .logi-model-group { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--sfoc-color-border, #334155); }
+.logi-model-group-title { padding: 4px 7px; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .68rem; font-weight: 700; }
+.logi-model-option { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 4px 7px; border: 1px solid transparent; border-radius: 8px; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.logi-model-option:hover, .logi-model-option:focus-visible { background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 9%, transparent); }
+.logi-model-option[aria-pressed='true'] { border-color: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 35%, transparent); background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 10%, transparent); }
+.logi-model-option-copy { font-size: .76rem; font-weight: 650; }
+.logi-model-empty { color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .68rem; }
+.logi-model-check { color: var(--sfoc-color-focus, #38bdf8); font-weight: 700; }
+.logi-model-empty { margin: 7px; }
+.logi-model-custom-toggle { margin: 3px 7px; padding: 5px 0; border: 0; color: var(--sfoc-color-focus, #38bdf8); background: transparent; font-size: .72rem; cursor: pointer; }
+.logi-model-custom-form { display: flex; gap: 6px; padding: 4px 7px 7px; }
+.logi-model-custom-form input { flex: 1 1 auto; width: 0; min-width: 0; padding: 7px; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 7px; color: var(--sfoc-color-text, #e2e8f0); background: var(--sfoc-color-canvas, #0f172a); font: inherit; font-size: .72rem; }
+.logi-model-custom-form button { padding: 6px 9px; border: 0; border-radius: 7px; color: #071521; background: var(--sfoc-color-focus, #38bdf8); font-size: .7rem; font-weight: 650; cursor: pointer; }
+.logi-model-error { margin: 8px 4px 0; color: #fca5a5; font-size: .72rem; }
+.logi-model-error[hidden] { display: none; }
+.logi-model-menu[aria-busy='true'] { opacity: .7; pointer-events: none; }
+.logi-model-menu :is(button, input):focus-visible { outline: 2px solid var(--sfoc-color-focus, #38bdf8); outline-offset: 2px; }
+html[data-ui-theme='light'] .logi-model-error { color: #b42318; }
+.logi-advisor-composer .logi-advisor-model-select {
+  min-width: 0;
+  max-width: min(185px, 42%);
+  min-height: 32px;
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sfoc-color-text-secondary, #94a3b8);
+}
+.logi-advisor-composer .logi-advisor-model-select:hover,
+.logi-advisor-composer .logi-advisor-model-select:focus-visible { border-color: var(--sfoc-color-border, #334155); }
+.logi-advisor-composer .logi-advisor-model-select option { color: var(--sfoc-color-text, #e2e8f0); background: var(--sfoc-color-surface, #1e293b); }
+.logi-advisor-composer .logi-advisor-model-select[hidden],
+.logi-advisor-composer .logi-advisor-mode-badge[hidden] { display: none; }
+.logi-advisor-composer .logi-advisor-send,
+.logi-advisor-composer .logi-advisor-stop {
+  flex: 0 0 36px;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
+}
+.logi-advisor-composer .logi-advisor-send::after { content: none; }
+@container (max-width: 430px) {
+  .logi-advisor-suggestions-label, .logi-advisor-composer .logi-advisor-mode-badge { display: none; }
+  .logi-advisor-composer .logi-advisor-model-select { width: 0; flex: 1 1 0; max-width: 100px; }
+  .logi-model-picker { flex: 1 1 0; min-width: 72px; }
+  .logi-model-trigger { gap: 4px; padding-inline: 3px; }
+  .logi-model-trigger-icon { width: 23px; height: 23px; }
+  .logi-model-trigger-chevron { display: none; }
+  .logi-advisor-composer-spacer { flex: 0 1 0; }
+  .logi-advisor-access { flex: 0 1 105px; min-width: 0; }
+  .logi-advisor-access-trigger { max-width: 100%; padding-inline: 6px; }
+  .logi-advisor-access-trigger svg { flex: 0 0 auto; }
+  .logi-advisor-access-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+.logi-advisor-quick-close-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: 20px; font-weight: 400; line-height: 1; }
+.logi-advisor-quick-toggle:hover .logi-advisor-quick-close-icon { color: var(--sfoc-color-text, #e2e8f0); background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 12%, transparent); }
+.logi-advisor-composer .logi-advisor-stop::before { font-size: .75rem; }
+@media (max-width: 480px) {
+  .logi-advisor-composer .logi-advisor-mode-badge { display: none; }
+  .logi-advisor-composer .logi-advisor-model-select { max-width: 48%; }
+}
+@media (prefers-reduced-motion: reduce) { .logi-advisor-composer { transition: none; } }
+
+/* Assistant responses: preserve readable hierarchy in the narrow side panel. */
+.logi-advisor-msg--assistant .logi-advisor-msg-body--md {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.logi-advisor-msg-body--md .logi-md-h1,
+.logi-advisor-msg-body--md .logi-md-h2,
+.logi-advisor-msg-body--md .logi-md-h3,
+.logi-advisor-msg-body--md .logi-md-h4 {
+  padding-left: 0;
+  border-left: 0;
+  margin: 1.15rem 0 .45rem;
+  letter-spacing: 0;
+}
+.logi-advisor-msg-body--md .logi-md-h1 { font-size: 1.03rem; }
+.logi-advisor-msg-body--md .logi-md-h2 { font-size: .96rem; }
+.logi-advisor-msg-body--md .logi-md-h3,
+.logi-advisor-msg-body--md .logi-md-h4 { font-size: .88rem; }
+.logi-advisor-msg-body--md .logi-md-ol {
+  list-style: decimal outside;
+  padding-left: 1.5rem;
+}
+.logi-advisor-msg-body--md .logi-md-ol > .logi-md-li { padding-left: .2rem; }
+.logi-advisor-msg-body--md .logi-md-ol > .logi-md-li::before { content: none; }
+.logi-advisor-msg-body--md .logi-md-ol > .logi-md-li::marker { color: var(--sfoc-color-focus, #38bdf8); font-weight: 700; }
+.logi-advisor-msg-body--md .logi-md-quote {
+  color: var(--sfoc-color-text, #e2e8f0);
+  border-left-color: var(--sfoc-color-focus, #38bdf8);
+  background: color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 7%, transparent);
+}
+.logi-advisor-msg-body--md .logi-md-pre-wrap {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--sfoc-color-border, #334155);
+  border-radius: 10px;
+  background: var(--sfoc-color-canvas, #0f172a);
+}
+.logi-advisor-msg-body--md .logi-md-pre-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 3px 8px 3px 12px;
+  border-bottom: 1px solid var(--sfoc-color-border, #334155);
+  background: color-mix(in srgb, var(--sfoc-color-text-secondary, #94a3b8) 7%, transparent);
+}
+.logi-advisor-msg-body--md .logi-md-pre-language {
+  overflow: hidden;
+  color: var(--sfoc-color-text-secondary, #94a3b8);
+  font: 600 .68rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-overflow: ellipsis;
+}
+.logi-advisor-msg-body--md .logi-md-pre-copy {
+  position: static;
+  flex-shrink: 0;
+  padding: 4px 8px;
+  background: transparent;
+  border-color: transparent;
+}
+.logi-advisor-msg-body--md .logi-md-pre {
+  padding: 12px;
+  overflow-x: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  font-size: .76rem;
+  line-height: 1.6;
+}
+.logi-advisor-msg-body--md .logi-md-pre code { white-space: pre; overflow-wrap: normal; word-break: normal; }
+html[data-ui-theme='light'] .logi-advisor-msg-body--md .logi-md-pre { background: transparent; border: 0; box-shadow: none; }
+html[data-ui-theme='light'] .logi-advisor-msg-body--md .logi-md-pre-copy { background: transparent; border-color: transparent; }
+html[data-ui-theme='light'] .logi-advisor-msg-body--md .logi-md-quote { color: var(--sfoc-color-text, #0f172a); border-left-color: var(--sfoc-color-focus, #0284c7); }
+.logi-advisor-msg-body--md .logi-md-table-wrap { width: auto; }
+.logi-advisor-msg-body--md .logi-md-table { font-size: .76rem; }
+.logi-advisor-msg-body--md .logi-md-table th,
+.logi-advisor-msg-body--md .logi-md-table td { min-width: 5rem; max-width: 18rem; padding: .5rem .65rem; }
+.logi-advisor-msg-body--md :is(button, a, pre):focus-visible {
+  outline: 2px solid var(--sfoc-color-focus, #38bdf8);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .logi-advisor-msg--streaming .logi-advisor-msg-body--md::after { animation: none; }
+}
+.logi-advisor-msg--thinking .logi-advisor-msg-body--thinking {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--sfoc-color-border, #334155);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sfoc-color-canvas, #0f172a) 50%, transparent);
+  color: var(--sfoc-color-text-secondary, #94a3b8);
+}
+.logi-advisor-msg--thinking .logi-advisor-thinking-text { min-width: 0; font-size: .78rem; font-style: normal; line-height: 1.4; }
+.logi-advisor-msg--thinking .logi-advisor-thinking-spinner { width: .85rem; height: .85rem; }
+.logi-advisor-msg--thinking .logi-advisor-thinking-elapsed { padding: 0; border: 0; background: transparent; color: var(--sfoc-color-text-secondary, #94a3b8); font-size: .68rem; }
+@media (prefers-reduced-motion: reduce) {
+  .logi-advisor-thinking-spinner, .logi-advisor-msg--thinking .logi-advisor-msg-avatar { animation: none; }
 }

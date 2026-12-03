@@ -54,6 +54,8 @@ ehthumbs.db
 
 services/*
 
+.playwright-browser-profile/*
+
 #github
 .github/*
 !.github/workflows/
@@ -65,3 +67,5 @@ scripts/*
 !scripts/sync-tabulator-vendor.mjs
 !scripts/sync-jspdf-vendor.mjs
 !scripts/sync-read-excel-file-vendor.mjs
+!scripts/sync-marked-vendor.mjs
+!scripts/sync-dompurify-vendor.mjs

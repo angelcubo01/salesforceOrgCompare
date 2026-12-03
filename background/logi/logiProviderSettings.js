@@ -175,6 +175,16 @@ export async function saveLogiProviderSetting(raw) {
   const requestedId = typeof requested?.id === 'string' ? requested.id.trim() : '';
   const previousConfig = previous.find((item) => item.id === requestedId);
   if (previousConfig && requested && typeof requested === 'object') {
+    const nextBase = normalizeLogiProviderBaseUrl(requested.baseUrl || previousConfig.baseUrl);
+    const nextProvider = String(requested.provider || previousConfig.provider);
+    const nextAuthType = normalizeLogiProviderAuthType(requested.authType || previousConfig.authType);
+    const suppliedKey = typeof requested.apiKey === 'string' ? requested.apiKey.trim() : '';
+    const endpointChanged = nextBase !== normalizeLogiProviderBaseUrl(previousConfig.baseUrl);
+    const identityChanged =
+      nextProvider !== previousConfig.provider ||
+      endpointChanged ||
+      nextAuthType !== previousConfig.authType ||
+      (suppliedKey && suppliedKey !== previousConfig.apiKey);
     const keyOmitted = requested.apiKey === undefined || (typeof requested.apiKey === 'string' && !requested.apiKey.trim());
     if (keyOmitted) {
       const nextBase = normalizeLogiProviderBaseUrl(requested.baseUrl || previousConfig.baseUrl);
@@ -186,8 +196,16 @@ export async function saveLogiProviderSetting(raw) {
         throw new Error('LOGI_PROVIDER_KEY_REQUIRED');
       }
     }
-    if (requested.models === undefined) requested.models = previousConfig.models;
-    if (requested.modelsEndpoint === undefined && previousConfig.modelsEndpoint) {
+    if (identityChanged) {
+      // Catalogs and model selections are credential/endpoint specific. A changed identity
+      // must be configured again before it can become active.
+      requested.model = '';
+      requested.models = [];
+      if (nextProvider !== previousConfig.provider || endpointChanged) {
+        requested.modelsEndpoint = null;
+      }
+    } else if (requested.models === undefined) requested.models = previousConfig.models;
+    if (!identityChanged && requested.modelsEndpoint === undefined && previousConfig.modelsEndpoint) {
       requested.modelsEndpoint = previousConfig.modelsEndpoint;
     }
     if (requested.authType === undefined) requested.authType = previousConfig.authType;
@@ -300,25 +318,16 @@ export async function listLogiProviderModels(id, opts = {}) {
 
 /**
  * "Test" = one real, minimal completion (no tools, a few output tokens) against
- * the configured model, so a cached model listing can never report success for
- * a revoked key or an unusable model. The model listing is refreshed best-effort
- * only to fill the picker when no model is configured yet.
+ * the persisted configured model, so a cached model listing can never report
+ * success for a revoked key or an unusable draft model.
  *
  * @param {unknown} id
  * @param {{ complete?: (provider: string, config: object, request: object, opts: object) => Promise<any>, model?: string }} [deps]
  */
 export async function testLogiProviderSetting(id, deps = {}) {
   const config = await requireLogiProvider(id);
-  /** @type {string[]} */
-  let models = [...(config.models || [])];
-  if (!config.model && !deps.model) {
-    try {
-      models = await listLogiProviderModels(config.id, { force: true });
-    } catch {
-      /* listing is optional (some compatible servers have no /models) */
-    }
-  }
-  const model = String(deps.model || config.model || models[0] || '').trim();
+  const models = [...(config.models || [])];
+  const model = String(config.model || '').trim();
   if (!model) throw new Error('LOGI_PROVIDER_MODEL_REQUIRED');
   const complete = deps.complete || streamAiProviderCompletion;
   const started = Date.now();

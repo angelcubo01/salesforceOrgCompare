@@ -1363,6 +1363,7 @@ export function getQuickEditLogiState() {
   const sameComponent = !!draft && (draft.tabId === tab.id || String(draft.name) === String(tab.name));
   return {
     kind: 'apex',
+    tabId: String(tab.id || ''),
     orgId: String(tab.sourceOrgId || editorSession.orgId || state.leftOrgId || ''),
     name: String(tab.name || ''),
     activeFileName: fileName,
@@ -1377,4 +1378,52 @@ export function getQuickEditLogiState() {
           }
         : null
   };
+}
+
+/** Replaces only the active local editor buffer. The edit is undoable and never deploys. */
+let lastLogiEdit = null;
+export async function applyQuickEditLogiCode(code, { canProceed } = {}) {
+  const value = String(code ?? '');
+  const tab = getActiveTab();
+  if (!tab || !value.trim() || isTabContentBlockedByAuth(tab)) return false;
+  const editor = await ensureEditor();
+  if (!editor || !quickEditWorkbench.hasTab(tab.id) || getActiveTab()?.id !== tab.id) return false;
+  if (typeof canProceed === 'function' && !(await canProceed())) return false;
+  if (getActiveTab()?.id !== tab.id) return false;
+  lastLogiEdit = null;
+  const model = editor.getModel();
+  try {
+    if (model && typeof editor.executeEdits === 'function') {
+      editor.pushUndoStop();
+      if (!editor.executeEdits('logi', [{ range: model.getFullModelRange(), text: value, forceMoveMarkers: true }])) return false;
+      lastLogiEdit = { model, version: model.getVersionId() };
+      editor.pushUndoStop();
+    } else {
+      quickEditWorkbench.setValue(tab.id, value);
+    }
+  } catch {
+    quickEditWorkbench.setValue(tab.id, value);
+  }
+  tab.content = value;
+  renderDocTabs();
+  updateEditorActionButtons();
+  flushPersistSession();
+  editor.focus?.();
+  return true;
+}
+
+export function undoQuickEditLogiCode() {
+  const editor = quickEditWorkbench.getEditor();
+  const model = editor?.getModel();
+  if (!model || model !== lastLogiEdit?.model || model.getVersionId() !== lastLogiEdit.version) return false;
+  lastLogiEdit = null;
+  const tab = getActiveTab();
+  if (!editor || !tab) return false;
+  editor.trigger?.('logi', 'undo', null);
+  tab.content = quickEditWorkbench.getValue(tab.id);
+  renderDocTabs();
+  updateEditorActionButtons();
+  flushPersistSession();
+  editor.focus?.();
+  return true;
 }

@@ -54,7 +54,7 @@ describe('i18n parity (es/en)', () => {
     const broken = [];
     for (const [lang, dict] of Object.entries({ es, en })) {
       for (const [key, value] of Object.entries(dict)) {
-        if (/Ã[\u0080-¿¡-ÿ]|â€|Â[ -¿]/.test(String(value))) broken.push(`${lang}:${key}`);
+        if (/Ã[\u0080-\u00ff]|â€|Â[\u00a0-\u00bf]/.test(String(value))) broken.push(`${lang}:${key}`);
       }
     }
     expect(broken).toEqual([]);

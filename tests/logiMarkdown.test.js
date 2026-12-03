@@ -51,6 +51,18 @@ describe('linkifyLogiLineRefs', () => {
 });
 
 describe('renderLogiMarkdown tables', () => {
+  it('keeps fenced code literal and labels its language without injecting links', () => {
+    const html = renderLogiMarkdown('```xml\n<item value="&amp;">ApexClass/MyClass</item>\n```', { instanceUrl: 'https://example.salesforce.com' });
+    expect(html).toContain('logi-md-pre-language">xml');
+    expect(html).toContain('&lt;item value=&quot;&amp;amp;&quot;&gt;ApexClass/MyClass&lt;/item&gt;');
+    expect(html).not.toContain('logi-md-setup-link');
+  });
+
+  it('preserves ordered list starting numbers', () => {
+    const html = renderLogiMarkdown('3. Third\n4. Fourth');
+    expect(html).toContain('<ol class="logi-md-ol" start="3">');
+  });
+
   it('renders a normal GFM table', () => {
     const html = renderLogiMarkdown('| A | B |\n| --- | --- |\n| 1 | 2 |');
     expect(html).toContain('logi-md-table');

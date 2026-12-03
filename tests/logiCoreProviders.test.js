@@ -52,6 +52,20 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('saving a provider: key safety and re-save', () => {
+  it('stores credentials without a model so models can be loaded before activation', async () => {
+    installPermissions();
+    const saved = await saveLogiProviderSetting(card({ model: '', models: [] }));
+    expect(saved).toMatchObject({ configured: true, model: '', models: [] });
+    expect((await getLogiProviderSettings())[0].apiKey).toBe('sk-test-key-1234');
+  });
+
+  it('invalidates the model and catalog when credentials change', async () => {
+    installPermissions();
+    await saveLogiProviderSetting(card({ models: ['gpt-4o'] }));
+    const saved = await saveLogiProviderSetting(card({ apiKey: 'sk-replaced-key-9999', model: 'gpt-4o' }));
+    expect(saved).toMatchObject({ model: '', models: [] });
+  });
+
   it('SECURITY: an empty key is NOT kept when the base URL origin changes', async () => {
     installPermissions();
     await saveLogiProviderSetting(card({ provider: 'openai-compatible', id: 'custom', baseUrl: 'https://llm.good.example/v1' }));
@@ -189,15 +203,12 @@ describe('"Test" performs a REAL minimal completion', () => {
     await expect(testLogiProviderSetting('openai-default')).rejects.toThrow('LOGI_PROVIDER_HTTP_401');
   });
 
-  it('without a configured model it picks the first listed one', async () => {
+  it('requires a persisted model even when the catalog contains one', async () => {
     installPermissions();
-    await saveLogiProviderSetting(card({ model: '' }));
-    vi.stubGlobal('fetch', vi.fn(async (url) => String(url).endsWith('/models')
-      ? new Response(JSON.stringify({ data: [{ id: 'gpt-4o-mini' }] }), { status: 200 })
-      : new Response('data: {"type":"response.completed","response":{}}\n\n', { status: 200 })));
+    await saveLogiProviderSetting(card({ model: '', models: ['gpt-4o-mini'] }));
     const complete = vi.fn(async () => ({ model: 'gpt-4o-mini', latencyMs: 5 }));
-    await testLogiProviderSetting('openai-default', { complete });
-    expect(complete.mock.calls[0][2].model).toBe('gpt-4o-mini');
+    await expect(testLogiProviderSetting('openai-default', { complete })).rejects.toThrow('LOGI_PROVIDER_MODEL_REQUIRED');
+    expect(complete).not.toHaveBeenCalled();
   });
 
   it('fails with LOGI_PROVIDER_MODEL_REQUIRED when there is no model at all', async () => {
@@ -503,6 +514,24 @@ describe('aiAdvisor:saveSettings rules', () => {
     // the UI sees it as the picker's current model
     expect(res.userSettings.logiSelectedByokModel).toBe('gpt-4o-mini');
     expect(res.config.toolsSupported).toBe(true);
+  });
+
+  it('switches between configured providers and Free without leaking model selections', async () => {
+    installPermissions();
+    await entitled();
+    await saveLogiProviderSetting(card({ models: ['gpt-4o', 'gpt-4o-mini'] }));
+    await saveLogiProviderSetting({ id: 'g', provider: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', apiKey: 'AIzaSyFakeKey123456', authType: 'api-key', model: 'gemini-2.5-flash', models: ['gemini-2.5-flash'] });
+    const { handleLogiAdvisorSaveSettings } = await import('../background/logi/apexLogAiAdvisor.js');
+    expect((await handleLogiAdvisorSaveSettings({ logiMode: 'byok', logiProviderId: 'openai-default', logiSelectedByokModel: 'gpt-4o-mini' })).ok).toBe(true);
+    const gemini = await handleLogiAdvisorSaveSettings({ logiMode: 'byok', logiProviderId: 'g', logiSelectedByokModel: 'gemini-2.5-flash' });
+    expect(gemini).toMatchObject({ ok: true, config: { logiMode: 'byok', activeProvider: 'gemini' } });
+    let stored = await loadLogiUserSettings();
+    expect(stored.logiSelectedModelByProvider).toEqual({ 'openai-default': 'gpt-4o-mini', g: 'gemini-2.5-flash' });
+    const free = await handleLogiAdvisorSaveSettings({ logiMode: 'free', logiProviderId: null });
+    expect(free).toMatchObject({ ok: true, config: { logiMode: 'free' } });
+    stored = await loadLogiUserSettings();
+    expect(stored.logiProviderId).toBeNull();
+    expect(stored.logiSelectedModelByProvider['openai-default']).toBe('gpt-4o-mini');
   });
 
   it('BYOK cannot be activated when it is disabled remotely', async () => {

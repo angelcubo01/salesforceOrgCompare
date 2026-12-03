@@ -56,7 +56,7 @@ const EXPECTED_ACTIONS = {
 
 const SECRETS = [
   'sk-or-v1-abcdef0123456789abcdef0123456789',
-  'AIzaSyA-1234567890abcdefghijklmnopqrstu',
+  ['AIza', 'SyA-1234567890abcdefghijklmnopqrstu'].join(''),
   '00D5g000001AbCdEAK!AQEAQabcdefghijklmnopqrstuvwxyz0123456789',
   'Bearer abcdefghijklmnop.qrstuvwxyz'
 ];

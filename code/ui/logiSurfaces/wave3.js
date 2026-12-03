@@ -29,8 +29,8 @@ import { fetchBulkFailedResultsForLogi, getBulkJobMonitorLogiState } from '../bu
 import { getEventMonitorLogiState } from '../eventMonitorPanel.js';
 import { getFieldHistoryLogiState } from '../fieldHistoryPanel.js';
 import { applyGeneratePackageXmlLogiText, getGeneratePackageXmlLogiState } from '../generatePackageXmlPanel.js';
-import { getQuickEditLogiState } from '../quickEditPanel.js';
-import { getLightningQuickEditLogiState } from '../lightningQuickEditPanel.js';
+import { applyQuickEditLogiCode, getQuickEditLogiState, undoQuickEditLogiCode } from '../quickEditPanel.js';
+import { applyLightningQuickEditLogiCode, getLightningQuickEditLogiState, undoLightningQuickEditLogiCode } from '../lightningQuickEditPanel.js';
 import {
   WAVE3_SURFACES,
   WAVE3_SURFACE_IDS,
@@ -161,10 +161,11 @@ function applyToRestExplorer(result, ctx) {
   const suggestion = parseRequestSuggestion(extractApplyPayload(result, ctx));
   if (!suggestion) {
     notify('logi.wave3.apply.invalidPayload', undefined, 'warn');
-    return;
+    return false;
   }
   const ok = applyRestExplorerLogiRequest(suggestion);
   notify(ok ? 'logi.wave3.apply.request' : 'logi.wave3.apply.unavailable', undefined, ok ? 'success' : 'warn');
+  return ok === true;
 }
 
 function applyToDataImport(result, ctx) {
@@ -176,11 +177,12 @@ function applyToDataImport(result, ctx) {
   );
   if (!parsed) {
     notify('logi.wave3.apply.invalidPayload', undefined, 'warn');
-    return;
+    return false;
   }
   const count = applyDataImportLogiMapping(parsed.mapping);
   if (count > 0) notify('logi.wave3.apply.mapping', { count });
   else notify('logi.wave3.apply.mappingNone', undefined, 'warn');
+  return count > 0;
 }
 
 function applyToPackageXml(result, ctx) {
@@ -191,18 +193,19 @@ function applyToPackageXml(result, ctx) {
   });
   if (!sanitized.ok || !sanitized.xml) {
     notify('logi.wave3.apply.invalidPayload', undefined, 'warn');
-    return;
+    return false;
   }
   const ok = applyGeneratePackageXmlLogiText(sanitized.xml);
   if (!ok) {
     notify('logi.wave3.apply.unavailable', undefined, 'warn');
-    return;
+    return false;
   }
   notify('logi.wave3.apply.manifest');
   const dropped = [...sanitized.droppedTypes, ...sanitized.droppedWildcards];
   if (dropped.length) {
     notify('logi.wave3.apply.manifestDropped', { count: dropped.length, types: dropped.slice(0, 5).join(', ') }, 'warn');
   }
+  return true;
 }
 
 /** Opens Query Explorer and loads the SOQL into its editor. Never runs the query. */
@@ -210,7 +213,7 @@ async function applyToQueryExplorer(result, ctx) {
   const query = cleanSoqlPayload(extractApplyPayload(result, ctx));
   if (!query) {
     notify('logi.wave3.apply.invalidPayload', undefined, 'warn');
-    return;
+    return false;
   }
   let ok = false;
   try {
@@ -222,6 +225,7 @@ async function applyToQueryExplorer(result, ctx) {
     ok = false;
   }
   notify(ok ? 'logi.wave3.apply.soql' : 'logi.wave3.apply.unavailable', undefined, ok ? 'success' : 'warn');
+  return ok;
 }
 
 /* -------------------------------------------------------------------- surface table */
@@ -264,10 +268,24 @@ const BEHAVIOUR = {
     onApply: applyToPackageXml
   },
   [WAVE3_SURFACE_IDS.codeEdit]: {
-    getContext: ({ actionId }) => codeEditContext(getQuickEditLogiState, actionId)
+    getContext: ({ actionId }) => codeEditContext(getQuickEditLogiState, actionId),
+    getApplyTarget: () => { const st = getQuickEditLogiState(); return st ? { orgId: st.orgId, tabId: st.tabId, name: st.name, file: st.activeFileName, content: st.files?.find((file) => file.fileName === st.activeFileName)?.content || '' } : null; },
+    onApply: async (result, ctx) => {
+      const ok = await applyQuickEditLogiCode(extractApplyPayload(result, ctx), { canProceed: ctx?.canProceed });
+      notify(ok ? 'logi.wave3.apply.code' : 'logi.wave3.apply.unavailable', undefined, ok ? 'success' : 'warn');
+      return ok;
+    },
+    onUndo: undoQuickEditLogiCode
   },
   [WAVE3_SURFACE_IDS.codeEditLightning]: {
-    getContext: ({ actionId }) => codeEditContext(getLightningQuickEditLogiState, actionId)
+    getContext: ({ actionId }) => codeEditContext(getLightningQuickEditLogiState, actionId),
+    getApplyTarget: () => { const st = getLightningQuickEditLogiState(); return st ? { orgId: st.orgId, tabId: st.tabId, name: st.name, file: st.activeFileName, content: st.files?.find((file) => file.fileName === st.activeFileName)?.content || '' } : null; },
+    onApply: async (result, ctx) => {
+      const ok = await applyLightningQuickEditLogiCode(extractApplyPayload(result, ctx), { canProceed: ctx?.canProceed });
+      notify(ok ? 'logi.wave3.apply.code' : 'logi.wave3.apply.unavailable', undefined, ok ? 'success' : 'warn');
+      return ok;
+    },
+    onUndo: undoLightningQuickEditLogiCode
   }
 };
 
@@ -284,6 +302,8 @@ export function buildWave3SurfaceDefinitions() {
       getMount: () => ensureSlot(spec.id, spec.mount),
       getContext: behaviour.getContext,
       ...(behaviour.onApply ? { onApply: behaviour.onApply } : {}),
+      ...(behaviour.getApplyTarget ? { getApplyTarget: behaviour.getApplyTarget } : {}),
+      ...(behaviour.onUndo ? { onUndo: behaviour.onUndo } : {}),
       getOrgId: behaviour.getOrgId || (() => surfaceOrgId(spec.id))
     });
   });

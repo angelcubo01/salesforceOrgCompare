@@ -289,12 +289,13 @@ function buildProviderForm(type) {
   const state = () => {
     const configured = Boolean(current?.configured || current?.authType === 'none');
     const isActive = activeProviderId === id;
-    testBtn.disabled = !configured;
+    const hasPersistedModel = Boolean(String(current?.model || '').trim());
+    testBtn.disabled = !configured || !hasPersistedModel;
     modelsBtn.disabled = !configured;
     deleteBtn.hidden = !current;
     useBtn.hidden = isActive;
-    // Needs only a configured provider with a model; the connection test is informative.
-    useBtn.disabled = !configured || !(current?.model || modelInput.value.trim());
+    // A draft model is deliberately not enough: save it before activating the provider.
+    useBtn.disabled = !configured || !hasPersistedModel;
     useBtn.title = '';
   };
   state();
@@ -307,7 +308,19 @@ function buildProviderForm(type) {
   });
   for (const input of [baseUrl, modelInput, authSelect, headerInput, endpointInput]) input?.addEventListener('input', rememberDraft);
   modelInput.addEventListener('input', state);
-  baseUrl.addEventListener('input', () => { void refreshOrigin(); });
+  baseUrl.addEventListener('input', () => {
+    // A catalogue/model belongs to one endpoint. Do not silently carry it to another host.
+    try {
+      if (current?.baseUrl && new URL(current.baseUrl).href.replace(/\/+$/, '') !== new URL(baseUrl.value).href.replace(/\/+$/, '')) {
+        modelInput.value = '';
+        fillModels([]);
+        verifiedProviders.delete(id);
+        rememberDraft();
+        state();
+      }
+    } catch { /* the normal URL validation below owns invalid drafts */ }
+    void refreshOrigin();
+  });
   void refreshOrigin();
 
   const reload = async () => { await loadSavedProviders(); renderModes(); };
@@ -318,7 +331,6 @@ function buildProviderForm(type) {
     const authType = authSelect?.value || definition.authTypes[0];
     if (authType === 'custom' && !headerInput?.value.trim()) { status(t('settings.logi.customHeaderRequired'), 'error'); return; }
     if (!current?.configured && authType !== 'none' && !keyInput.value.trim()) { status(t('settings.logi.keyRequired'), 'error'); return; }
-    if (!modelInput.value.trim()) { status(t('settings.logi.modelRequired'), 'error'); return; }
     // Chrome only shows the permission prompt for a direct user gesture, so it must be
     // requested here (not from the service worker) and only for this exact origin.
     let granted = false;
@@ -335,17 +347,16 @@ function buildProviderForm(type) {
     }).catch(() => null);
     if (response?.ok) {
       keyInput.value = '';
+      if (response.providerCleared) activeProviderId = null;
       verifiedProviders.delete(id);
-      // What is marked in Settings is what Logi uses: a saved, usable provider becomes the active one.
-      const activated = await send('aiAdvisor:saveSettings', { logiMode: 'byok', logiProviderId: id }).catch(() => null);
-      if (activated?.ok) { activeProviderId = id; lastConfig = activated.config || lastConfig; }
+      drafts.delete(type);
       await reload();
       setRowStatus(
         document.querySelector(`.settings-logi-mode[data-type="${type}"]`),
-        activated?.ok
-          ? t('settings.logi.usingNow', { provider: label })
-          : t('settings.logi.activateFailed', { detail: failureText(activated, 'logi.error.generic') }),
-        activated?.ok ? 'ok' : 'error'
+        response.provider?.model
+          ? t('settings.logi.saved.provider', { provider: label })
+          : t('settings.logi.statusNeedsModel'),
+        'ok'
       );
     } else {
       status(t('settings.logi.saveProviderFailed', { detail: failureText(response, 'logi.error.generic') }), 'error');
@@ -353,7 +364,7 @@ function buildProviderForm(type) {
   });
 
   testBtn.addEventListener('click', async () => {
-    if (!modelInput.value.trim() && !current?.model) { status(t('settings.logi.testNeedsModel'), 'error'); return; }
+    if (!current?.model) { status(t('settings.logi.testNeedsModel'), 'error'); return; }
     status(t('settings.logi.testing'));
     const response = await send('logi:testProvider', { providerId: id }).catch(() => null);
     if (response?.ok) {
@@ -460,8 +471,7 @@ function renderModes() {
       expandedType = type;
       renderModes();
       if (!type) void switchToFree();
-      // An already-configured provider takes effect as soon as it is picked (like Free).
-      else if (view.configured && !view.active) void activateProvider(type);
+      // Provider rows only expand here. Activation is an explicit "Use in Logi" action.
     });
     wrap.append(row);
   }
@@ -582,7 +592,9 @@ function applyLogiConfig(config) {
   }
   renderLanguageSelect(config);
   void loadSavedProviders().then(async () => {
-    const stale = staleCheck && !savedProviders.some((item) => item.id === staleCheck && (item.configured || item.authType === 'none'));
+    const stale = staleCheck && !savedProviders.some((item) =>
+      item.id === staleCheck && (item.configured || item.authType === 'none') && String(item.model || '').trim()
+    );
     if (stale) {
       // Leftover from an earlier version that saved the selection before a key existed.
       activeProviderId = null;

@@ -2451,24 +2451,26 @@
                 </div>
               </section>
             </div>
-            <div id="permissionDiffUserAssignments" class="permission-diff-user-assignments hidden"></div>
-            <div class="permission-diff-filters permission-diff-filters-shared hidden">
-              <div class="permission-diff-field">
-                <label for="permissionDiffFilter" class="permission-diff-field-label" data-i18n="permDiff.filter">Buscar</label>
-                <input id="permissionDiffFilter" type="search" class="permission-diff-input" data-i18n-placeholder="permDiff.filterPh" placeholder="Buscar en resultados…" />
+            <div id="permissionDiffResultsScroll" class="permission-diff-results-scroll hidden" role="region" tabindex="0" data-i18n-aria-label="permDiff.ariaSection">
+              <div id="permissionDiffUserAssignments" class="permission-diff-user-assignments hidden"></div>
+              <div class="permission-diff-filters permission-diff-filters-shared hidden">
+                <div class="permission-diff-field">
+                  <label for="permissionDiffFilter" class="permission-diff-field-label" data-i18n="permDiff.filter">Buscar</label>
+                  <input id="permissionDiffFilter" type="search" class="permission-diff-input" data-i18n-placeholder="permDiff.filterPh" placeholder="Buscar en resultados…" />
+                </div>
+                <label class="permission-diff-diff-only">
+                  <input type="checkbox" id="permissionDiffDiffOnly" />
+                  <span data-i18n="permDiff.diffOnly">Solo diferencias</span>
+                </label>
               </div>
-              <label class="permission-diff-diff-only">
-                <input type="checkbox" id="permissionDiffDiffOnly" />
-                <span data-i18n="permDiff.diffOnly">Solo diferencias</span>
-              </label>
-            </div>
-            <p id="permissionDiffSummary" class="permission-diff-summary hidden"></p>
-            <div id="permissionDiffGenericResults" class="permission-diff-table-wrap hidden">
-              <table id="permissionDiffTable" class="permission-diff-table">
-                <thead id="permissionDiffThead"></thead>
-                <tbody id="permissionDiffTbody"></tbody>
-              </table>
-              <p id="permissionDiffEmpty" class="permission-diff-empty hidden" data-i18n="permDiff.empty">No hay resultados con los filtros actuales.</p>
+              <p id="permissionDiffSummary" class="permission-diff-summary hidden"></p>
+              <div id="permissionDiffGenericResults" class="permission-diff-table-wrap hidden">
+                <table id="permissionDiffTable" class="permission-diff-table">
+                  <thead id="permissionDiffThead"></thead>
+                  <tbody id="permissionDiffTbody"></tbody>
+                </table>
+                <p id="permissionDiffEmpty" class="permission-diff-empty hidden" data-i18n="permDiff.empty">No hay resultados con los filtros actuales.</p>
+              </div>
             </div>
           </div>
         </div>
@@ -3743,6 +3745,7 @@
     </div>
 
     <script src="../vendor/jsdiff/diff.min.js"></script>
+    <script src="../vendor/jspdf/jspdf.umd.min.js"></script>
     <script src="../vendor/monaco-editor/min/vs/loader.js"></script>
     <script src="./editor/monaco-amd-config.js"></script>
     <script src="../vendor/read-excel-file/read-excel-file.min.js"></script>

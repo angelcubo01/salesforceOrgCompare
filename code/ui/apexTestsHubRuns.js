@@ -314,8 +314,9 @@ function createApexRunsMoreOptionsMenu(opts) {
       e.stopPropagation();
       closeAllApexRunsMoreMenus();
       if (el.disabled) return;
-      item.onClick();
+      el._apexRunOnClick();
     });
+    el._apexRunOnClick = item.onClick;
     menu.appendChild(el);
   }
 
@@ -3339,8 +3340,6 @@ async function renderHubRunsTable(opts = {}) {
   if (!tbody || !wrap || !empty) return;
 
   ensureApexRunsMoreMenuDismiss();
-  closeAllApexRunsMoreMenus();
-
   initApexTestsClearRunsButton();
   const rawJobs = await loadAllStoredJobs();
   let list = pruneExpiredStoredJobs(rawJobs);
@@ -3434,9 +3433,9 @@ async function renderHubRunsTable(opts = {}) {
     savedWrapAnchor = captureScrollAnchorInContainer(tableWrap, detachedDetailRow);
     savedExpandFilter = readDetailFilterState(detachedDetailRow?.querySelector('.apex-tests-runs-detail-inner'));
     savedDetailScroll = getRunDetailInnerScrollEl(detachedDetailRow)?.scrollTop ?? 0;
-    detachedDetailRow?.remove();
   }
-  tbody.innerHTML = '';
+  const oldRows = new Map([...tbody.querySelectorAll('tr[data-row-key]')].map((row) => [row.dataset.rowKey, row]));
+  let previousRow = null;
 
   for (let idx = 0; idx < enriched.length; idx++) {
     try {
@@ -3448,7 +3447,8 @@ async function renderHubRunsTable(opts = {}) {
       const run = pickRunForStoredJob(poll, jobId);
       runsForStop.push(run);
 
-      const tr = document.createElement('tr');
+      const tr = oldRows.get(exKey) || document.createElement('tr');
+      oldRows.delete(exKey);
       tr.dataset.rowKey = exKey;
       tr.dataset.jobId = jobId;
       tr.dataset.orgId = rowOrgId;
@@ -3652,13 +3652,47 @@ async function renderHubRunsTable(opts = {}) {
     actionsInner.appendChild(createApexRunsActionGroup([btnRerun, btnRerunFailures]));
     actionsInner.appendChild(createApexRunsActionGroup([btnAbort, moreMenu]));
     tdActions.appendChild(actionsInner);
-    tr.appendChild(tdExpand);
-    tr.appendChild(tdEnv);
-    tr.appendChild(tdStarted);
-    tr.appendChild(tdStatus);
-    tr.appendChild(tdTests);
-    tr.appendChild(tdActions);
-    tbody.appendChild(tr);
+    if (tr.isConnected) {
+      const oldMenu = tr.querySelector('.apex-tests-runs-more-wrap');
+      const newMenu = tdActions.querySelector('.apex-tests-runs-more-wrap');
+      if (oldMenu && newMenu) {
+        const oldItems = oldMenu.querySelectorAll('.apex-tests-runs-more-item');
+        const newItems = newMenu.querySelectorAll('.apex-tests-runs-more-item');
+        oldItems.forEach((item, index) => {
+          const next = newItems[index];
+          if (!next) return;
+          item._apexRunOnClick = next._apexRunOnClick;
+          item.disabled = next.disabled;
+          item.title = next.title;
+          if (item.innerHTML !== next.innerHTML) item.innerHTML = next.innerHTML;
+          item.className = next.className;
+        });
+        const oldGroups = tr.cells[5].querySelectorAll('.apex-tests-runs-action-group');
+        const newGroups = tdActions.querySelectorAll('.apex-tests-runs-action-group');
+        oldGroups.forEach((group, index) => {
+          const nextGroup = newGroups[index];
+          if (!nextGroup) return;
+          const oldButtons = group.querySelectorAll(':scope > button');
+          const newButtons = nextGroup.querySelectorAll(':scope > button');
+          oldButtons.forEach((button, buttonIndex) => {
+            if (newButtons[buttonIndex]) button.replaceWith(newButtons[buttonIndex]);
+          });
+        });
+      }
+      const cells = [tdExpand, tdEnv, tdStarted, tdStatus, tdTests, tdActions];
+      cells.forEach((cell, index) => {
+        const old = tr.cells[index];
+        if (index === 5 && oldMenu && newMenu) return;
+        if (index > 0 && index < 5 && old?.outerHTML === cell.outerHTML) return;
+        old.replaceWith(cell);
+      });
+    } else {
+      tr.append(tdExpand, tdEnv, tdStarted, tdStatus, tdTests, tdActions);
+    }
+    const expected = previousRow ? previousRow.nextElementSibling : tbody.firstElementChild;
+    if (expected !== tr) tbody.insertBefore(tr, expected);
+    previousRow = tr.nextElementSibling?.classList.contains('apex-tests-runs-detail-row')
+      ? tr.nextElementSibling : tr;
 
     btnExpand.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -3742,12 +3776,19 @@ async function renderHubRunsTable(opts = {}) {
     }
   }
 
+  for (const row of oldRows.values()) {
+    if (row.nextElementSibling?.classList.contains('apex-tests-runs-detail-row')) {
+      row.nextElementSibling.remove();
+    }
+    row.remove();
+  }
+
   if (reopenKey) {
     const anchor = tbody.querySelector(`tr[data-row-key="${CSS.escape(reopenKey)}"]`);
     const parsed = parseRunExpandKey(reopenKey);
     if (anchor && parsed) {
       if (detachedDetailRow) {
-        anchor.insertAdjacentElement('afterend', detachedDetailRow);
+        if (anchor.nextElementSibling !== detachedDetailRow) anchor.insertAdjacentElement('afterend', detachedDetailRow);
         restoreElementScroll(getRunDetailInnerScrollEl(detachedDetailRow), savedDetailScroll);
         syncAllExpandButtonStates();
       } else {
@@ -3818,12 +3859,13 @@ function shouldStopPollingAfterRuns(runs, storedJobs = []) {
  * con fallos del último poll.
  * @returns {{ orgId: string, jobId: string } | null}
  */
-function resolveLogiTargetRun() {
+function resolveLogiTargetRun(restrictOrgId = '') {
   const expanded = parseRunExpandKey(expandedRunKey);
-  if (expanded?.orgId && expanded?.jobId) return expanded;
+  if (expanded?.orgId && expanded?.jobId && (!restrictOrgId || expanded.orgId === restrictOrgId)) return expanded;
   const polls = lastPollResult?.pollsByOrgId || {};
   let fallback = null;
   for (const [orgId, poll] of Object.entries(polls)) {
+    if (restrictOrgId && orgId !== restrictOrgId) continue;
     if (!poll?.ok) continue;
     for (const run of poll.runs || []) {
       if (!run?.job || !isApexTestTerminalJobStatus(run.job.Status)) continue;
@@ -3844,7 +3886,7 @@ function resolveLogiTargetRun() {
  */
 export async function getApexTestsLogiState(opts = {}) {
   const empty = { orgId: String(state.leftOrgId || ''), jobId: '', methods: [], failures: [], source: null, coverage: null };
-  const target = resolveLogiTargetRun();
+  const target = resolveLogiTargetRun(String(opts.restrictOrgId || ''));
   if (!target) return empty;
   const { orgId, jobId } = target;
   const methodsRes = await loadRunMethods(orgId, jobId);

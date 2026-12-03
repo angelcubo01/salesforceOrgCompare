@@ -744,6 +744,22 @@ async function runComparison() {
   }
 }
 
+/** Run only the selection already prepared by the user; never change organizations or type. */
+export async function runMetadataTypeComparisonForLogi({ canProceed } = {}) {
+  const left = state.leftOrgId;
+  const right = state.rightOrgId;
+  const type = document.getElementById('metadataTypeCompareTypeSelect')?.value?.trim() || '';
+  if (!left || !right || !type) return { ok: false, reason: 'SELECT_ORGS_AND_METADATA_TYPE' };
+  if (compareInFlight) return { ok: false, reason: 'COMPARISON_IN_PROGRESS' };
+  if (typeof canProceed !== 'function' || !(await canProceed())) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  if (state.leftOrgId !== left || state.rightOrgId !== right || document.getElementById('metadataTypeCompareTypeSelect')?.value?.trim() !== type) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  if (compareInFlight) return { ok: false, reason: 'COMPARISON_IN_PROGRESS' };
+  await runComparison();
+  if (!(await canProceed()) || state.leftOrgId !== left || state.rightOrgId !== right || currentMetadataType !== type) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  if (!mergedRows.length) return { ok: false, reason: 'NO_COMPARISON_RESULTS' };
+  return { ok: true, rows: mergedRows.length };
+}
+
 export function invalidateMetadataTypeComparePanel() {
   if (compareInFlight) {
     void cancelMetadataTypeCompareUi({ silent: true });

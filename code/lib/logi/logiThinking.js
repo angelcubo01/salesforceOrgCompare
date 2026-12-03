@@ -135,7 +135,7 @@ export function ensureThinkingRotation(modal, deps) {
     const keys = THINKING_MESSAGE_KEYS[mode] || THINKING_MESSAGE_KEYS.default;
     const key = keys[thinkingRotateIndex % keys.length] || keys[0];
     const el = modal.querySelector('.logi-advisor-thinking-text');
-    if (el) el.textContent = formatThinkingLabel(deps.t(key), rt.thinkingReason);
+    if (el) el.textContent = rt.thinkingReason || (mode === 'tools' ? deps.t('logi.framework.chat.readingContext') : deps.t(key));
     syncThinkingTrace(modal, deps, rt);
     return;
   }
@@ -164,7 +164,7 @@ export function ensureThinkingRotation(modal, deps) {
     const key = keys[thinkingRotateIndex % keys.length];
     const el = modal.querySelector('.logi-advisor-thinking-text');
     if (el) {
-      el.textContent = formatThinkingLabel(deps.t(key), rtNow.thinkingReason);
+      el.textContent = rtNow.thinkingReason || (currentMode === 'tools' ? deps.t('logi.framework.chat.readingContext') : deps.t(key));
     }
     syncThinkingTrace(modal, deps, rtNow);
     thinkingRotateIndex += 1;

@@ -3841,7 +3841,13 @@ export function installMessageHandlers() {
           case 'logi:saveProvider': {
             try {
               await assertLogiEntitlement();
-              reply({ ok: true, provider: await saveLogiProviderSetting(message.providerConfig) });
+              const provider = await saveLogiProviderSetting(message.providerConfig);
+              const settings = await loadLogiUserSettings();
+              const invalidatedActive = settings.logiProviderId === provider.id && !provider.model;
+              if (invalidatedActive) {
+                await saveLogiUserSettings({ logiProviderId: null, logiMode: 'free' });
+              }
+              reply({ ok: true, provider, providerCleared: invalidatedActive });
             } catch (e) { replyLogiHandlerError(reply, e, 'LOGI_PROVIDER_SAVE_FAILED'); }
             break;
           }

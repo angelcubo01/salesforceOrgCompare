@@ -6,7 +6,8 @@
  * unit-testable in Node and replaceable by another view implementation.
  */
 import { escapeHtml } from '../../../shared/htmlEscape.js';
-import { LOGI_AVATAR_SVG, QUICK_ACTION_META } from './logiIcons.js';
+import { LOGI_AVATAR_SVG, QUICK_ACTION_META, QUICK_ACTIONS_ICON_SVG } from './logiIcons.js';
+import { visibleLogiUserMessage } from '../../../shared/logi/logiVisibleMessage.js';
 import {
   formatLineRefBadgeLabel,
   formatQuoteBadgeLabel,
@@ -38,18 +39,11 @@ export function buildThinkingBubbleHtml(deps) {
     <span class="logi-advisor-msg-avatar">${LOGI_AVATAR_SVG}</span>
     <div class="logi-advisor-msg-wrap">
       <span class="logi-advisor-msg-name">${escapeHtml(personaName(deps))}</span>
-      <details class="logi-advisor-thinking-card" open>
-        <summary class="logi-advisor-msg-body logi-advisor-msg-body--thinking">
+      <div class="logi-advisor-msg-body logi-advisor-msg-body--thinking">
           <span class="logi-advisor-thinking-spinner" aria-hidden="true"></span>
           <span class="logi-advisor-thinking-text"></span>
           <span class="logi-advisor-thinking-elapsed" data-logi-thinking-elapsed aria-label="${escapeHtml(deps.t('apexLogViewer.logi.thinkingElapsed'))}">0:00</span>
-        </summary>
-        <div class="logi-advisor-thinking-trace">
-          <span class="logi-advisor-thinking-trace-label">${escapeHtml(deps.t('apexLogViewer.logi.thinkingStep'))}</span>
-          <strong data-logi-thinking-status></strong>
-          <span data-logi-thinking-reason></span>
-        </div>
-      </details>
+      </div>
     </div>
   </div>`;
 }
@@ -84,6 +78,15 @@ export function buildToolsUnsupportedNoticeHtml(deps) {
  * @param {MessageViewDeps} deps
  */
 export function buildUserMessageHtml(message, deps) {
+  if (message.surfaceActionId || (message.inputKind === 'contextual_action' && message.displayText)) {
+    const label = visibleLogiUserMessage(message, deps.t('apexLogViewer.logi.quickActionRan'));
+    return `<div class="logi-advisor-msg logi-advisor-msg--user logi-advisor-msg--quick-action">
+      <div class="logi-advisor-msg-body logi-advisor-msg-body--quick-action logi-advisor-contextual-turn">
+        <span class="logi-advisor-contextual-icon" aria-hidden="true">${QUICK_ACTIONS_ICON_SVG}</span>
+        <span class="logi-advisor-contextual-copy"><span class="logi-advisor-contextual-prefix">${escapeHtml(deps.t('logi.framework.chat.actionSent'))}</span><strong>${escapeHtml(label)}</strong></span>
+      </div>
+    </div>`;
+  }
   const actionId = message.quickActionId;
   if (actionId && QUICK_ACTION_META[/** @type {keyof typeof QUICK_ACTION_META} */ (actionId)]) {
     const meta = QUICK_ACTION_META[/** @type {keyof typeof QUICK_ACTION_META} */ (actionId)];
@@ -97,6 +100,10 @@ export function buildUserMessageHtml(message, deps) {
         </em>
       </div>
     </div>`;
+  }
+  if (actionId) {
+    const label = message.displayText || deps.getQuickActionLabels?.()[actionId] || deps.t('apexLogViewer.logi.quickActionRan');
+    return `<div class="logi-advisor-msg logi-advisor-msg--user"><div class="logi-advisor-msg-body">${escapeHtml(label)}</div></div>`;
   }
 
   const lineRef = normalizeLineRef(message.lineRef);
@@ -128,7 +135,7 @@ export function buildUserMessageHtml(message, deps) {
     </div>`;
   }
 
-  return `<div class="logi-advisor-msg logi-advisor-msg--user"><div class="logi-advisor-msg-body">${escapeHtml(message.content || '')}</div></div>`;
+  return `<div class="logi-advisor-msg logi-advisor-msg--user"><div class="logi-advisor-msg-body">${escapeHtml(visibleLogiUserMessage(message, deps.t('apexLogViewer.logi.quickActionRan')))}</div></div>`;
 }
 
 /**
@@ -139,10 +146,12 @@ export function buildAssistantActionsHtml(index, deps) {
   const copy = escapeHtml(deps.t('apexLogViewer.logi.copy'));
   const regenerate = escapeHtml(deps.t('apexLogViewer.logi.regenerate'));
   const quote = escapeHtml(deps.t('apexLogViewer.logi.quote'));
+  const document = escapeHtml(deps.t('logi.framework.artifact.create'));
   return `<div class="logi-advisor-msg-actions">
           <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="copy" data-msg-index="${index}">${copy}</button>
           <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="regenerate" data-msg-index="${index}">${regenerate}</button>
           <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="quote" data-msg-index="${index}">${quote}</button>
+          <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="document" data-msg-index="${index}">${document}</button>
         </div>`;
 }
 

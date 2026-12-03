@@ -66,6 +66,7 @@ export function validateLogiSurfaceDefinition(def) {
   if (typeof d.getMount !== 'function') errors.push(`${label}: getMount must be a function`);
   if (typeof d.getContext !== 'function') errors.push(`${label}: getContext must be a function`);
   if (d.onApply != null && typeof d.onApply !== 'function') errors.push(`${label}: onApply must be a function`);
+  if (d.onUndo != null && typeof d.onUndo !== 'function') errors.push(`${label}: onUndo must be a function`);
   if (d.getOrgId != null && typeof d.getOrgId !== 'function') errors.push(`${label}: getOrgId must be a function`);
   return errors;
 }

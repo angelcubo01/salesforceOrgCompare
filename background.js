@@ -4,6 +4,7 @@
 import { installApexTraceAlarmListener } from './background/apexTestTraceAlarms.js';
 import { installCookieCacheInvalidation, installMessageHandlers } from './background/messageHandlers.js';
 import { installLogiChatStreamPort } from './background/logi/logiChatStreamPort.js';
+import { installLogiHistoryCleanup } from './background/logi/logiHistoryCleanup.js';
 import { installExtensionLifecycleTelemetry } from './background/extensionLifecycleTelemetry.js';
 import {
   maybeReportInitialTelemetryPreference,
@@ -19,6 +20,7 @@ import { sendPosthogException } from './background/posthogTelemetry.js';
 try {
   installMessageHandlers();
   installLogiChatStreamPort();
+  installLogiHistoryCleanup();
   void installFeatureControlsGuard();
   void loadExtensionSettings()
     .then(() => loadSfInjectSettings())

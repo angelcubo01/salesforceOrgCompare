@@ -20,8 +20,27 @@ const HEALTH_RULES = [
   '- Treat sections with a note and no data as "could not be checked", never as healthy.'
 ].join('\n');
 
+const HOME_ACTIONS = [
+  ['discover_tools', 'Discover the application tools and suggest where to start.'],
+  ['compare_orgs', 'Explain how to compare two Salesforce organizations in this application.'],
+  ['debug_and_tests', 'Explain which application tools help investigate Apex logs and run or review tests.'],
+  ['security_and_permissions', 'Explain which application tools help review permissions and access.']
+];
+
 /** @type {import('../logiContract.js').LogiPromptDefinition[]} */
 export const FRAMEWORK_PROMPTS = [
+  ...HOME_ACTIONS.map(([id, task]) => ({
+    id,
+    surfaceId: 'logi.home',
+    mode: 'chat',
+    dataClass: 'metadata',
+    promptVersion: 1,
+    labelKey: `logi.framework.home.${id}.label`,
+    descriptionKey: `logi.framework.home.${id}.description`,
+    outputFormat: 'markdown',
+    buildSystemPrompt: (ctx) => `${buildBaseSystemPrompt({ ...ctx, role: 'a guide to the Salesforce Org Compare application' })}\nGuide the user through the application features described in the supplied catalogue. Do not claim to access an org or execute actions from Home.`,
+    buildUserMessage: () => task
+  })),
   {
     id: 'interpret_health',
     surfaceId: 'logi.health-monitor',

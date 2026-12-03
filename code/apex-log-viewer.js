@@ -433,7 +433,12 @@ async function main() {
     getParsed: () => getScopedParsed(),
     getRawContent: () => content,
     getComparisonContext: () => comparisonState ? buildComparisonLogiContext(comparisonState.comparison, comparisonState.a, comparisonState.b) : null,
-    payload: payload || {},
+    payload: {
+      ...(payload || {}),
+      surfaceId: 'logi.apex-log-viewer',
+      toolId: 'ApexLogViewer',
+      contextRevision: Date.now()
+    },
     switchToSummary: () => {
       if (!comparisonState) {
         onTabSelect('summary');

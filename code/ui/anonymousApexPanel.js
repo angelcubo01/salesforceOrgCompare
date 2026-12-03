@@ -1,4 +1,5 @@
 import { state } from '../core/state.js';
+import { isSandboxAutoActionAllowed } from '../../shared/sandboxActionPolicy.js';
 import { bg } from '../core/bridge.js';
 import { loadMonaco, resolveMonacoThemeId, createStandaloneEditorSafe } from '../editor/monaco.js';
 import { MonacoWorkbench } from '../editor/monacoWorkbench.js';
@@ -805,7 +806,7 @@ async function ensureEditor(restoreIfNeeded = true) {
   return editor;
 }
 
-async function runAnonymousApex() {
+export async function runAnonymousApex(options = {}) {
   if (guardToolAction('anonymous_apex_execute')) return;
   const runBtn = document.getElementById('anonymousApexRunBtn');
   if (!state.leftOrgId) {
@@ -825,14 +826,31 @@ async function runAnonymousApex() {
     setExecStatus(t('anonymousApex.selectRightOrg'), 'error');
     return;
   }
-  for (const orgId of targetOrgIds) {
-    if (!await confirmSfocOrgAction({
+  const autoApproved = typeof options.canSkipConfirmation === 'function' &&
+    await options.canSkipConfirmation(targetOrgIds) &&
+    isSandboxAutoActionAllowed({ orgIds: targetOrgIds, org: state.orgsList.find((item) => item.id === targetOrgIds[0]), allowed: true });
+  for (const orgId of autoApproved ? [] : targetOrgIds) {
+    const confirmAction = typeof options.confirmAction === 'function' ? options.confirmAction : confirmSfocOrgAction;
+    if (!await confirmAction({
       orgId,
       description: t('modal.confirmAnonymousApex'),
       confirmLabel: t('modal.action.executeAnonymousApex'),
-      risk: 'write'
-    })) return;
+      risk: 'write',
+      ...(typeof options.confirmAction === 'function' ? { preview: script } : {})
+    })) return typeof options.confirmAction === 'function' ? { ok: false, reason: 'USER_CANCELLED' } : undefined;
   }
+  if (typeof options.canProceed === 'function' && !(await options.canProceed(targetOrgIds))) {
+    return { ok: false, reason: 'PERMISSION_CHANGED' };
+  }
+  if (state.leftOrgId !== targetOrgIds[0] ||
+      (state.anonymousApexCompareMode ? state.rightOrgId : null) !== (targetOrgIds[1] || null) ||
+      String(ed?.getValue() || '') !== script) {
+    return { ok: false, reason: 'CONTEXT_CHANGED' };
+  }
+  if (autoApproved && (!(await options.canSkipConfirmation(targetOrgIds)) || state.leftOrgId !== targetOrgIds[0] ||
+      (state.anonymousApexCompareMode ? state.rightOrgId : null) !== (targetOrgIds[1] || null) ||
+      String(ed?.getValue() || '') !== script ||
+      !isSandboxAutoActionAllowed({ orgIds: targetOrgIds, org: state.orgsList.find((item) => item.id === targetOrgIds[0]), allowed: true }))) return { ok: false, reason: 'PERMISSION_CHANGED' };
   if (runBtn) runBtn.disabled = true;
   syncLogButtons({ visible: false, enabled: false });
   setExecStatus(t('anonymousApex.running'));
@@ -897,6 +915,7 @@ async function runAnonymousApex() {
     };
     renderResult(resultsByOrg);
     void logAnonymousApexUsage(usageBase);
+    return { ok: !requestErrors.length && !hasCompileErrorOrRuntime, results: lastAnonRun.results };
   } catch (e) {
     lastAnonRun = {
       script,
@@ -909,6 +928,7 @@ async function runAnonymousApex() {
     void logAnonymousApexUsage({
       ...usageBase
     });
+    return { ok: false, reason: 'EXECUTION_FAILED' };
   } finally {
     if (runBtn) runBtn.disabled = false;
   }
@@ -1242,6 +1262,7 @@ export function getAnonymousApexLogiState() {
   const editorCode = tab && anonWorkbench.hasTab(tab.id) ? anonWorkbench.getValue(tab.id) : anonWorkbench.getActiveValue();
   return {
     orgId: String(state.leftOrgId || ''),
+    tabId: String(tab?.id || ''),
     compareMode: !!state.anonymousApexCompareMode,
     editorCode: String(editorCode || ''),
     lastRun: lastAnonRun ? { ...lastAnonRun, results: lastAnonRun.results.map((r) => ({ ...r })) } : null
@@ -1252,11 +1273,14 @@ export function getAnonymousApexLogiState() {
  * Sustituye el código del editor activo (se puede deshacer con Ctrl+Z). No ejecuta ni guarda nada.
  * Sin pestañas abiertas crea una nueva con el código propuesto.
  */
-export async function applyAnonymousApexLogiCode(code) {
+let lastLogiEdit = null;
+export async function applyAnonymousApexLogiCode(code, { canProceed } = {}) {
   const value = String(code ?? '');
   if (!value.trim()) return false;
   const editor = await ensureEditor();
   if (!editor) return false;
+  if (typeof canProceed === 'function' && !(await canProceed())) return false;
+  lastLogiEdit = null;
   const tab = getActiveTab();
   if (!tab || !anonWorkbench.hasTab(tab.id)) {
     return !!(await createNewTab({ content: value }));
@@ -1265,7 +1289,8 @@ export async function applyAnonymousApexLogiCode(code) {
   try {
     if (model && typeof editor.executeEdits === 'function') {
       editor.pushUndoStop();
-      editor.executeEdits('logi', [{ range: model.getFullModelRange(), text: value, forceMoveMarkers: true }]);
+      if (!editor.executeEdits('logi', [{ range: model.getFullModelRange(), text: value, forceMoveMarkers: true }])) return false;
+      lastLogiEdit = { model, version: model.getVersionId() };
       editor.pushUndoStop();
     } else {
       anonWorkbench.setValue(tab.id, value);
@@ -1280,5 +1305,19 @@ export async function applyAnonymousApexLogiCode(code) {
   } catch {
     /* ignore */
   }
+  return true;
+}
+
+export function undoAnonymousApexLogiCode() {
+  const editor = anonWorkbench.getEditor();
+  const model = editor?.getModel();
+  if (!model || model !== lastLogiEdit?.model || model.getVersionId() !== lastLogiEdit.version) return false;
+  lastLogiEdit = null;
+  const tab = getActiveTab();
+  if (!editor || !tab) return false;
+  editor.trigger?.('logi', 'undo', null);
+  tab.content = anonWorkbench.getValue(tab.id);
+  renderDocTabs();
+  editor.focus?.();
   return true;
 }

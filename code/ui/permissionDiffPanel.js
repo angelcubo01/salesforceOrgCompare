@@ -104,6 +104,7 @@ function els() {
     userRightInput: document.getElementById('permissionDiffUserRightInput'),
     userRightSuggestions: document.getElementById('permissionDiffUserRightSuggestions'),
     userAssignments: document.getElementById('permissionDiffUserAssignments'),
+    resultsScroll: document.getElementById('permissionDiffResultsScroll'),
     genericResults: document.getElementById('permissionDiffGenericResults')
   };
 }
@@ -189,7 +190,8 @@ function hideSuggestions() {
 }
 
 function setResultsVisible(visible) {
-  const { genericResults, summary, userAssignments } = els();
+  const { genericResults, summary, userAssignments, resultsScroll } = els();
+  resultsScroll?.classList.toggle('hidden', !visible);
   genericResults?.classList.toggle('hidden', !visible);
   summary?.classList.toggle('hidden', !visible);
   userAssignments?.classList.toggle('hidden', !visible || !isUserMode());
@@ -778,6 +780,7 @@ function formatUserAssignmentType(type) {
 function renderUserAssignments() {
   const { userAssignments } = els();
   if (!userAssignments) return;
+  const wasOpen = userAssignments.querySelector('details')?.open === true;
   const compare = !!state.permissionDiffCompareMode && !!lastUserCompare;
   const data = compare
     ? [lastUserCompare?.left, lastUserCompare?.right]
@@ -809,7 +812,7 @@ function renderUserAssignments() {
     </tr>`).join('') : `
     <tr><td colspan="${compare ? 4 : 3}" class="permission-diff-empty">${escapeHtml(t('permDiff.noAssignments'))}</td></tr>`;
   userAssignments.innerHTML = `
-    <details class="permission-diff-user-assignment-details">
+    <details class="permission-diff-user-assignment-details"${wasOpen ? ' open' : ''}>
       <summary>${escapeHtml(t('permDiff.userAssignments'))} <span>${rows.length}</span></summary>
       <div class="permission-diff-user-assignment-table-wrap">
         <table class="permission-diff-table permission-diff-user-assignment-table">

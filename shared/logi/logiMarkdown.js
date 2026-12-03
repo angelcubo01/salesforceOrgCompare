@@ -1,6 +1,7 @@
 import { escapeHtml } from '../htmlEscape.js';
 import { normalizeLightningSetupBase } from '../dependencyExplorer.js';
 import { t } from '../i18n.js';
+import { visibleLogiUserMessage } from './logiVisibleMessage.js';
 import { Marked } from '../../vendor/marked/marked.esm.js';
 import DOMPurify from '../../vendor/dompurify/purify.es.mjs';
 
@@ -29,11 +30,11 @@ import DOMPurify from '../../vendor/dompurify/purify.es.mjs';
 /** Tags the renderer can emit. Anything else is removed by DOMPurify. */
 export const LOGI_MD_ALLOWED_TAGS = Object.freeze([
   'a', 'blockquote', 'br', 'button', 'code', 'del', 'div', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  'hr', 'li', 'ol', 'p', 'pre', 'strong', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'ul'
+  'hr', 'li', 'ol', 'p', 'pre', 'span', 'strong', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'ul'
 ]);
 
 /** Attributes the renderer can emit (data-* and aria-* are enabled separately). */
-export const LOGI_MD_ALLOWED_ATTR = Object.freeze(['class', 'href', 'rel', 'target', 'title', 'type']);
+export const LOGI_MD_ALLOWED_ATTR = Object.freeze(['class', 'href', 'rel', 'target', 'title', 'type', 'start', 'tabindex']);
 
 /** DOMPurify configuration (exported so tests can assert the allow-list stays tight). */
 export const LOGI_MD_PURIFY_CONFIG = Object.freeze({
@@ -209,8 +210,8 @@ function createLogiRenderer() {
       return '';
     },
     /** @param {{ text?: string }} token */
-    code({ text }) {
-      return renderCodeBlockHtml(String(text ?? '').replace(/\n$/, ''), activeCtx);
+    code({ text, lang }) {
+      return renderCodeBlockHtml(String(text ?? '').replace(/\n$/, ''), activeCtx, lang);
     },
     /** @param {{ tokens: any[] }} token */
     blockquote({ tokens }) {
@@ -242,11 +243,12 @@ function createLogiRenderer() {
       return '<hr class="logi-md-hr">';
     },
     /** @param {{ ordered: boolean, items: any[] }} token */
-    list({ ordered, items }) {
+    list({ ordered, items, start }) {
       const tag = ordered ? 'ol' : 'ul';
       const self = /** @type {any} */ (this);
       const body = items.map((item) => self.listitem(item)).join('');
-      return `<${tag} class="logi-md-${tag}">${body}</${tag}>`;
+      const startAttr = ordered && Number.isSafeInteger(start) && start > 1 ? ` start="${start}"` : '';
+      return `<${tag} class="logi-md-${tag}"${startAttr}>${body}</${tag}>`;
     },
     /** @param {{ tokens: any[] }} item */
     listitem(item) {
@@ -372,7 +374,7 @@ function canonicalizeTables(source) {
 
 /** @param {string[]} cells */
 function canonicalTableRow(cells) {
-  return `| ${cells.map((cell) => String(cell || '').replace(/\|/g, '\\|')).join(' | ')} |`;
+  return `| ${cells.map((cell) => String(cell || '').replace(/[\\|]/g, (char) => `\\${char}`)).join(' | ')} |`;
 }
 
 /** @param {Array<'left' | 'center' | 'right'>} aligns */
@@ -384,11 +386,11 @@ function canonicalTableSeparator(aligns) {
  * @param {string} code
  * @param {RenderCtx} ctx
  */
-function renderCodeBlockHtml(code, ctx) {
-  const escaped = textToHtml(code);
-  const body = ctx.instanceUrl ? linkifySetupPatterns(escaped, ctx.instanceUrl, true, ctx.labels) : escaped;
+function renderCodeBlockHtml(code, ctx, language = '') {
+  const body = escapeHtml(code);
+  const lang = String(language || '').trim().split(/\s+/)[0].replace(/[^a-zA-Z0-9_+#.-]/g, '').slice(0, 30);
   const copy = escapeHtml(ctx.labels.copy);
-  return `<div class="logi-md-pre-wrap"><button type="button" class="logi-md-pre-copy" data-logi-copy-code="1" aria-label="${copy}">${copy}</button><pre class="logi-md-pre"><code>${body}</code></pre></div>`;
+  return `<div class="logi-md-pre-wrap"><div class="logi-md-pre-header"><span class="logi-md-pre-language">${escapeHtml(lang || 'code')}</span><button type="button" class="logi-md-pre-copy" data-logi-copy-code="1" aria-label="${copy}">${copy}</button></div><pre class="logi-md-pre" tabindex="0"><code>${body}</code></pre></div>`;
 }
 
 /**
@@ -444,11 +446,7 @@ export function exportChatAsMarkdown(messages, opts = {}) {
     if (role !== 'user' && role !== 'assistant') continue;
     const label = role === 'user' ? userLabel : assistantLabel;
     let body = String(msg.content || '').trim();
-    if (role === 'user' && msg.quickActionId) {
-      body = `[Quick action: ${msg.quickActionId}]${body ? `\n\n${body}` : ''}`;
-    } else if (role === 'user' && msg.displayText) {
-      body = `${msg.displayText}${body ? `\n\n${body}` : ''}`;
-    }
+    if (role === 'user') body = visibleLogiUserMessage(msg).trim();
     if (!body) continue;
     lines.push(`## ${label}`, '', body, '');
   }
@@ -462,6 +460,7 @@ export function exportChatAsMarkdown(messages, opts = {}) {
  */
 export function exportChatAsPlainText(messages, opts = {}) {
   if (!Array.isArray(messages) || !messages.length) return '';
+  const { userLabel, assistantLabel } = resolveExportLabels(opts);
   /** @type {string[]} */
   const blocks = [];
   for (const msg of messages) {
@@ -469,8 +468,8 @@ export function exportChatAsPlainText(messages, opts = {}) {
     if (role !== 'user' && role !== 'assistant') continue;
     const label = role === 'user' ? userLabel : assistantLabel;
     let body = '';
-    if (role === 'user' && msg.displayText) {
-      body = String(msg.displayText || '').trim();
+    if (role === 'user') {
+      body = visibleLogiUserMessage(msg).trim();
     } else {
       body = logiMarkdownToPlainText(String(msg.content || ''));
     }

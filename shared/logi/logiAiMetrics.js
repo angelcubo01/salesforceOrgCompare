@@ -87,13 +87,16 @@ export function buildLogiAiMetrics(result, config, context = {}) {
   const transport =
     context.actualTransport ||
     (config?.transport === 'proxy' && config?.proxyUrl ? 'proxy' : 'direct');
-  const model = String(result?.model || config?.model || '').slice(0, 120);
+  const configuredModel = String(context.modelConfigured ?? config?.model ?? '').slice(0, 120);
+  const resolvedModel = String(context.modelResolved || context.modelSelected || configuredModel).slice(0, 120);
+  const model = String(result?.model || resolvedModel || configuredModel).slice(0, 120);
   const provider = resolveLogiProviderLabel({ provider: context.provider, transport, result });
 
   /** @type {Record<string, string | number | boolean>} */
   const out = {
     sfoc_model: model,
-    sfoc_model_configured: String(config?.model || '').slice(0, 120),
+    sfoc_model_configured: configuredModel,
+    sfoc_model_resolved: resolvedModel,
     sfoc_latency_ms: Math.round(Number(result?.latencyMs) || 0),
     sfoc_transport: String(transport).slice(0, LOGI_TRANSPORT_MAX_LENGTH),
     sfoc_tool_calls_count: toolCounts.total,
@@ -126,6 +129,7 @@ export function buildLogiAiMetrics(result, config, context = {}) {
   if (context.requestedMode) out.sfoc_logi_mode_requested = String(context.requestedMode).slice(0, 16);
   if (context.modeFallback) out.sfoc_mode_fallback = true;
   if (context.modelSelected) out.sfoc_model_selected = String(context.modelSelected).slice(0, 120);
+  if (context.modelSource) out.sfoc_model_source = String(context.modelSource).slice(0, 32);
 
   return out;
 }
@@ -173,7 +177,11 @@ export function buildLogiActionTelemetry(input) {
       requestedMode: input?.requestedMode,
       modeFallback: input?.modeFallback ?? result?.modeFallback,
       retryCount: input?.retryCount,
-      toolsSupported: input?.toolsSupported ?? false
+      toolsSupported: input?.toolsSupported ?? false,
+      modelConfigured: input?.modelConfigured,
+      modelResolved: input?.model,
+      modelSelected: input?.modelSelected,
+      modelSource: input?.modelSource
     }
   );
   /** @type {Record<string, unknown>} */

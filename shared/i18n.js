@@ -1652,7 +1652,7 @@ const translations = {
     'apexLogViewer.logi.modeFree': 'Gratuito',
     'apexLogViewer.logi.modeByok': 'Tu API key',
     'apexLogViewer.logi.modeFreeFallback': 'Gratuito (sin créditos)',
-    'apexLogViewer.logi.modelAuto': 'Automático (recomendado)',
+    'apexLogViewer.logi.modelAuto': 'Automático',
     'apexLogViewer.logi.modelCustom': 'Otro modelo…',
     'apexLogViewer.logi.modelCustomPrompt':
       'ID de modelo OpenRouter (ej. anthropic/claude-sonnet-4):',
@@ -5091,7 +5091,7 @@ const translations = {
     'apexLogViewer.logi.modeFree': 'Free',
     'apexLogViewer.logi.modeByok': 'Your API key',
     'apexLogViewer.logi.modeFreeFallback': 'Free (credits depleted)',
-    'apexLogViewer.logi.modelAuto': 'Automatic (recommended)',
+    'apexLogViewer.logi.modelAuto': 'Automatic',
     'apexLogViewer.logi.modelCustom': 'Other model…',
     'apexLogViewer.logi.modelCustomPrompt':
       'OpenRouter model ID (e.g. anthropic/claude-sonnet-4):',

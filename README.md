@@ -61,9 +61,13 @@ Sandbox → UAT → PRO: pull metadata, see what changed, ship with confidence.
 
 ![Multi-org comparison flow: Sandbox, UAT, PRO into Diff](media/readme/flow-compare-orgs.png)
 
-### Debug faster with Logi ![Beta](https://img.shields.io/badge/Logi-Beta-0176d3)
+### Work with Logi ![Beta](https://img.shields.io/badge/Logi-Beta-0176d3)
 
-From a raw Apex debug log to parsed analysis to an optional AI assist (**Logi**: summarize, debug, suggest fixes). Free tier or BYOK OpenRouter. Opt-in.
+Logi is an optional contextual assistant for the active Workbench tool, Health Monitor and Apex Log Viewer. It can explain available results, draft changes in supported local editors, and prepare local documents, charts or relationship diagrams on request. Download documents as Markdown, text or PDF; structured tables and visualizations also support CSV and JSON, and visualizations support SVG and PNG. Review AI-generated content before sharing it. Models without tool calling can still turn an existing answer into a document using **Create document**. Free and configured BYOK providers are supported.
+
+Use the history icon next to New conversation to reopen chats for the current tool and organization. Conversations and their prepared context stay in local extension storage for 15 days after the last activity. Chats from another artifact open in historical mode and cannot act on the currently open editor or Salesforce org.
+
+Visualizations are limited to data present in the conversation or prepared tool context. Chart values must co-occur with their labels and diagrams require explicit directional relationships, but those checks do not prove causality or the correctness of the underlying data; missing or historical data must not be treated as current. Image generation through external services is not included. See [Logi capability audit](docs/logi-capability-audit.md).
 
 Access is invite-only during beta — [request access](https://salesforceorgcompare.com/solicitar-acceso-logi/) with your installation ID (Settings → About).
 
@@ -223,7 +227,7 @@ With the *View All Data & Editor* capability on, press the configurable shortcut
 ### Standalone Viewers
 
 - **Apex Log Viewer** — execution tree, timeline, SOQL, DML, limits, callouts, profiling, validations, workflow, and errors; compare two logs; export timeline data as CSV or JSON
-- **Logi** ![Beta](https://img.shields.io/badge/Logi-Beta-0176d3) — optional AI advisor inside the Apex Log Viewer (summarize, chat, quick actions). [Request beta access](https://salesforceorgcompare.com/solicitar-acceso-logi/).
+- **Logi** ![Beta](https://img.shields.io/badge/Logi-Beta-0176d3) — optional contextual assistant in Workbench, Health Monitor and Apex Log Viewer. Open **Logi** in the header to ask about the active tool or choose a suggestion. [Request beta access](https://salesforceorgcompare.com/solicitar-acceso-logi/).
 - **Apex Coverage Viewer** — coverage visualization, using the archived deployment package when available
 - **Apex Source Viewer** — focused, multi-tab Apex source inspection with symbol navigation
 - **Record Viewer (View All Data & Editor)** — all fields of a record with object permissions and record access, inline editing, clone, delete, and Record Quick Actions
@@ -273,7 +277,11 @@ The Salesforce Org Compare extension communicates **directly between your browse
 - Org writes pass through a guard: orgs marked read-only are blocked, and deploys to production are blocked. Sensitive actions are recorded in a local audit trail (IDs and outcomes only, never Salesforce messages or credentials).
 - Preferences, saved org aliases, and locally cached metadata are stored in `chrome.storage.local` on your device. A user password set from the Setup Command Palette is sent only for that action and never stored.
 - Optional usage telemetry is sent to PostHog (EU region) and can be disabled in extension settings. Telemetry does not include Salesforce record data.
-- Logi (when enabled and used) sends log excerpts / chat to an LLM via a secure proxy or your own OpenRouter key — only when you invoke Logi.
+- Logi uses the Free proxy or your configured provider. In Settings → Logi, save credentials, load or enter a model, save it, and select **Use in Logi**. Usage limits apply in both modes. Logi analytics contain technical metadata only.
+- In Workbench, Logi can inspect existing same-org test and limits diagnostic data from another tool; results may be stale and are not refreshed automatically. On request it can navigate to a named tool or start the selected metadata-type comparison. It cannot automatically run every comparison or diagnostic flow.
+- Next to Quick actions, Logi access offers Ask, Edit, Confirm actions and Sandbox autonomy presets. Local editor and navigation permissions are stored for the browser profile; comparison and execution permissions are stored per organization. Confirm actions enables comparisons, selected Apex tests and Anonymous Apex with confirmation. Sandbox autonomy also permits those executions without an extra confirmation only in a known sandbox. Detailed permissions can restrict tests and Anonymous Apex separately. Production and unknown environments still require confirmation, read-only orgs always block execution, and Logi only acts on an explicit request. Logi never runs Anonymous Apex in two orgs.
+- When confirmation is required for a Logi-requested org action, the approval appears inside Logi with the target environment and reviewable action contents. Production and unknown environments require the localized confirmation word. Closing Logi, stopping the request, or changing conversations cancels a pending approval.
+- When a tool-capable model needs clarification, Logi can ask up to five questions with a recommended option, another option and a free-text answer. Answers are sent to the chosen provider as part of the chat; they do not grant permission to execute actions.
 - Salesforce UI Integration is opt-in and runs as a local DOM enhancement on matching Lightning and Setup pages. Data actions require a saved org and active session; DOM-only actions and deployment source links follow their own documented constraints.
 - The extension requires cookie access for Salesforce domains to obtain the session token used by the Salesforce UI.
 

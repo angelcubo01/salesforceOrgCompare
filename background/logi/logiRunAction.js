@@ -199,7 +199,10 @@ export async function handleLogiRunAction(message = {}) {
           transport: exec.transport, dataClass: prompt.dataClass, truncated: budgeted.truncated, sessionKey,
           logiMode: exec.runtime?.mode, requestedMode: exec.runtime?.requestedMode,
           modeFallback: Boolean(result.modeFallback || exec.runtime?.modeFallback),
-          retryCount: result.retryCount, toolsSupported: exec.toolsSupported
+          retryCount: result.retryCount, toolsSupported: exec.toolsSupported,
+          modelConfigured: exec.kind === 'provider' ? exec.provider?.model : config.model,
+          modelSelected: exec.model,
+          modelSource: exec.modelSource
         }),
         sfoc_usage_source: usageSource
       });
@@ -208,7 +211,13 @@ export async function handleLogiRunAction(message = {}) {
       await captureAiGeneration({
         model: modelUsed, latencyMs: result.latencyMs, usage: result.usage, cost: result.cost,
         logId: `surface:${surfaceId}`, iteration: 0, result: metricsResult, config,
-        context: { sessionKey, mode: 'action', actualTransport: exec.transport },
+        context: {
+          sessionKey, mode: 'action', actualTransport: exec.transport,
+          modelConfigured: exec.kind === 'provider' ? exec.provider?.model : config.model,
+          modelResolved: exec.model || modelUsed,
+          modelSelected: exec.model || '',
+          modelSource: exec.modelSource
+        },
         transport: exec.transport,
         provider: exec.providerLabel,
         extraProps: buildLogiGenerationExtraProps({

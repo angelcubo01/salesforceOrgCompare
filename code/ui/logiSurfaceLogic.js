@@ -33,11 +33,12 @@ export function pickActiveSurface(surfaces, state = {}) {
 export function createRecordDataConsent() {
   /** @type {Set<string>} */
   const granted = new Set();
-  const key = (surfaceId, orgId) => `${String(orgId || '_')}::${String(surfaceId || '')}`;
+  const key = (surfaceId, orgId, sessionId = 'page') =>
+    `${String(orgId || '_')}::${String(surfaceId || '')}::${String(sessionId || 'page')}`;
   return {
-    has: (surfaceId, orgId) => granted.has(key(surfaceId, orgId)),
-    grant: (surfaceId, orgId) => { granted.add(key(surfaceId, orgId)); },
-    revoke: (surfaceId, orgId) => { granted.delete(key(surfaceId, orgId)); },
+    has: (surfaceId, orgId, sessionId) => granted.has(key(surfaceId, orgId, sessionId)),
+    grant: (surfaceId, orgId, sessionId) => { granted.add(key(surfaceId, orgId, sessionId)); },
+    revoke: (surfaceId, orgId, sessionId) => { granted.delete(key(surfaceId, orgId, sessionId)); },
     reset: () => granted.clear(),
     size: () => granted.size
   };
@@ -145,10 +146,20 @@ export function insightToPlainText(result) {
  */
 export function buildChatSessionPayload(input) {
   const orgId = String(input.orgId || '').trim();
+  const context = input.context && typeof input.context === 'object' ? input.context : {};
+  const artifactId = String(
+    context.artifactId || context.logId || context.recordId || context.activeFileName ||
+    context.bundleName || context.objectName || context.name || 'default'
+  ).trim();
   return {
     orgId: orgId || undefined,
     logId: `surface:${input.surface.id}`,
-    title: input.title
+    title: input.title,
+    surfaceId: input.surface.id,
+    toolId: input.surface.toolId,
+    artifactId: artifactId.slice(0, 160),
+    entryActionId: input.actionId || undefined,
+    contextRevision: Date.now()
   };
 }
 

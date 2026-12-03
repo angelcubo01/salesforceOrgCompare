@@ -1,8 +1,13 @@
 import { isLogiQuickActionId } from './apexLogAiContext.js';
+import { normalizeLogiArtifact } from './logiArtifacts.js';
+import { clearLogiHistoryForTests, deleteExpiredLogiHistory, deleteLogiHistory, listLogiHistory, putLogiHistory, readLogiHistory } from './logiHistoryDb.js';
+import { redactLogiSurfaceContext } from './logiSurfaces.js';
 
 export const LOGI_SESSION_STORAGE_KEY = 'sfocLogiAdvisorSessions';
+export const LOGI_ACTIVE_CHAT_STORAGE_KEY = 'sfocLogiActiveChats';
+export const LOGI_HISTORY_TTL_MS = 15 * 24 * 60 * 60 * 1000;
 
-/** @typedef {{ role: string, content?: string, quickActionId?: string, displayText?: string, lineRef?: { startLine: number, endLine: number, logId: string }, quoteRef?: { content: string }, tool_calls?: object[], tool_call_id?: string, name?: string, turnId?: string }} LogiChatMessage */
+/** @typedef {{ role: string, content?: string, quickActionId?: string, surfaceActionId?: string, inputKind?: string, displayText?: string, lineRef?: { startLine: number, endLine: number, logId: string }, quoteRef?: { content: string }, tool_calls?: object[], tool_call_id?: string, name?: string, turnId?: string }} LogiChatMessage */
 
 /**
  * @typedef {object} LogiAdvisorSession
@@ -18,6 +23,63 @@ export const LOGI_SESSION_STORAGE_KEY = 'sfocLogiAdvisorSessions';
  */
 
 const MAX_SESSIONS = 40;
+let migrationPromise = null;
+let pendingWrite = Promise.resolve();
+
+async function withStorageLock(task) {
+  if (globalThis.navigator?.locks?.request) return navigator.locks.request('sfoc-logi-session-store', task);
+  const result = pendingWrite.then(task, task);
+  pendingWrite = result.then(() => undefined, () => undefined);
+  return result;
+}
+
+function isUnexpired(session, now = Date.now()) {
+  const at = Number(session?.updatedAt);
+  return Number.isFinite(at) && at > 0 && at <= now && now - at < LOGI_HISTORY_TTL_MS;
+}
+
+/** Preserve existing conversations in IndexedDB before the small live cache is pruned. */
+async function migrateLegacyHistory() {
+  if (typeof indexedDB === 'undefined') return false;
+  if (!migrationPromise) migrationPromise = (async () => {
+    const bag = await chrome.storage.local.get(LOGI_SESSION_STORAGE_KEY);
+    const store = bag?.[LOGI_SESSION_STORAGE_KEY] || {};
+    for (const [key, raw] of Object.entries(store)) {
+      const session = normalizeSession(raw);
+      if (session && isUnexpired(session) && session.messages.some((m) => m.role === 'user')) await putLogiHistory(key, session, LOGI_HISTORY_TTL_MS);
+    }
+    return true;
+  })().catch(() => { migrationPromise = null; return false; });
+  return migrationPromise;
+}
+
+export async function resolveLogiSessionKey(payload) {
+  const baseKey = buildLogiSessionKey(payload);
+  try {
+    const bag = await chrome.storage.local.get(LOGI_ACTIVE_CHAT_STORAGE_KEY);
+    const entry = bag?.[LOGI_ACTIVE_CHAT_STORAGE_KEY]?.[baseKey];
+    if (entry && typeof entry.key === 'string' && (entry.key === baseKey || entry.key.startsWith(`${baseKey}::chat::`)) && isUnexpired(entry)) return entry.key;
+  } catch { /* use legacy scope */ }
+  return baseKey;
+}
+
+export async function setActiveLogiSession(baseKey, key) {
+  if (!baseKey || !(key === baseKey || key.startsWith(`${baseKey}::chat::`))) return false;
+  try {
+    return await withStorageLock(async () => {
+      const bag = await chrome.storage.local.get(LOGI_ACTIVE_CHAT_STORAGE_KEY);
+      const active = { ...(bag?.[LOGI_ACTIVE_CHAT_STORAGE_KEY] || {}) };
+      active[baseKey] = { key, updatedAt: Date.now() };
+      await chrome.storage.local.set({ [LOGI_ACTIVE_CHAT_STORAGE_KEY]: active });
+      return true;
+    });
+  } catch { return false; }
+}
+
+export function createLogiSessionKey(baseKey) {
+  const id = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `${baseKey}::chat::${id}`;
+}
 
 /**
  * @param {object} payload
@@ -25,6 +87,13 @@ const MAX_SESSIONS = 40;
  */
 export function buildLogiSessionKey(payload) {
   const orgId = String(payload?.orgId || '').trim() || '_';
+  const surfaceId = String(payload?.surfaceId || '').trim();
+  if (surfaceId) {
+    const artifact = String(
+      payload?.artifactId || payload?.logId || payload?.title || payload?.instanceUrl || 'default'
+    ).trim();
+    return `${orgId}::surface::${surfaceId.slice(0, 96)}::${hashShort(artifact || 'default')}`;
+  }
   const logId = String(payload?.logId || '').trim();
   if (logId) return `${orgId}::${logId}`;
 
@@ -42,18 +111,22 @@ export function buildLogiSessionKey(payload) {
  */
 export async function readLogiSession(key) {
   if (!key) return null;
+  let archived = null;
+  try { archived = (await readLogiHistory(key))?.session || null; } catch { /* local cache remains available */ }
   try {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       const bag = await chrome.storage.local.get(LOGI_SESSION_STORAGE_KEY);
       const store = bag[LOGI_SESSION_STORAGE_KEY];
-      if (store && typeof store === 'object' && store[key]) {
-        return normalizeSession(store[key]);
-      }
+      const local = store && typeof store === 'object' ? store[key] : null;
+      const raw = Number(local?.updatedAt || 0) > Number(archived?.updatedAt || 0) ? local : archived;
+      const session = normalizeSession(raw || local);
+      return session && isUnexpired(session) ? session : null;
     }
   } catch {
     /* ignore */
   }
-  return null;
+  const session = normalizeSession(archived);
+  return session && isUnexpired(session) ? session : null;
 }
 
 /**
@@ -61,25 +134,38 @@ export async function readLogiSession(key) {
  * @param {LogiAdvisorSession} session
  */
 export async function writeLogiSession(key, session) {
-  if (!key) return;
+  if (!key) return false;
   const normalized = normalizeSession(session);
-  if (!normalized) return;
+  if (!normalized) return false;
+  normalized.updatedAt = Date.now();
+  let archived = false;
+  if (normalized.messages.some((m) => m.role === 'user') && await migrateLegacyHistory()) {
+    try { await putLogiHistory(key, normalized, LOGI_HISTORY_TTL_MS); archived = true; } catch { /* retain local copy */ }
+  }
+  let archivedEntries = null;
+  if (archived) {
+    try { archivedEntries = new Map((await listLogiHistory()).map((entry) => [entry.key, entry.session])); } catch { /* never evict without proof of a matching archive */ }
+  }
 
   try {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      return await withStorageLock(async () => {
       const bag = await chrome.storage.local.get(LOGI_SESSION_STORAGE_KEY);
       const store =
         bag[LOGI_SESSION_STORAGE_KEY] && typeof bag[LOGI_SESSION_STORAGE_KEY] === 'object'
           ? { ...bag[LOGI_SESSION_STORAGE_KEY] }
           : {};
 
-      store[key] = { ...normalized, updatedAt: Date.now() };
-      pruneSessions(store);
+      if (Number(store[key]?.updatedAt || 0) <= normalized.updatedAt) store[key] = normalized;
+      if (archivedEntries) pruneSessions(store, archivedEntries);
       await chrome.storage.local.set({ [LOGI_SESSION_STORAGE_KEY]: store });
+      return true;
+      });
     }
   } catch {
     /* ignore */
   }
+  return archived;
 }
 
 /**
@@ -87,14 +173,17 @@ export async function writeLogiSession(key, session) {
  */
 export async function clearLogiSession(key) {
   if (!key) return;
+  try { await deleteLogiHistory(key); } catch { /* local cache */ }
   try {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      await withStorageLock(async () => {
       const bag = await chrome.storage.local.get(LOGI_SESSION_STORAGE_KEY);
       const store = bag[LOGI_SESSION_STORAGE_KEY];
       if (!store || typeof store !== 'object' || !store[key]) return;
       const next = { ...store };
       delete next[key];
       await chrome.storage.local.set({ [LOGI_SESSION_STORAGE_KEY]: next });
+      });
     }
   } catch {
     /* ignore */
@@ -121,6 +210,12 @@ function normalizeSession(raw) {
           if (msg.quickActionId != null && isLogiQuickActionId(String(msg.quickActionId))) {
             out.quickActionId = String(msg.quickActionId);
           }
+          if (msg.surfaceActionId != null && String(msg.surfaceActionId).trim()) {
+            out.surfaceActionId = String(msg.surfaceActionId).trim().slice(0, 96);
+          }
+          if (msg.inputKind != null && String(msg.inputKind).trim()) {
+            out.inputKind = String(msg.inputKind).trim().slice(0, 32);
+          }
           if (msg.displayText != null && String(msg.displayText).trim()) {
             out.displayText = String(msg.displayText).trim();
           }
@@ -142,10 +237,16 @@ function normalizeSession(raw) {
             ).trim();
             if (content) out.quoteRef = { content };
           }
+          if (msg.summaryRef && typeof msg.summaryRef === 'object' && typeof msg.summaryRef.content === 'string') {
+            out.summaryRef = { content: msg.summaryRef.content };
+          }
           if (Array.isArray(msg.tool_calls)) out.tool_calls = msg.tool_calls;
           if (msg.tool_call_id != null) out.tool_call_id = String(msg.tool_call_id);
           if (msg.name != null) out.name = String(msg.name);
           if (msg.turnId != null && String(msg.turnId).trim()) out.turnId = String(msg.turnId).trim().slice(0, 96);
+          if (msg.localEditStatus === 'applied' || msg.localEditStatus === 'not_applied') out.localEditStatus = msg.localEditStatus;
+          const artifact = normalizeLogiArtifact(msg.artifact);
+          if (artifact) out.artifact = artifact;
           return out;
         })
         .filter(Boolean)
@@ -168,11 +269,21 @@ function normalizeSession(raw) {
       ? o.usageLimitReason.trim()
       : undefined;
 
+  const rawMeta = o.meta && typeof o.meta === 'object' ? o.meta : {};
+  const meta = Object.fromEntries(['baseKey', 'orgId', 'surfaceId', 'toolId', 'artifactId', 'logId', 'title'].map((key) => [key, String(rawMeta[key] || '').slice(0, key === 'baseKey' ? 350 : 200)]));
+  const contextSnapshots = Array.isArray(o.contextSnapshots) ? o.contextSnapshots
+    .filter((entry) => entry && typeof entry === 'object' && entry.context && typeof entry.context === 'object')
+    .map((entry) => ({ turnId: String(entry.turnId || '').slice(0, 96), capturedAt: Number(entry.capturedAt) || 0, context: redactLogiSurfaceContext(entry.context) })) : [];
+  const createdAt = Number.isFinite(Number(o.createdAt)) && Number(o.createdAt) > 0 ? Number(o.createdAt) : updatedAt;
+
   return {
     messages,
     iteration,
     isNewChat,
     updatedAt,
+    createdAt,
+    meta,
+    contextSnapshots,
     pending,
     thinkingStatus,
     thinkingStartedAt,
@@ -184,15 +295,14 @@ function normalizeSession(raw) {
 /**
  * @param {Record<string, LogiAdvisorSession>} store
  */
-function pruneSessions(store) {
+function pruneSessions(store, archivedEntries) {
   const keys = Object.keys(store);
   if (keys.length <= MAX_SESSIONS) return;
   keys
     .sort((a, b) => (store[a]?.updatedAt || 0) - (store[b]?.updatedAt || 0))
+    .filter((key) => Number(archivedEntries.get(key)?.updatedAt || 0) >= Number(store[key]?.updatedAt || 0) && archivedEntries.has(key))
     .slice(0, keys.length - MAX_SESSIONS)
-    .forEach((key) => {
-      delete store[key];
-    });
+    .forEach((key) => { delete store[key]; });
 }
 
 /**
@@ -215,32 +325,61 @@ export function describeLogiSessionKey(key) {
  * @returns {Promise<Array<{ key: string, session: LogiAdvisorSession, label: string }>>}
  */
 export async function listLogiSessions(opts = {}) {
-  const limit = Math.max(1, Math.min(40, Number(opts.limit) || 20));
-  const orgId = String(opts.orgId || '').trim();
+  const limit = Number.isFinite(Number(opts.limit)) && Number(opts.limit) > 0 ? Math.floor(Number(opts.limit)) : Infinity;
+  const hasOrgFilter = Object.prototype.hasOwnProperty.call(opts, 'orgId');
+  const orgId = String(opts.orgId || '').trim() || '_';
+  const surfaceId = String(opts.surfaceId || '').trim();
+  const combined = new Map();
+  await migrateLegacyHistory();
+  try {
+    for (const entry of await listLogiHistory()) if (entry?.key && entry.session) combined.set(entry.key, entry.session);
+  } catch { /* local cache remains available */ }
   try {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       const bag = await chrome.storage.local.get(LOGI_SESSION_STORAGE_KEY);
       const store = bag[LOGI_SESSION_STORAGE_KEY];
-      if (!store || typeof store !== 'object') return [];
-      /** @type {Array<{ key: string, session: LogiAdvisorSession, label: string }>} */
-      const entries = [];
-      for (const [key, raw] of Object.entries(store)) {
-        const session = normalizeSession(raw);
-        if (!session) continue;
-        if (orgId && !key.startsWith(`${orgId}::`) && !key.startsWith('_::')) continue;
-        entries.push({
-          key,
-          session,
-          label: describeLogiSessionKey(key)
-        });
+      if (store && typeof store === 'object') for (const [key, raw] of Object.entries(store)) {
+        if (Number(raw?.updatedAt || 0) > Number(combined.get(key)?.updatedAt || 0)) combined.set(key, raw);
       }
-      entries.sort((a, b) => (b.session.updatedAt || 0) - (a.session.updatedAt || 0));
-      return entries.slice(0, limit);
     }
   } catch {
     /* ignore */
   }
-  return [];
+  const entries = [];
+  for (const [key, raw] of combined) {
+    const session = normalizeSession(raw);
+    if (!session || !isUnexpired(session) || !session.messages.some((m) => m.role === 'user')) continue;
+    const parts = key.split('::');
+    const sessionOrg = session.meta.orgId || parts[0] || '_';
+    const sessionSurface = session.meta.surfaceId || (parts[1] === 'surface' ? parts[2] : '');
+    if (hasOrgFilter && (sessionOrg || '_') !== orgId) continue;
+    if (surfaceId && sessionSurface !== surfaceId) continue;
+    entries.push({ key, session, label: describeLogiSessionKey(key) });
+  }
+  entries.sort((a, b) => (b.session.updatedAt || 0) - (a.session.updatedAt || 0));
+  return entries.slice(0, limit);
+}
+
+/** Remove only data older than the requested 15-day retention. */
+export async function cleanupLogiHistory(now = Date.now()) {
+  await migrateLegacyHistory();
+  try { await deleteExpiredLogiHistory(now); } catch { /* storage may be unavailable */ }
+  try {
+    await withStorageLock(async () => {
+      const bag = await chrome.storage.local.get([LOGI_SESSION_STORAGE_KEY, LOGI_ACTIVE_CHAT_STORAGE_KEY]);
+      const updates = {};
+      for (const key of [LOGI_SESSION_STORAGE_KEY, LOGI_ACTIVE_CHAT_STORAGE_KEY]) {
+        const source = bag?.[key];
+        if (!source || typeof source !== 'object') continue;
+        const filtered = Object.fromEntries(Object.entries(source).filter(([, value]) => {
+          const at = Number(value?.updatedAt);
+          return !Number.isFinite(at) || at <= 0 || now - at < LOGI_HISTORY_TTL_MS;
+        }));
+        if (Object.keys(filtered).length !== Object.keys(source).length) updates[key] = filtered;
+      }
+      if (Object.keys(updates).length) await chrome.storage.local.set(updates);
+    });
+  } catch { /* retry on next cleanup */ }
 }
 
 /**
@@ -259,8 +398,11 @@ export async function resetLogiSessionsForTests() {
   try {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       await chrome.storage.local.remove(LOGI_SESSION_STORAGE_KEY);
+      await chrome.storage.local.remove(LOGI_ACTIVE_CHAT_STORAGE_KEY);
     }
   } catch {
     /* ignore */
   }
+  try { await clearLogiHistoryForTests(); } catch { /* no IndexedDB in unit tests */ }
+  migrationPromise = null;
 }

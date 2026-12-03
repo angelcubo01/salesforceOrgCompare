@@ -74,6 +74,15 @@ export async function captureAiGeneration(opts) {
           toolsSupported: /** @type {boolean | undefined} */ (metrics.sfoc_tools_supported),
           retryCount: /** @type {number | undefined} */ (metrics.sfoc_retry_count)
         }),
+        sfoc_model: metrics.sfoc_model,
+        sfoc_model_configured: metrics.sfoc_model_configured,
+        sfoc_model_selected: metrics.sfoc_model_selected,
+        sfoc_model_resolved: metrics.sfoc_model_resolved,
+        sfoc_model_source: metrics.sfoc_model_source,
+        sfoc_reasoning_tokens: metrics.sfoc_reasoning_tokens,
+        sfoc_total_tokens: metrics.sfoc_total_tokens,
+        sfoc_finish_reason: metrics.sfoc_finish_reason,
+        sfoc_logi_mode: metrics.sfoc_logi_mode,
         // Caller extras last, but sendPosthogAiGeneration never lets them override base keys.
         ...(opts.extraProps && typeof opts.extraProps === 'object' ? opts.extraProps : {})
       }

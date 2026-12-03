@@ -105,7 +105,8 @@ export const logiWave3Es = {
   'logi.wave3.apply.manifest': 'package.xml sugerido aplicado en el editor. Revísalo antes de descargarlo.',
   'logi.wave3.apply.manifestDropped': 'Se omitieron {count} tipos que no existen en esta org: {types}.',
   'logi.wave3.apply.request': 'Petición sugerida cargada. Revísala y pulsa Enviar cuando quieras.',
-  'logi.wave3.apply.soql': 'SOQL sugerida cargada en Query Explorer.'
+  'logi.wave3.apply.soql': 'SOQL sugerida cargada en Query Explorer.',
+  'logi.wave3.apply.code': 'Código aplicado al editor local. Puedes deshacerlo con Ctrl/Cmd+Z.'
 };
 
 export const logiWave3En = {
@@ -207,5 +208,6 @@ export const logiWave3En = {
   'logi.wave3.apply.manifest': 'Suggested package.xml applied to the editor. Review it before downloading.',
   'logi.wave3.apply.manifestDropped': '{count} types that do not exist in this org were skipped: {types}.',
   'logi.wave3.apply.request': 'Suggested request loaded. Review it and press Send when you are ready.',
-  'logi.wave3.apply.soql': 'Suggested SOQL loaded in Query Explorer.'
+  'logi.wave3.apply.soql': 'Suggested SOQL loaded in Query Explorer.',
+  'logi.wave3.apply.code': 'Code applied to the local editor. You can undo it with Ctrl/Cmd+Z.'
 };

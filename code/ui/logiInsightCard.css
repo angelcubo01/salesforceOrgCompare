@@ -144,16 +144,13 @@ html[data-ui-theme='light'] .logi-surface-host {
 .logi-global-entry { margin: 0 4px; }
 .logi-global-entry .logi-entry-btn { min-height: 32px; }
 body[data-ui-mode='v2'] .logi-global-entry .logi-entry-btn {
-  width: 38px;
+  width: auto;
   min-width: 38px;
   min-height: 38px;
-  padding: 0;
+  padding: 0 8px;
   justify-content: center;
 }
-body[data-ui-mode='v2'] .logi-global-entry .logi-entry-label { display: none; }
-@media (max-width: 760px) {
-  .logi-global-entry .logi-entry-label { display: none; }
-}
+.logi-global-entry .logi-entry-label { white-space: nowrap; }
 /* The legacy toolbar button is never shown: the dynamic entry replaces it in both UI modes. */
 #appLogiBtn[hidden],
 #appLogiBtn.logi-legacy-hidden { display: none !important; }

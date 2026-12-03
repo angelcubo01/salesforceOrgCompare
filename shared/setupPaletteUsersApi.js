@@ -17,8 +17,12 @@ const USER_FIELDS = 'Id, Name, Username, Email, Alias, FederationIdentifier, IsA
 const USER_FIELDS_FALLBACK = 'Id, Name, Username, Email, Alias, FederationIdentifier, IsActive, ProfileId, UserRoleId, UserType, LanguageLocaleKey, LocaleSidKey, TimeZoneSidKey, LastLoginDate, CreatedDate';
 
 /** No permite que un literal de SOQL altere la consulta. */
-export function escapeSetupPaletteSoql(value) {
-  return String(value ?? '').replace(/[\u0000-\u001F\u007F]/g, '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+export function escapeSetupPaletteSoql(value, { like = false } = {}) {
+  return String(value ?? '').replace(/[\u0000-\u001F\u007F\\'%_]/g, (char) => {
+    if (char === '\\' || char === "'" || (like && (char === '%' || char === '_'))) return `\\${char}`;
+    if (char === '%' || char === '_') return char;
+    return '';
+  });
 }
 
 export function normalizeSetupPaletteUserId(value) {
@@ -185,7 +189,7 @@ export async function searchSetupPalettePermissions(instance, sid, version, user
   const nameField = group ? 'DeveloperName' : 'Name';
   const conditions = [];
   if (!group) { conditions.push('IsOwnedByProfile = false'); if (fields.includes('Type')) conditions.push("Type NOT IN ('Group', 'Muting')"); }
-  const term = escapeSetupPaletteSoql(normalizeSetupPaletteSearch(query)).replace(/%/g, '\\%').replace(/_/g, '\\_');
+  const term = escapeSetupPaletteSoql(normalizeSetupPaletteSearch(query), { like: true });
   if (term) conditions.push("(" + labelField + " LIKE '%" + term + "%' OR " + nameField + " LIKE '%" + term + "%')");
   if (cursor) {
     requireSetupId(cursor.id, group ? '0PG' : '0PS');
