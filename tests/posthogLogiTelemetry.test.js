@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../tests/setup.js';
 import { LOGI_USAGE_EVENT } from '../shared/logi/logiTelemetryConstants.js';
+import { LOGI_FEEDBACK_COUNT_PREFIX, LOGI_FEEDBACK_MIN_EVENTS } from '../shared/logi/logiFeedbackSurvey.js';
+import { TELEMETRY_INSTALL_ID_KEY } from '../shared/telemetryInstallId.js';
 
 describe('captureLogiUsage', () => {
   beforeEach(() => {
@@ -96,6 +98,38 @@ describe('captureLogiUsage', () => {
       });
     } finally {
       globalThis.fetch = origFetch;
+    }
+  });
+
+  it('counts accepted events per installation and preserves the threshold during concurrent calls', async () => {
+    const installId = 'c681ebc7-6010-42bc-bfcc-5892d0c101c5';
+    const countKey = `${LOGI_FEEDBACK_COUNT_PREFIX}${installId}`;
+    await chrome.storage.local.set({
+      [TELEMETRY_INSTALL_ID_KEY]: installId,
+      [countKey]: LOGI_FEEDBACK_MIN_EVENTS - 2,
+      soc_extension_config: { telemetryEnabled: true }
+    });
+    const send = vi.fn(async () => true);
+    vi.doMock('../background/posthogTelemetry.js', () => ({ sendPosthogLogiUsage: send }));
+
+    try {
+      const { captureLogiUsage } = await import('../background/logi/posthogLogiTelemetry.js');
+      send.mockResolvedValueOnce(false);
+      expect(await captureLogiUsage({ action: 'tool_call' })).toBe(false);
+      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(18);
+
+      await Promise.all(['tool_call', 'new_chat'].map((action) => captureLogiUsage({ action })));
+      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(20);
+      await captureLogiUsage({ action: 'tool_call' });
+      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(20);
+
+      await chrome.storage.local.set({ soc_extension_config: { telemetryEnabled: false }, [countKey]: 19 });
+      expect(await captureLogiUsage({ action: 'tool_call' })).toBe(false);
+      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(19);
+      expect(send).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.doUnmock('../background/posthogTelemetry.js');
+      await chrome.storage.local.remove([TELEMETRY_INSTALL_ID_KEY, countKey, 'soc_extension_config']);
     }
   });
 });

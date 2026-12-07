@@ -279,7 +279,7 @@ describe('static guarantees of the UI sources', () => {
   });
 
   it('code.js keeps exactly one setupLogiSurfaceEntrypoints call', () => {
-    expect(read('code/code.js').match(/setupLogiSurfaceEntrypoints\(\)/g)).toHaveLength(1);
+    expect([...read('code/code.js').matchAll(/\bsetupLogiSurfaceEntrypoints\s*\(/g)]).toHaveLength(1);
   });
 
   it('every var(--sfoc-*) in the framework CSS has a fallback', () => {

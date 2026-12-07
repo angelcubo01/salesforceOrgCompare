@@ -12,17 +12,17 @@ const normalize = (value) => String(value || '').toLocaleLowerCase().normalize('
   .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Require a human navigation instruction naming the destination, not a model suggestion. */
-export function isLogiNavigationRequested(message, surfaceId, toolId) {
+export function isLogiNavigationRequested(message, surfaceId, toolId, labels) {
   if (!message || message.surfaceActionId || message.quickActionId || message.inputKind === 'contextual_action') return false;
   const text = normalize(message.displayText || message.content);
   if (/\b(?:no|nunca|never|dont|don t|do not)\b(?:\s+\w+){0,4}\s+(?:abras|abra|abran|vayas|open|navigate|go)\b/.test(text)) return false;
   if (!/\b(?:abre|abrir|abreme|ir a|ve a|vamos a|open|navigate to|go to)\b/.test(text)) return false;
-  return namesLogiSurface(message, surfaceId, toolId);
+  return namesLogiSurface(message, surfaceId, toolId, labels);
 }
 
-export function namesLogiSurface(message, surfaceId, toolId) {
+export function namesLogiSurface(message, surfaceId, toolId, labels = []) {
   const text = normalize(message?.displayText || message?.content);
-  const names = [String(surfaceId || '').replace(/^logi\./, ''), String(toolId || '').replace(/([a-z])([A-Z])/g, '$1 $2'), ...(ALIASES[surfaceId] || [])]
+  const names = [String(surfaceId || '').replace(/^logi\./, ''), String(toolId || '').replace(/([a-z])([A-Z])/g, '$1 $2'), ...(ALIASES[surfaceId] || []), ...labels]
     .map(normalize).filter((name) => name.length >= 4);
   return names.some((name) => (` ${text} `).includes(` ${name} `));
 }

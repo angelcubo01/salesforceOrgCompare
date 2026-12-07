@@ -3,10 +3,24 @@ import { normalizeFreeChatPayload } from '../services/logi-proxy/src/worker.js';
 import { buildLogiToolDefinitions } from '../shared/logi/apexLogAiContext.js';
 import { buildLogiClarificationTool } from '../shared/logi/logiClarification.js';
 import { buildLogiArtifactTools } from '../shared/logi/logiArtifacts.js';
+import { buildLogiSurfaceToolDefinitions, getLogiChatProfile } from '../shared/logi/logiChatProfiles.js';
+import { buildLogiViewTool } from '../shared/logi/logiViewTools.js';
 
 const CONFIG = { freeModelAllowlist: ['openrouter/free-safe'] };
 
 describe('logi proxy free chat payload', () => {
+  it('accepts the complete viewer tool set and still rejects excessive tool definitions', () => {
+    const profile = getLogiChatProfile('logi.apex-log-viewer');
+    const tools = [
+      ...buildLogiSurfaceToolDefinitions(profile, { canApply: true, canNavigate: true, enableOperations: true }),
+      ...buildLogiToolDefinitions({ allowOrgQuery: true }),
+      buildLogiViewTool(), buildLogiClarificationTool(), ...buildLogiArtifactTools()
+    ];
+    const payload = { model: 'openrouter/free-safe', messages: [{ role: 'user', content: 'Help' }], tools };
+    expect(tools.length).toBeGreaterThan(12);
+    expect(normalizeFreeChatPayload(payload, CONFIG)?.tools).toHaveLength(tools.length);
+    expect(normalizeFreeChatPayload({ ...payload, tools: Array(33).fill(tools[0]) }, CONFIG)).toBeNull();
+  });
   it('accepts the full Apex Log Viewer tool set including local results', () => {
     const tools = [...buildLogiToolDefinitions({ allowOrgQuery: true }), buildLogiClarificationTool(), ...buildLogiArtifactTools()];
     const result = normalizeFreeChatPayload({ model: 'openrouter/free-safe', messages: [{ role: 'user', content: 'Make a report' }], tools }, CONFIG);

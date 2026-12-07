@@ -166,12 +166,12 @@ html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tab:focus-vi
   white-space: nowrap;
 }
 .apex-log-execution-status--ok {
-  color: var(--sfoc-color-success);
+  color: var(--sfoc-color-text);
   border-color: color-mix(in srgb, var(--sfoc-color-success) 55%, transparent);
   background: color-mix(in srgb, var(--sfoc-color-success) 12%, transparent);
 }
 .apex-log-execution-status--fail {
-  color: var(--sfoc-color-danger);
+  color: var(--sfoc-color-text);
   border-color: color-mix(in srgb, var(--sfoc-color-danger) 55%, transparent);
   background: color-mix(in srgb, var(--sfoc-color-danger) 12%, transparent);
 }
@@ -208,7 +208,7 @@ html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tab:focus-vi
 
 /* --- Resumen: layout -------------------------------------------------- */
 #apexLogSummaryMount { padding: 16px var(--alb-page-pad-x) 24px; }
-.apex-log-summary-layout { display: grid; gap: 14px; max-width: 1440px; }
+.apex-log-summary-layout { display: grid; gap: 14px; width: 100%; min-width: 0; }
 
 /* Veredicto */
 .apex-log-summary-hero {
@@ -335,6 +335,25 @@ html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-card--danger,
 /* Paneles */
 .apex-log-summary-panels { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin: 0; }
 .apex-log-summary-panel { padding: 14px 16px; border-color: var(--sfoc-color-border); border-radius: var(--sfoc-radius-lg); }
+.apex-log-summary-hero.apex-log-summary-hero--logi {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--sfoc-color-border);
+  background: var(--sfoc-color-surface);
+  box-shadow: none;
+}
+.apex-log-summary-hero--logi .apex-log-summary-hero-body { min-width: 0; overflow-wrap: anywhere; }
+.apex-log-summary-hero--logi .apex-log-summary-hero-icon--logi {
+  background: var(--sfoc-color-surface-elevated);
+  color: var(--sfoc-color-text-secondary);
+}
+.apex-log-summary-logi-title-row {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--sfoc-color-text);
+}
+.apex-log-comparison-logi-action:not([hidden]) { display: inline-flex; align-items: center; gap: 6px; }
 .apex-log-summary-panel h3 {
   margin: 0;
   font-size: 13.5px;
@@ -693,10 +712,7 @@ html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filter-count--filtered
    ≤560 (móvil). Se prueba también ampliando la ventana (≥1800).
    ========================================================================== */
 
-/* Pantallas muy anchas: el resumen se centra y no se estira hasta ser ilegible. */
-.apex-log-summary-layout { margin-inline: auto; }
 @media (min-width: 1800px) {
-  .apex-log-summary-layout { max-width: 1680px; }
   .apex-log-summary-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 }
 

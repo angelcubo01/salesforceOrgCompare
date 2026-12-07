@@ -74,6 +74,8 @@ export const STATE_ICONS = Object.freeze({
 export const ACTION_ICONS = Object.freeze({
   search: 'search',
   favorite: 'star',
+  rename: 'pencil',
+  history: 'history',
   pin: 'pin',
   save: 'device-floppy',
   run: 'player-play',

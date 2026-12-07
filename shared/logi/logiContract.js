@@ -29,6 +29,7 @@
  * @property {{ label: string, kind: 'copy' | 'apply' | 'open' | 'ask', payload?: string }[]} nextSteps
  *
  * @typedef {object} LogiSurfaceDefinition
+ * @property {string[]} [navigationLabels] Localized names shown in the tool menu.
  * @property {string} id            e.g. 'logi.query-explorer' (kept stable: used for flags and telemetry).
  * @property {string} toolId        Existing tool id from code/core/constants.js (e.g. 'QueryExplorer').
  * @property {string} panelId       DOM id of the tool panel (e.g. 'queryExplorerPanel').

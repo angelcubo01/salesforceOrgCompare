@@ -36,6 +36,7 @@ import {
   normalizeApexTestRunProfileList
 } from '../shared/apexTestRunProfilesCore.js';
 import { mountLogiSettingsPanel } from './logi/logiSettingsPanel.js';
+import { mountLogiAccessRequest } from './logi/logiAccessRequest.js';
 import {
   LOGI_QUICK_ACTION_PROMPTS_KEY,
   importLogiQuickActionPromptStore,
@@ -879,6 +880,7 @@ async function main() {
   applyStaticTranslations();
   const setActiveSettingsTab = wireSettingsTabs();
   wireLanguageSelect();
+  mountLogiAccessRequest();
   wireAppearanceSettings();
   wireGeneralTraceSettings();
   wireAdvancedPanel();

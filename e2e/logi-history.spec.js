@@ -1,9 +1,9 @@
 import { expect, openExtensionPage, test, waitForCodeBoot } from './extension.fixture.js';
 
 test('shares the active conversation across tools and isolates organization data in model requests', async ({ extensionContext, extensionId }) => {
-  const page = await openExtensionPage(extensionContext, extensionId, 'code/code.html');
-  await waitForCodeBoot(page);
-  const setup = async () => {
+  test.setTimeout(120_000);
+  const page = await extensionContext.newPage();
+  await page.addInitScript(() => {
     const original = chrome.runtime.sendMessage.bind(chrome.runtime);
     chrome.runtime.connect = () => { throw new Error('test fallback'); };
     window.historyCalls = [];
@@ -18,6 +18,11 @@ test('shares the active conversation across tools and isolates organization data
       }
       return original(message, ...rest);
     };
+  });
+  // Use the standalone shell without a log so its navigation cannot replace the
+  // synthetic tool context that this test changes explicitly.
+  await page.goto(`chrome-extension://${extensionId}/code/apex-log-viewer.html`, { waitUntil: 'domcontentloaded' });
+  const setup = async () => {
     const { openLogiAdvisor } = await import('./lib/logi/logiAdvisorModal.js');
     window.openHistoryTest = (orgId = 'history-org', surfaceId = 'logi.anonymous-apex', artifactId = 'tab-a') => openLogiAdvisor({
       getParsed: () => ({}), getRawContent: () => '', getComparisonContext: () => null,
@@ -47,8 +52,14 @@ test('shares the active conversation across tools and isolates organization data
   await expect(history.locator('.logi-history-item').first()).toContainText('Second question');
   const firstRow = history.locator('.logi-history-row').filter({ hasText: 'Generated first' });
   await expect(firstRow).toBeVisible();
+  await expect(firstRow.locator('time')).toHaveText(/now|ago|ahora|hace/i);
+  await expect(firstRow).not.toContainText('tab-a');
+  await expect(firstRow.locator('[data-logi-history-action="rename"] svg use')).toHaveAttribute('href', '#icon-pencil');
+  await expect(firstRow.locator('[data-logi-history-action="pin"] svg use')).toHaveAttribute('href', '#icon-pin');
+  await expect(history.locator('#logiAdvisorHistoryClose svg use')).toHaveAttribute('href', '#icon-x');
   await firstRow.getByRole('button', { name: /pin chat|fijar chat/i }).click();
   await expect(history.locator('.logi-history-item').first()).toContainText('Generated first');
+  await expect(firstRow.locator('[data-logi-history-action="pin"]')).toHaveAttribute('aria-pressed', 'true');
   page.once('dialog', (dialog) => dialog.accept('My renamed chat'));
   await history.locator('.logi-history-row').filter({ hasText: 'Generated first' }).getByRole('button', { name: /rename chat|renombrar chat/i }).click();
   await expect(history.locator('.logi-history-item').first()).toContainText('My renamed chat');
@@ -59,8 +70,12 @@ test('shares the active conversation across tools and isolates organization data
   const call = await page.evaluate(() => window.historyCalls.at(-1));
   expect(JSON.stringify(call)).toContain('Editor context for history-org');
   expect(JSON.stringify(call)).toContain('First question');
+  await expect.poll(() => page.evaluate(async () => {
+    const { readGlobalLogiChat, readLogiSession } = await import('../shared/logi/logiAdvisorSession.js');
+    const { key } = await readGlobalLogiChat();
+    return (await readLogiSession(key))?.pending;
+  })).toBe(false);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await waitForCodeBoot(page);
   await page.evaluate(setup);
   await expect(modal.locator('#logiAdvisorMessages')).toContainText('Continue first');
   await page.evaluate(() => window.openHistoryTest('history-org', 'logi.query-explorer', 'tab-b'));
@@ -146,8 +161,18 @@ test('settings clear a shared conversation in two tabs and reject a late respons
   const settings = await openExtensionPage(extensionContext, extensionId, 'popup/settings.html#settingsLogi');
   await settings.waitForFunction(() => typeof window.__settingsT === 'function');
   await settings.evaluate(() => { document.getElementById('settingsLogi').hidden = false; });
-  await settings.locator('#settingsLogiClearHistory').click();
-  await settings.locator('#settingsLogiClearHistoryAccept').click();
+  const clearHistory = settings.locator('#settingsLogiClearHistory');
+  const confirmation = settings.getByRole('alertdialog', { name: /clear chat history|borrar historial de chats/i });
+  await clearHistory.click();
+  await expect(confirmation).toContainText(/including pinned chats|incluidos los fijados/i);
+  await confirmation.getByRole('button', { name: /cancel/i }).click();
+  await expect(confirmation).toHaveCount(0);
+  await expect(clearHistory).toBeFocused();
+  await expect(second.locator('#logiAdvisorMessages')).toContainText('Shared conversation');
+
+  await clearHistory.click();
+  await confirmation.getByRole('button', { name: /clear chat history|borrar historial de chats/i }).click();
+  await expect(confirmation).toHaveCount(0);
   await expect(settings.locator('#settingsLogiHistoryStatus')).toContainText(/history cleared|historial de chats borrado/i);
 
   await first.evaluate(() => window.completeLateChat());

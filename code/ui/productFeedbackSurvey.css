@@ -1,0 +1,188 @@
+.sfoc-feedback-panel {
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: calc(var(--sfoc-z-modal, 1200) - 1);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(390px, calc(100vw - 2rem));
+  max-height: min(620px, calc(100dvh - 2rem));
+  overflow: hidden;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg);
+  box-shadow: var(--sfoc-shadow-lg, 0 12px 32px rgb(0 0 0 / 24%));
+  background: var(--sfoc-color-surface);
+  color: var(--sfoc-color-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.sfoc-feedback-panel [hidden] {
+  display: none;
+}
+
+.sfoc-feedback-panel--inline {
+  position: static;
+  width: 100%;
+  max-height: min(320px, 42dvh);
+  box-shadow: none;
+}
+
+.sfoc-feedback-header,
+.sfoc-feedback-footer,
+.sfoc-feedback-status {
+  padding: 12px 16px;
+}
+
+.sfoc-feedback-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--sfoc-color-border);
+}
+
+.sfoc-feedback-header h2,
+.sfoc-feedback-section h3,
+.sfoc-feedback-status {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.sfoc-feedback-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
+.sfoc-feedback-questions {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px;
+}
+
+.sfoc-feedback-section {
+  display: grid;
+  gap: 14px;
+}
+
+.sfoc-feedback-question {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sfoc-feedback-question > label,
+.sfoc-feedback-question > legend {
+  margin-bottom: 2px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.sfoc-feedback-bounds,
+.sfoc-feedback-hint {
+  margin: 0;
+  color: var(--sfoc-color-text-secondary);
+  font-size: 12px;
+}
+
+.sfoc-feedback-bounds {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sfoc-feedback-rating {
+  display: flex;
+  gap: 6px;
+}
+
+.sfoc-feedback-rating label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+}
+
+.sfoc-feedback-rating input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.sfoc-feedback-rating span,
+.sfoc-feedback-input,
+.sfoc-feedback-button {
+  box-sizing: border-box;
+  border: 1px solid var(--sfoc-color-border-strong);
+  border-radius: var(--sfoc-radius-md);
+  background: var(--sfoc-color-surface-subtle);
+  color: var(--sfoc-color-text);
+  font: inherit;
+}
+
+.sfoc-feedback-rating span {
+  display: grid;
+  min-height: 34px;
+  place-items: center;
+}
+
+.sfoc-feedback-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+}
+
+textarea.sfoc-feedback-input {
+  resize: vertical;
+}
+
+.sfoc-feedback-footer {
+  border-top: 1px solid var(--sfoc-color-border);
+}
+
+.sfoc-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sfoc-feedback-button {
+  min-height: 34px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.sfoc-feedback-header .sfoc-feedback-button {
+  flex: none;
+}
+
+.sfoc-feedback-primary,
+.sfoc-feedback-rating input:checked + span {
+  border-color: var(--sfoc-color-primary);
+  background: var(--sfoc-color-primary);
+  color: var(--sfoc-color-on-primary, #fff);
+}
+
+.sfoc-feedback-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.sfoc-feedback-panel :focus-visible,
+.sfoc-feedback-rating input:focus-visible + span {
+  outline: 2px solid var(--sfoc-color-focus, var(--sfoc-color-primary));
+  outline-offset: 2px;
+}
+
+.sfoc-feedback-error {
+  margin: 0 0 8px;
+  color: var(--sfoc-color-danger, var(--sfoc-color-text));
+}

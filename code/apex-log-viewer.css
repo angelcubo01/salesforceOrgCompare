@@ -1345,19 +1345,12 @@ html[data-ui-theme='light'] .apex-log-viewer-download {
   border-color: #7ea4cb;
 }
 
-html[data-ui-theme='light'] .apex-log-summary-logi-loading {
-  background: linear-gradient(100deg, rgba(47, 95, 159, 0.1), rgba(255, 255, 255, 0.7));
-  border-color: #9bbad8;
-}
-
 html[data-ui-theme='light'] .apex-log-summary-logi-loading-copy > span {
   color: #1f3f61;
 }
 
 html[data-ui-theme='light'] .apex-log-summary-logi-loading-copy small {
   color: #1f3f61;
-  background: rgba(255, 255, 255, 0.72);
-  border-color: #9bbad8;
 }
 
 html[data-ui-theme='light'] .apex-log-tab.is-active {
@@ -2859,55 +2852,31 @@ html[data-ui-theme='light'] .apex-log-error-card {
 }
 
 .apex-log-summary-logi-loading {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   margin-top: 8px;
-  min-height: 54px;
-  padding: 9px 11px;
-  border: 1px solid rgba(56, 189, 248, 0.26);
-  border-radius: 8px;
-  background: linear-gradient(100deg, rgba(14, 165, 233, 0.12), rgba(15, 23, 42, 0.12));
   font-size: 13px;
   color: var(--alb-muted);
 }
 
-.apex-log-summary-logi-pixel-loader {
-  display: grid;
-  grid-template-columns: repeat(3, 6px);
-  grid-template-rows: repeat(3, 6px);
-  gap: 3px;
+.apex-log-summary-logi-spinner {
   flex: 0 0 auto;
-  place-content: center;
-  width: 34px;
-  height: 34px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, var(--sfoc-color-focus, #38bdf8) 25%, transparent);
+  border-top-color: var(--sfoc-color-focus, #38bdf8);
   border-radius: 50%;
-  background: rgba(56, 189, 248, 0.16);
+  animation: apex-logi-spin .8s linear infinite;
 }
 
-.apex-log-summary-logi-pixel-loader i {
-  display: block;
-  width: 6px;
-  height: 6px;
-  border-radius: 2px;
-  background: #38bdf8;
-  box-shadow: 0 0 7px rgba(56, 189, 248, 0.36);
-  animation: apex-logi-pixel-shimmer 1.25s ease-in-out infinite;
+@keyframes apex-logi-spin {
+  to { transform: rotate(360deg); }
 }
 
-.apex-log-summary-logi-pixel-loader i:nth-child(2),
-.apex-log-summary-logi-pixel-loader i:nth-child(6) { animation-delay: .12s; }
-.apex-log-summary-logi-pixel-loader i:nth-child(3),
-.apex-log-summary-logi-pixel-loader i:nth-child(7) { animation-delay: .24s; }
-.apex-log-summary-logi-pixel-loader i:nth-child(4),
-.apex-log-summary-logi-pixel-loader i:nth-child(8) { animation-delay: .36s; }
-.apex-log-summary-logi-pixel-loader i:nth-child(5),
-.apex-log-summary-logi-pixel-loader i:nth-child(9) { animation-delay: .48s; }
-
-@keyframes apex-logi-pixel-shimmer {
-  0%, 100% { opacity: .24; transform: scale(.68); background: #38bdf8; }
-  50% { opacity: 1; transform: scale(1); background: #a5f3fc; }
+@media (prefers-reduced-motion: reduce) {
+  .apex-log-summary-logi-spinner { animation: none; }
 }
 
 .apex-log-summary-logi-loading-copy {
@@ -2924,12 +2893,8 @@ html[data-ui-theme='light'] .apex-log-error-card {
 }
 
 .apex-log-summary-logi-loading-copy small {
-  padding: 2px 7px;
-  color: #bae6fd;
-  background: rgba(15, 23, 42, 0.42);
-  border: 1px solid rgba(125, 211, 252, 0.22);
-  border-radius: 999px;
-  font-size: 10px;
+  color: var(--sfoc-color-text-secondary);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 

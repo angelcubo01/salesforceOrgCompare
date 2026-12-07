@@ -191,6 +191,7 @@ export function matchesSfocConfirmationText(value, requiredText) {
  *   cancelLabel?: string;
  *   variant?: 'standard'|'destructive'|'production'|'form'|'result'|'error'|'session'|'permission';
  *   icon?: string;
+ *   initialFocus?: HTMLElement;
  *   danger?: boolean;
  *   hideConfirm?: boolean;
  *   showCloseButton?: boolean;
@@ -352,7 +353,7 @@ export function openSfocModal(opts) {
   backdrop.addEventListener('click', (event) => {
     if (dismissOnBackdrop && event.target === backdrop) closeSfocModal();
   });
-  const initialFocus = requiredInput || (
+  const initialFocus = opts.initialFocus || requiredInput || (
     confirmBtn && variant !== 'destructive' && variant !== 'production' ? confirmBtn : cancelBtn
   );
   mountSfocOverlay(backdrop, {

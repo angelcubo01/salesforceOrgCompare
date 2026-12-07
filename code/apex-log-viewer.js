@@ -34,7 +34,8 @@ import {
   mountLogiAdvisor,
   openLogiAdvisor
 } from './lib/logi/logiAdvisorModal.js';
-import { bindLogiResumeMount, refreshComparisonResumeButton } from './lib/logi/logiResumePanel.js';
+import { bindLogiResumeMount, refreshLogiResumeScope } from './lib/logi/logiResumePanel.js';
+import { randomStagingId } from '../shared/randomId.js';
 import { setupStandaloneCommandPalette } from '../shared/commandPaletteBridge.js';
 import {
   buildApexLogSourceIndex,
@@ -448,8 +449,12 @@ async function main() {
       toolId: 'ApexLogViewer',
       contextRevision: Date.now()
     },
-    switchToSummary: () => {
-      if (!comparisonState) {
+    getSummaryScopeId: (kind) => kind === 'comparison'
+      ? comparisonState?.summaryId
+      : parsedFull ? JSON.stringify([shareableLog ? viewerContext.logId : sid || idb || k, selectedExecutionId]) : '',
+    getSummaryParsed: (kind) => kind === 'comparison' ? parsedFull : getScopedParsed(),
+    switchToSummary: (kind) => {
+      if (kind === 'log') {
         onTabSelect('summary');
         return;
       }
@@ -458,10 +463,9 @@ async function main() {
       setActiveApexLogTab('comparison');
       renderTab('comparison', true);
     },
-    isComparisonActive: () => Boolean(comparisonState),
-    getSummaryMount: () => comparisonState
+    getSummaryMount: (kind) => kind === 'comparison'
       ? document.getElementById('apexLogComparisonSummaryMount')
-      : document.getElementById('apexLogSummaryMount')
+      : document.getElementById('apexLogSummaryLogiMount')
   });
 
   if (!mount) return;
@@ -796,6 +800,7 @@ async function main() {
   function onExecutionSelect(id) {
     if (!shouldShowExecutionSelector(parsedFull)) return;
     selectedExecutionId = id;
+    refreshLogiResumeScope();
     invalidateRenderedTabs();
     const scoped = getScopedParsed();
     if (scoped) {
@@ -833,7 +838,7 @@ async function main() {
     switch (tabId) {
       case 'summary':
         renderSummaryView(document.getElementById('apexLogSummaryMount'), parsed, jump, t, tabOpts);
-        void bindLogiResumeMount(document.getElementById('apexLogSummaryMount'));
+        void bindLogiResumeMount(document.getElementById('apexLogSummaryLogiMount'));
         break;
       case 'comparison':
         if (comparisonState) {
@@ -842,7 +847,7 @@ async function main() {
             comparisonState,
             t,
             monaco,
-            (logiMount) => { void bindLogiResumeMount(logiMount); }
+            (logiMount) => { void bindLogiResumeMount(logiMount, 'comparison'); }
           );
         }
         break;
@@ -928,6 +933,7 @@ async function main() {
       try {
         parsedFull = parseApexDebugLog(content);
         selectedExecutionId = 'all';
+        refreshLogiResumeScope();
         const firstError = refreshToolbar();
         updateApexLogTabBadges(parsedFull);
         renderExecutionToolbarBadge(execBadgeEl, parsedFull, t);
@@ -1028,6 +1034,7 @@ async function main() {
           };
         }
         comparisonState = {
+          summaryId: randomStagingId(),
           comparison,
           a: {
             parsed: parsedFull, raw: content, environment: viewerContext.orgLabel || viewerContext.instanceUrl || '—',
@@ -1043,7 +1050,7 @@ async function main() {
           }
         };
         setComparisonTabVisible(true);
-        refreshComparisonResumeButton();
+        refreshLogiResumeScope();
         onTabSelect('comparison');
         return { accepted: true };
       }
@@ -1054,7 +1061,7 @@ async function main() {
   document.getElementById('apexLogCompareReplace')?.addEventListener('click', () => void selectComparisonLog());
   document.getElementById('apexLogCompareClose')?.addEventListener('click', () => {
     comparisonState = null;
-    refreshComparisonResumeButton();
+    refreshLogiResumeScope();
     setComparisonTabVisible(false);
     onTabSelect('summary');
   });

@@ -9,6 +9,7 @@ import {
   originPatternForLogiProvider
 } from '../../shared/logi/logiProviderRegistry.js';
 import { mapLogiErrorToI18nKey } from '../../shared/logi/logiErrors.js';
+import { confirmSfocAction } from '../../code/ui/sfocModal.js';
 import { buildLogiProviderViewModel, providerIdFor, PROVIDER_ORDER } from './logiSettingsModel.js';
 
 /**
@@ -611,7 +612,13 @@ export async function refreshLogiSettingsPanel() {
     // The shared 15-minute entitlement cache keeps this cheap; chat/usage only read it.
     await send('aiAdvisor:bootstrap', { force: true });
     const res = await send('aiAdvisor:getConfig');
-    if (res?.ok && res.config) applyLogiConfig(res.config);
+    if (res?.ok && res.config) {
+      applyLogiConfig(res.config);
+    } else {
+      document.dispatchEvent(new CustomEvent('sfoc:settings-logi-availability', {
+        detail: { visible: false, canRequestAccess: res?.reason === 'LOGI_NOT_ENTITLED' }
+      }));
+    }
   } catch { /* the tab simply stays hidden */ }
 }
 
@@ -621,27 +628,26 @@ export function mountLogiSettingsPanel(translateFn) {
   section?.addEventListener('change', () => { section.dataset.touched = '1'; }, { once: true });
   void refreshLogiSettingsPanel();
   const clearHistory = document.getElementById('settingsLogiClearHistory');
-  const confirmation = document.getElementById('settingsLogiClearHistoryConfirm');
-  const accept = document.getElementById('settingsLogiClearHistoryAccept');
-  const cancel = document.getElementById('settingsLogiClearHistoryCancel');
   const historyStatus = document.getElementById('settingsLogiHistoryStatus');
-  const toggleConfirmation = (open) => {
-    if (!confirmation) return;
-    confirmation.hidden = !open;
-    clearHistory?.setAttribute('aria-expanded', String(open));
-    if (open) cancel?.focus();
-    else clearHistory?.focus();
-  };
-  clearHistory?.addEventListener('click', () => toggleConfirmation(true));
-  cancel?.addEventListener('click', () => toggleConfirmation(false));
-  accept?.addEventListener('click', async () => {
-    accept.disabled = true;
-    cancel.disabled = true;
-    const result = await send('logi:clearConversations').catch(() => null);
-    if (historyStatus) historyStatus.textContent = t(result?.ok ? 'settings.logi.historyCleared' : 'settings.logi.clearHistoryFailed');
-    accept.disabled = false;
-    cancel.disabled = false;
-    if (result?.ok) toggleConfirmation(false);
+  let clearHistoryPending = false;
+  clearHistory?.addEventListener('click', async () => {
+    if (clearHistoryPending) return;
+    clearHistoryPending = true;
+    try {
+      const label = t('settings.logi.clearHistory');
+      if (!await confirmSfocAction({
+        title: label,
+        description: t('settings.logi.clearHistoryPrompt'),
+        confirmLabel: label,
+        variant: 'destructive'
+      })) return;
+      clearHistory.disabled = true;
+      const result = await send('logi:clearConversations').catch(() => null);
+      if (historyStatus) historyStatus.textContent = t(result?.ok ? 'settings.logi.historyCleared' : 'settings.logi.clearHistoryFailed');
+    } finally {
+      clearHistoryPending = false;
+      clearHistory.disabled = false;
+    }
   });
 
   document.getElementById('settingsLogiSave')?.addEventListener('click', async () => {

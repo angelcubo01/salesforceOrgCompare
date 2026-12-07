@@ -12,7 +12,7 @@ const definitions = [
   ['compare_custom_metadata', 'logi.custom-metadata-compare', 'compare', 'Compare selected custom metadata', 'compare'],
   ['compare_records', 'logi.record-compare', 'compare', 'Compare the selected records', 'compare'],
   ['compare_coverage', 'logi.apex-coverage', 'compare', 'Compare Apex coverage for the selected organizations', 'compare'],
-  ['compare_permissions', 'logi.permission-diff', 'compare', 'Load the comparison for the selected permissions or users', 'compare'],
+  ['compare_permissions', 'logi.permission-diff', 'compare', 'Load the comparison for the selected permissions or users', 'read_or_compare'],
   ['compare_field_dependencies', 'logi.field-dependency', 'compare', 'Compare the selected field dependencies', 'compare'],
   ['refresh_org_limits', 'logi.org-limits', 'compare', 'Load Org Limits for the selected organization', 'read'],
   ['refresh_environment', 'logi.environment-status', 'compare', 'Refresh environment status', 'read'],

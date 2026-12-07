@@ -3,11 +3,27 @@ import { getOrCreateTelemetryInstallId } from '../../shared/telemetryInstallId.j
 import { buildSfocAiUserProperties } from '../../shared/posthogAiUserContext.js';
 import { sanitizeLogiTelemetryProps } from '../../shared/logi/logiAiMetrics.js';
 import { LOGI_FEATURE } from '../../shared/logi/logiTelemetryConstants.js';
+import { LOGI_FEEDBACK_COUNT_PREFIX, LOGI_FEEDBACK_MIN_EVENTS } from '../../shared/logi/logiFeedbackSurvey.js';
 import { POSTHOG_DEBUG } from '../../shared/telemetryConfig.js';
 import { readLogiUsageSnapshot } from './logiAdvisorUsage.js';
 import { sendPosthogLogiUsage } from '../posthogTelemetry.js';
 
 export { LOGI_USAGE_EVENT, LOGI_FEATURE } from '../../shared/logi/logiTelemetryConstants.js';
+
+// Every Logi event goes through the service worker. Serialize its storage writes.
+let feedbackCountWrite = Promise.resolve();
+
+function countFeedbackEvent(installId) {
+  const key = `${LOGI_FEEDBACK_COUNT_PREFIX}${installId}`;
+  feedbackCountWrite = feedbackCountWrite.then(async () => {
+    const stored = (await chrome.storage.local.get(key))[key];
+    const count = Number.isSafeInteger(stored) && stored > 0 ? stored : 0;
+    if (count < LOGI_FEEDBACK_MIN_EVENTS) await chrome.storage.local.set({ [key]: count + 1 });
+  }).catch((failure) => {
+    logiTelemetryDebug('no se pudo guardar el contador de encuesta', String(failure));
+  });
+  return feedbackCountWrite;
+}
 
 /** @returns {Promise<boolean>} */
 export async function isLogiTelemetryEnabled() {
@@ -85,7 +101,8 @@ export async function captureLogiUsage(payload) {
       properties: base,
       personProperties
     });
-    if (!sent) logiTelemetryDebug('no enviado', action);
+    if (sent) await countFeedbackEvent(installId);
+    else logiTelemetryDebug('no enviado', action);
     return sent;
   } catch (e) {
     logiTelemetryDebug('error', String(e?.message || e));

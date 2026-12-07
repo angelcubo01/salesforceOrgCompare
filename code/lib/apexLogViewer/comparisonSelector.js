@@ -1,5 +1,8 @@
 import { escapeHtml } from '../../../shared/htmlEscape.js';
 import { formatLogSize, formatMs } from '../../../shared/apexLogParser.js';
+import { relativeAge } from '../../../shared/relativeAge.js';
+
+export { relativeAge } from '../../../shared/relativeAge.js';
 
 /**
  * El campo Status de un ApexLog es "Success" o el mensaje de la excepción completa. Para elegir un
@@ -10,24 +13,6 @@ export function candidateOutcome(status) {
   const raw = String(status || '').trim();
   if (!raw) return { ok: null, label: '', detail: '' };
   return { ok: /^(success|correcto|ok)$/i.test(raw), detail: raw };
-}
-
-/**
- * "hace 5 min", "hace 3 h", "hace 2 d". Sin librerías: Intl.RelativeTimeFormat lo resuelve por idioma.
- * @param {string} iso
- * @param {number} [nowMs]
- * @param {string} [lang]
- */
-export function relativeAge(iso, nowMs = Date.now(), lang = 'es') {
-  const then = new Date(iso).getTime();
-  if (!Number.isFinite(then)) return '';
-  const diffSec = Math.round((then - nowMs) / 1000);
-  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
-  const abs = Math.abs(diffSec);
-  if (abs < 60) return rtf.format(diffSec, 'second');
-  if (abs < 3600) return rtf.format(Math.round(diffSec / 60), 'minute');
-  if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour');
-  return rtf.format(Math.round(diffSec / 86400), 'day');
 }
 
 function card(item, t) {

@@ -10,11 +10,24 @@ const text = (value, max) => typeof value === 'string' && value.trim() && value.
 export function isLogiArtifactRequested(message, kind) {
   if (!message || message.surfaceActionId || message.quickActionId || message.inputKind === 'contextual_action') return false;
   const value = String(message.displayText || message.content || '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/^(?:[¿¡]\s*)?(?:como\s+(?:puedo|podria|se)|how\s+(?:do|can|could)\s+i|how\s+to)\b/.test(value.trim())) return false;
   if (/\b(?:no|nunca|never|don't|do not)\b.{0,30}\b(?:gener\w*|cre\w*|prepar\w*|export\w*|descarg\w*|dibuj\w*|muestr\w*|grafiqu\w*|download|create|make|generate|draw|show|plot)\b/.test(value)) return false;
-  if (!/\b(?:haz|hazme|crea\w*|gener\w*|prepar\w*|muestr\w*|dibuj\w*|grafica|export\w*|descarg\w*|quiero|necesito|dame|create|make|generate|prepare|show|draw|plot|export|download|need|want)\b/.test(value)) return false;
+  if (!/\b(?:haz|hazme|crea\w*|gener\w*|prepar\w*|redact\w*|escrib\w*|muestr\w*|dibuj\w*|grafica|export\w*|descarg\w*|quiero|necesito|dame|create|make|generate|prepare|draft|write|show|draw|plot|export|download|need|want)\b/.test(value)) return false;
   if (kind === 'diagram') return /\b(?:diagrama|diagram|mapa|map|esquema|graph)\b/.test(value);
   if (kind === 'chart') return /\b(?:grafico|grafica|chart|graph|visualizacion|visualization)\b/.test(value);
-  return /\b(?:documento|informe|reporte|report|document|pdf|markdown|csv|json|descargable|downloadable|archivo|file)\b/.test(value);
+  return /\b(?:documento|informe|reporte|report|document|pdf|txt|markdown|csv|json|descargable|downloadable|archivo|file)\b/.test(value);
+}
+
+/** Convert a complete document written by a model that answered in Markdown. */
+export function readLogiDocumentReply(reply) {
+  const content = String(reply || '').trim();
+  const heading = /^# [ \t]*([^\r\n]+)\r?\n/.exec(content);
+  if (!heading) return null;
+  return normalizeLogiArtifact({
+    kind: 'document',
+    title: heading[1].trim(),
+    body: content.slice(heading[0].length).trim()
+  });
 }
 
 export function normalizeLogiArtifact(raw) {

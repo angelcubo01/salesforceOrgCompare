@@ -58,6 +58,15 @@
           <label class="settings-label" for="settingsLang" data-i18n="settings.language">Idioma</label>
           <select id="settingsLang" class="settings-select"></select>
           <p class="settings-hint" data-i18n="settings.languageHint"></p>
+          <section class="settings-logi-access" id="settingsLogiAccessRequest" aria-labelledby="settingsLogiAccessTitle" hidden>
+            <span class="settings-logi-access-icon" aria-hidden="true"></span>
+            <div class="settings-logi-access-copy">
+              <h3 id="settingsLogiAccessTitle" data-i18n="settings.logiAccess.title"></h3>
+              <p data-i18n="settings.logiAccess.description"></p>
+              <p id="settingsLogiAccessStatus" class="settings-logi-access-status" role="status" tabindex="-1" data-i18n="settings.logiAccess.contact" hidden></p>
+            </div>
+            <button type="button" class="sfoc-btn sfoc-btn--primary" id="settingsLogiAccessOpen" aria-haspopup="dialog" data-i18n="settings.logiAccess.open"></button>
+          </section>
           <label class="settings-label" for="settingsDateDisplayFormat" data-i18n="settings.dateDisplayFormat"></label>
           <select id="settingsDateDisplayFormat" class="settings-select settings-select--full"></select>
           <p class="settings-hint" data-i18n="settings.dateDisplayFormatHint"></p>
@@ -161,12 +170,7 @@
           </div>
           <p id="settingsLogiStatus" class="settings-status" role="status"></p>
           <div class="settings-actions">
-            <button type="button" class="settings-secondary settings-logi-danger" id="settingsLogiClearHistory" data-i18n="settings.logi.clearHistory" aria-controls="settingsLogiClearHistoryConfirm" aria-expanded="false"></button>
-          </div>
-          <div id="settingsLogiClearHistoryConfirm" hidden>
-            <p class="settings-hint" data-i18n="settings.logi.clearHistoryPrompt"></p>
-            <button type="button" id="settingsLogiClearHistoryAccept" class="settings-secondary settings-logi-danger" data-i18n="settings.logi.clearHistory"></button>
-            <button type="button" id="settingsLogiClearHistoryCancel" class="settings-secondary" data-i18n="common.cancel"></button>
+            <button type="button" class="settings-secondary settings-logi-danger" id="settingsLogiClearHistory" data-i18n="settings.logi.clearHistory" aria-haspopup="dialog"></button>
           </div>
           <p id="settingsLogiHistoryStatus" class="settings-status" role="status"></p>
         </section>

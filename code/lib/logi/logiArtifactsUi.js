@@ -82,7 +82,13 @@ async function loadPdf() {
   return pdfLoader;
 }
 
-const safeMarkdown = (value) => String(value).replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/!\[/g, '[').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const markdownEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '!': '&#33;', '\\': '&#92;', '|': '&#124;' };
+
+function safeMarkdown(value) {
+  return String(value)
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[&<>!]/g, (char) => markdownEntities[char]);
+}
 export function documentBody(artifact, markdown = false) {
   let body = artifact.body;
   if (markdown) {
@@ -91,7 +97,10 @@ export function documentBody(artifact, markdown = false) {
   }
   if (artifact.columns.length) {
     if (markdown) {
-      const cell = (value) => safeMarkdown(value ?? '').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ');
+      // Entities keep literal pipes and backslashes out of the table syntax.
+      const cell = (value) => safeMarkdown(value ?? '')
+        .replace(/[\\|]/g, (char) => markdownEntities[char])
+        .replace(/[\r\n]+/g, ' ');
       const row = (cells) => `| ${cells.map(cell).join(' | ')} |`;
       body += `\n\n${row(artifact.columns)}\n${row(artifact.columns.map(() => '---'))}\n${artifact.rows.map(row).join('\n')}`;
     } else body += `\n\n${artifact.columns.join(' | ')}\n${artifact.rows.map((row) => row.join(' | ')).join('\n')}`;

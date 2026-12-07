@@ -1514,9 +1514,11 @@ export async function readApexTestResultForLogi(orgId, jobId, isCurrent = () => 
     const job = run?.job;
     if (job && ['Completed', 'Failed', 'Aborted', 'Error'].includes(job.Status)) {
       const { failures } = await bg({ type: 'apexTests:getRunFailures', orgId, jobId });
+      const passed = job.Status === 'Completed' && !Number(job.NumberOfErrors) &&
+        !Number(run.outcomeCounts?.Fail) && !Number(run.outcomeCounts?.CompileFail);
       return {
-        ...receipt, ok: job.Status === 'Completed' && !Number(job.NumberOfErrors) && !Number(run.outcomeCounts?.Fail) && !Number(run.outcomeCounts?.CompileFail),
-        status: job.Status === 'Completed' ? 'completed' : 'failed',
+        ...receipt, ok: passed,
+        status: passed ? 'completed' : 'failed',
         salesforceStatus: job.Status,
         processed: job.JobItemsProcessed,
         total: job.TotalJobItems,

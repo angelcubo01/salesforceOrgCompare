@@ -21,7 +21,6 @@ const CUSTOM_METADATA_STANDARD_QUERY_FIELDS = new Set(['DeveloperName', 'MasterL
 function isQueryableCustomMetadataField(particle) {
   const name = String(particle?.QualifiedApiName || '').trim();
   return CUSTOM_METADATA_STANDARD_QUERY_FIELDS.has(name) ||
-    particle?.IsCustom === true ||
     name.endsWith('__c');
 }
 
@@ -32,7 +31,7 @@ function isQueryableCustomMetadataField(particle) {
  */
 async function describeCustomMetadataType(instanceUrl, sid, apiVersion, apiName) {
   const soql =
-    'SELECT QualifiedApiName, DataType, IsCalculated, IsCustom ' +
+    'SELECT QualifiedApiName, DataType, IsCalculated ' +
     `FROM EntityParticle WHERE EntityDefinition.QualifiedApiName = '${escapeSoqlLiteral(apiName)}' ` +
     'ORDER BY QualifiedApiName';
   const particles = await toolingQueryAll(instanceUrl, sid, apiVersion, soql);

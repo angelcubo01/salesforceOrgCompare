@@ -888,6 +888,62 @@ html[data-ui-theme='light'] .settings-checkbox-row {
   margin-bottom: 14px;
 }
 
+.settings-logi-access {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--sfoc-accent) 30%, var(--sfoc-border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--sfoc-accent) 7%, var(--sfoc-bg-panel));
+}
+
+.settings-logi-access[hidden] { display: none; }
+
+.settings-logi-access-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--sfoc-accent);
+  background: color-mix(in srgb, var(--sfoc-accent) 12%, transparent);
+  border-radius: 9px;
+}
+
+.settings-logi-access-copy h3 {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  color: var(--sfoc-text);
+}
+
+.settings-logi-access-copy p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--sfoc-text-muted);
+}
+
+.settings-logi-access-copy .settings-logi-access-status {
+  margin-top: 8px;
+  color: var(--sfoc-success);
+}
+
+.settings-logi-access > .sfoc-btn { align-self: center; }
+
+.settings-logi-access-form {
+  display: grid;
+  gap: 14px;
+}
+
+.settings-logi-access-form p { margin: 0; }
+.settings-logi-access-form .settings-text { min-height: 40px; }
+
+@media (max-width: 520px) {
+  .settings-logi-access { grid-template-columns: auto minmax(0, 1fr); }
+  .settings-logi-access > .sfoc-btn { grid-column: 2; justify-self: start; }
+}
+
 .settings-version-row {
   margin: 0 0 8px 0;
   font-size: 0.95rem;

@@ -61,8 +61,10 @@ services/*
 !.github/workflows/
 !.github/workflows/**
 
-# Scripts (herramientas locales, no publicados en el repo)
+# Scripts locales, salvo los necesarios para compilación y pruebas
 scripts/*
+!scripts/createPosthogLogiDashboard.mjs
+!scripts/loadProjectEnv.mjs
 !scripts/sync-vanilla-calendar-vendor.mjs
 !scripts/sync-tabulator-vendor.mjs
 !scripts/sync-jspdf-vendor.mjs

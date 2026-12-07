@@ -19,7 +19,7 @@ const ENTRY_EXIT = {
 
 const SF_ID_RE = /\b([a-zA-Z0-9]{15,18})\b/g;
 const STACK_TRACE_RE = /^(?:Class|Trigger)\.[^:]+:\s*line\s+\d+/i;
-const TEST_METHOD_RE = /Test\.\w+/i;
+const TEST_METHOD_RE = /(?:Test\.\w+|\.test\w*)/i;
 
 /** @param {string} text */
 export function computeLogLineOffset(text) {
@@ -218,7 +218,7 @@ export function sliceParsedForExecution(parsed, executionId) {
     soqlDuplicates: groupDuplicateSoql(soql.filter((s) => s.countsTowardSoqlLimit)),
     meta: {
       ...parsed.meta,
-      durationMs: exec.durationMs || parsed.meta?.durationMs || 0,
+      durationMs: exec.durationMs ?? 0,
       issueCount: issues.length,
       scopedExecutionId: exec.id
     },
@@ -1019,7 +1019,7 @@ export function parseApexDebugLog(rawText) {
   const dedupedIssues = deduplicateIssues(issues);
   const fullLineEvents = buildFullLineEvents(text, lineEvents);
   const testExecutions = executions.filter((e) => e.isTest);
-  const isTestLog = testExecutions.length >= 2 || (executions.length >= 2 && testExecutions.length > 0);
+  const isTestLog = testExecutions.length > 0;
 
   for (const exec of executions) {
     if (!exec.label && exec.codeUnitLabel) exec.label = exec.codeUnitLabel;

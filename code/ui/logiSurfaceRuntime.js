@@ -88,10 +88,24 @@ export function buildLogiChatContext(surface, actionId, context) {
       const currentActionId = requestedActionId || actionId || surface.actionIds[0];
       const active = { id: surface.id, toolId: surface.toolId, actionId: currentActionId };
       if (!currentActionId) return { surface: active, context: {} };
+      const read = async (id) => {
+        const { context: live, meta } = await readSurfaceContextForChat(surface, id, { sessionKey });
+        return { surface: { ...active, actionId: id }, context: live, contextMeta: meta };
+      };
       try {
-        const { context: live, meta } = await readSurfaceContextForChat(surface, currentActionId, { sessionKey });
-        return { surface: active, context: live, contextMeta: meta };
+        // A generic query chat should see the result already on screen before
+        // falling back to schema context used for drafting a new query.
+        if (!requestedActionId && surface.id === 'logi.query-explorer' && currentActionId !== 'interpret_results') {
+          try { return await read('interpret_results'); }
+          catch (error) { if (error?.message !== 'LOGI_NO_CONTEXT') throw error; }
+        }
+        return await read(currentActionId);
       } catch (error) {
+        // Anonymous Apex still has a useful editor buffer before its first run.
+        if (!requestedActionId && error?.message === 'LOGI_NO_CONTEXT' &&
+            surface.id === 'logi.anonymous-apex' && currentActionId !== 'draft_script') {
+          try { return await read('draft_script'); } catch { /* retain the original guidance */ }
+        }
         const hintKey = String(error?.hintKey || '');
         const guidance = hintKey && t(hintKey);
         return { surface: active, context: { available: false, ...(guidance ? { guidance } : {}) } };

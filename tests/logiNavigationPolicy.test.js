@@ -11,4 +11,7 @@ describe('Logi navigation authorization', () => {
   it('does not trust quick actions', () => {
     expect(isLogiNavigationRequested({ content: 'open apex tests', inputKind: 'contextual_action' }, 'logi.apex-tests', 'ApexTests')).toBe(false);
   });
+  it('accepts the localized name shown in the tool menu', () => {
+    expect(isLogiNavigationRequested({ content: 'Abre Límites del entorno' }, 'logi.org-limits', 'OrgLimits', ['Límites del entorno'])).toBe(true);
+  });
 });

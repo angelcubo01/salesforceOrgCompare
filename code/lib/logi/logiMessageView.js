@@ -146,12 +146,10 @@ export function buildAssistantActionsHtml(index, deps) {
   const copy = escapeHtml(deps.t('apexLogViewer.logi.copy'));
   const regenerate = escapeHtml(deps.t('apexLogViewer.logi.regenerate'));
   const quote = escapeHtml(deps.t('apexLogViewer.logi.quote'));
-  const document = escapeHtml(deps.t('logi.framework.artifact.create'));
   return `<div class="logi-advisor-msg-actions">
           <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="copy" data-msg-index="${index}">${copy}</button>
           <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="regenerate" data-msg-index="${index}">${regenerate}</button>
           <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="quote" data-msg-index="${index}">${quote}</button>
-          <button type="button" class="logi-advisor-msg-action" data-logi-msg-action="document" data-msg-index="${index}">${document}</button>
         </div>`;
 }
 

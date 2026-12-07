@@ -275,13 +275,13 @@ function lineOverlapsRange(item, start, end) {
  * @param {string} rawText
  * @param {object | null | undefined} parsed
  * @param {number} line
- * @param {{ radius?: number, reason?: string }} [opts]
+ * @param {{ radius?: number, reason?: string, lineRange?: { start: number, end: number } | null }} [opts]
  */
 export function getStackAround(rawText, parsed, line, opts = {}) {
   const center = Math.max(1, Math.floor(Number(line) || 1));
   const radius = Math.min(40, Math.max(0, Math.floor(Number(opts.radius) || 15)));
-  const start = Math.max(1, center - radius);
-  const end = center + radius;
+  const start = Math.max(opts.lineRange?.start ?? 1, center - radius);
+  const end = Math.min(opts.lineRange?.end ?? Infinity, center + radius);
   const fetched = fetchLogLines(rawText, start, end, radius * 2 + 1);
   const rangeStart = fetched.startLine;
   const rangeEnd = fetched.endLine;

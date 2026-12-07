@@ -397,6 +397,7 @@ export function renderSummaryView(mount, parsed, onJump, t, opts = {}) {
       ${kpi('callouts', 'apexLogViewer.summary.calloutCount', String(calloutCount), calloutPeak ? t('apexLogViewer.summary.kpiLimitHint', { max: calloutPeak.max }) : '', '', calloutCount ? 'network' : '')}
       ${ctx.debugCount ? kpi('debug', 'apexLogViewer.summary.debugCount', String(ctx.debugCount), t('apexLogViewer.summary.kpiDebugHint'), '', 'network') : ''}
     </div>
+    <div id="apexLogSummaryLogiMount" hidden></div>
     <div class="apex-log-summary-panels">
       <section class="apex-log-summary-panel" id="apexLogSummaryLimitsPanel">
         <header class="apex-log-summary-panel-head">

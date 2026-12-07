@@ -13,11 +13,15 @@ export const LOGI_VIEW_SURFACES = Object.freeze({
 export async function resolveLogiProductSurface(surfaceId) {
   const registered = getLogiSurface(surfaceId);
   if (registered) return registered;
-  const [{ buildWave1SurfaceDefinitions }, { createWave2SurfaceDefinitions }, { buildWave3SurfaceDefinitions }] = await Promise.all([
-    import('../../ui/logiSurfaces/wave1.js'), import('../../ui/logiSurfaces/wave2.js'), import('../../ui/logiSurfaces/wave3.js')
+  const [{ buildWave1SurfaceDefinitions }, { createWave2SurfaceDefinitions }, { buildWave3SurfaceDefinitions }, { getTranslationDictionaries }, { TOOL_I18N }] = await Promise.all([
+    import('../../ui/logiSurfaces/wave1.js'), import('../../ui/logiSurfaces/wave2.js'), import('../../ui/logiSurfaces/wave3.js'),
+    import('../../../shared/i18n.js'), import('../../ui/appModeNav.js')
   ]);
-  return [...buildWave1SurfaceDefinitions(), ...createWave2SurfaceDefinitions(), ...buildWave3SurfaceDefinitions()]
+  const surface = [...buildWave1SurfaceDefinitions(), ...createWave2SurfaceDefinitions(), ...buildWave3SurfaceDefinitions()]
     .find((surface) => surface.id === surfaceId);
+  if (!surface) return surface;
+  const dictionaries = getTranslationDictionaries();
+  return { ...surface, navigationLabels: ['es', 'en'].map((lang) => dictionaries[lang]?.[TOOL_I18N[surface.toolId]]).filter(Boolean) };
 }
 
 export async function openWorkbenchToolForLogi(mode, toolId, orgId) {

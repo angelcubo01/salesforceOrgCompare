@@ -15,7 +15,7 @@
  * background re-checks entitlement and the remote per-surface flag on every run.
  */
 import { state } from '../core/state.js';
-import { t } from '../../shared/i18n.js';
+import { getTranslationDictionaries, t } from '../../shared/i18n.js';
 import { createIcon, LOGI_ICON, ensureWorkbenchIconSprite } from '../workbench/iconRegistry.js';
 import {
   getLogiSurface,
@@ -32,6 +32,7 @@ import { registerWave1Surfaces } from './logiSurfaces/wave1.js';
 import { registerWave2Surfaces } from './logiSurfaces/wave2.js';
 import { registerWave3Surfaces } from './logiSurfaces/wave3.js';
 import { MARKETING_CAPABILITIES, MARKETING_STEPS } from '../workbench/landingContentRegistry.js';
+import { TOOL_I18N } from './appModeNav.js';
 
 const HOME_SURFACE_ID = 'logi.home';
 const HOME_SURFACE = {
@@ -94,9 +95,9 @@ async function mountActiveSurface() {
   const token = ++renderToken;
   const surface = resolveActiveSurface();
   if (!surface) { activeSurfaceId = ''; return; }
-  if (!(await isLogiSurfaceAvailable(surface.id))) { activeSurfaceId = ''; return; }
+  const available = await isLogiSurfaceAvailable(surface.id);
   if (token !== renderToken) return; // a newer navigation superseded this one
-  activeSurfaceId = surface.id;
+  activeSurfaceId = available ? surface.id : '';
   const openModal = document.querySelector('.logi-advisor-modal:not([hidden])');
   if (openModal?._logiNavigatingForOperation) return;
   const currentOrg = String(surface.getOrgId?.() || '');
@@ -203,15 +204,35 @@ function installShortcut() {
  * Called once from code/code.js. Runs for every user: without entitlement it renders
  * nothing and performs a single, cached, shared availability check (no per-load storm).
  */
-export async function setupLogiSurfaceEntrypoints() {
+export async function setupLogiSurfaceEntrypoints({ handoffToken = '' } = {}) {
   if (initialized) return;
   initialized = true;
   retireLegacyButton();
   try { void ensureWorkbenchIconSprite(); } catch { /* icons fall back to the internal sprite */ }
+  const dictionaries = getTranslationDictionaries();
+  const registerWorkbenchSurface = (surface) => registerLogiSurface({
+    ...surface,
+    navigationLabels: ['es', 'en'].map((lang) => dictionaries[lang]?.[TOOL_I18N[surface.toolId]]).filter(Boolean)
+  });
   for (const register of [registerWave1Surfaces, registerWave2Surfaces, registerWave3Surfaces]) {
-    try { register({ registerLogiSurface }); } catch (error) { console.warn('[logi] surface registration failed', error); }
+    try { register({ registerLogiSurface: registerWorkbenchSurface }); } catch (error) { console.warn('[logi] surface registration failed', error); }
   }
   registerLogiSurface(HOME_SURFACE);
+  if (handoffToken) {
+    const { takeLogiOperationHandoff } = await import('../lib/logi/logiOperationHandoff.js');
+    const handoff = await takeLogiOperationHandoff(handoffToken);
+    // Drop the token from the address bar so a reload cannot replay an action.
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete('logiHandoff');
+    history.replaceState(null, '', cleanUrl.href);
+    const surface = resolveActiveSurface();
+    if (handoff && surface?.id === handoff.surfaceId && activeToolId() === handoff.toolId &&
+        String(surface.getOrgId?.() || '') === handoff.orgId) {
+      await openGlobalChat();
+      const { resumeLogiOperationHandoff } = await import('../lib/logi/logiAdvisorModal.js');
+      await resumeLogiOperationHandoff(handoff);
+    }
+  }
   if (new URLSearchParams(location.search).get('logi') === '1') void openGlobalChat();
   installShortcut();
   document.addEventListener('sfoc:navigationchange', scheduleSync);

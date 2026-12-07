@@ -45,6 +45,7 @@ import {
 import { applyArtifactTypeUi, getSelectedArtifactType } from './ui/artifactTypeUi.js';
 import { setupAppHelp, maybeShowToolOnboarding, refreshHelpModalIfOpen } from './ui/appHelp.js';
 import { setupAppSupport, refreshAppSupportUi } from './ui/appSupport.js';
+import { setupProductFeedbackSurvey } from './ui/productFeedbackSurvey.js';
 import { setupAppThemeToggle, syncAppThemeToggleUi } from './ui/appThemeToggle.js';
 import { setupFeatureControlsUi, applyFeatureControlsUi } from './ui/featureControlsUi.js';
 import {
@@ -359,7 +360,7 @@ async function init() {
   setupBulkJobMonitorPanel();
   setupEventMonitorPanel();
   setupDependencyExplorerPanel();
-  void setupLogiSurfaceEntrypoints();
+  void setupLogiSurfaceEntrypoints({ handoffToken: startupParams.get('logiHandoff') });
   if (uiMode === 'v2') {
     document.dispatchEvent(new CustomEvent('sfoc:navigationchange', {
       detail: { source: 'tool-handlers-ready' }
@@ -402,6 +403,7 @@ async function init() {
   // datos de la herramienta activa se lanzan al ceder el primer frame para no
   // mantener el splash por trabajo de red o de paneles que el usuario no ve.
   revealAppNavigation();
+  setupProductFeedbackSurvey();
   const initialPanelRefreshers = [
     refreshLandingToolRecents,
     refreshMetadataTypeComparePanel,

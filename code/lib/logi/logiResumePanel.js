@@ -9,7 +9,7 @@ import {
   fetchParsedSection,
   getHotspots,
   getStackAround,
-  highlightLogLines,
+  redactPii,
   searchLog
 } from '../../../shared/logi/apexLogAiContext.js';
 import { buildLogiSessionKey } from '../../../shared/logi/logiAdvisorSession.js';
@@ -20,33 +20,14 @@ import {
   writeLogiSummary
 } from '../../../shared/logi/logiSummaryCache.js';
 import { hashLogiSessionKey } from '../../../shared/logi/logiAiMetrics.js';
+import { randomStagingId } from '../../../shared/randomId.js';
 import { resolveLogiErrorKey } from './logiErrorText.js';
+import { LOGI_AVATAR_SVG } from './logiIcons.js';
 
-const LOGI_RESUME_AI_ICON = `<svg class="apex-log-summary-hero-logi-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.5l1.2 3.6 3.6 1.2-3.6 1.2L12 12l-1.2-3.5-3.6-1.2 3.6-1.2L12 2.5zm6.5 7.5l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8.8-2.4zM6.5 13l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z"/></svg>`;
 
-/** @type {{ getParsed: () => object | null, getRawContent: () => string, payload: object, openAskLogi: (opts?: object) => void, switchToSummary?: () => void } | null} */
 let resumeOpts = null;
-
-/** @type {string | null} */
-let activeSessionKey = null;
-
-/** @type {string | null} */
-let activeRequestId = null;
-
-/** @type {AbortController | null} */
-let localAbort = null;
-
-/** @type {'idle' | 'loading' | 'ready' | 'error'} */
-let uiState = 'idle';
-
-/** @type {string} */
-let summaryText = '';
-
-/** @type {string} */
-let errorReason = '';
-
-/** @type {string} */
-let lastSummaryLang = 'en';
+let activeRequest = null;
+const pendingMountReads = new WeakMap();
 
 /** @type {boolean} */
 let logiResumeUiVisible = false;
@@ -82,7 +63,9 @@ function startSummaryLoadingTimer() {
  * @param {HTMLElement | null | undefined} mount
  */
 function clearResumeFromMount(mount) {
-  mount?.querySelector('#logiSummaryResume')?.remove();
+  if (!mount) return;
+  mount.replaceChildren();
+  mount.hidden = true;
 }
 
 /**
@@ -98,13 +81,13 @@ function trackLogiUi(action, props = {}) {
  */
 export function mountLogiResume(opts) {
   resumeOpts = opts;
-  ['logiResumeBtn', 'apexLogComparisonLogiSummary'].forEach((id) => {
+  for (const [id, kind] of [['logiResumeBtn', 'log'], ['apexLogComparisonLogiSummary', 'comparison']]) {
     const btn = document.getElementById(id);
-    if (!btn || btn.dataset.logiResumeBound) return;
+    if (!btn || btn.dataset.logiResumeBound) continue;
     btn.dataset.logiResumeBound = '1';
-    btn.addEventListener('click', () => { void startLogiResume({ force: false }); });
-  });
-  syncComparisonResumeButton();
+    btn.addEventListener('click', () => { void startLogiResume({ kind }); });
+  }
+  syncResumeButtons();
 }
 
 /**
@@ -113,205 +96,143 @@ export function mountLogiResume(opts) {
  */
 export function setLogiResumeButtonVisible(visible) {
   logiResumeUiVisible = visible;
-  const btn = document.getElementById('logiResumeBtn');
-  if (btn) {
-    btn.hidden = !visible;
-    const label = t('apexLogViewer.logi.resumeButton');
-    const span = btn.querySelector('span[data-i18n], span');
-    if (span) span.textContent = label;
-    else btn.setAttribute('aria-label', label);
-  }
-  syncComparisonResumeButton();
-  if (!visible) {
-    cancelActiveResume();
-    stopSummaryLoadingTimer();
-    clearResumeFromMount(getSummaryMount());
-    return;
-  }
-  void bindLogiResumeMount(getSummaryMount());
+  refreshLogiResumeScope();
 }
 
 /**
  * Rehydrate or clear the Summary mount slot when Summary is re-rendered.
  * @param {HTMLElement | null} mount
  */
-export async function bindLogiResumeMount(mount) {
+export async function bindLogiResumeMount(mount, kind = 'log') {
   if (!mount) return;
-  if (!logiResumeUiVisible) {
+  const read = {};
+  pendingMountReads.set(mount, read);
+  const key = currentSessionKey(kind);
+  if (!key) {
     clearResumeFromMount(mount);
     return;
   }
-  const key = currentSessionKey();
-  activeSessionKey = key;
-
-  if (uiState === 'loading' && key) {
-    renderResumeInto(mount, { state: 'loading' });
-    return;
-  }
-
-  if (key) {
-    const cached = await readLogiSummary(key);
-    if (cached?.status === 'ready' && cached.text) {
-      uiState = 'ready';
-      summaryText = cached.text;
-      errorReason = '';
-      renderResumeInto(mount, { state: 'ready', text: cached.text });
-      return;
-    }
-    if (cached?.status === 'error') {
-      uiState = 'error';
-      summaryText = '';
-      errorReason = cached.errorReason || 'UNKNOWN';
-      renderResumeInto(mount, { state: 'error', reason: errorReason });
-      return;
-    }
-  }
-
-  if (uiState === 'ready' && summaryText && key === activeSessionKey) {
-    renderResumeInto(mount, { state: 'ready', text: summaryText });
-    return;
-  }
-
-  uiState = 'idle';
-  stopSummaryLoadingTimer();
-  summaryText = '';
-  errorReason = '';
-  const el = mount.querySelector('#logiSummaryResume');
-  if (el) el.remove();
+  const cached = await readLogiSummary(key);
+  if (pendingMountReads.get(mount) !== read || currentSessionKey(kind) !== key || !mount.isConnected) return;
+  if (activeRequest?.key === key) renderResumeInto(mount, { kind, key, state: 'loading' });
+  else if (cached?.status === 'ready' && cached.text) renderResumeInto(mount, { kind, key, state: 'ready', text: cached.text });
+  else if (cached?.status === 'error') renderResumeInto(mount, { kind, key, state: 'error', reason: cached.errorReason });
+  else clearResumeFromMount(mount);
 }
 
 /**
- * @param {{ force?: boolean }} [opts]
+ * @param {{ kind?: 'log' | 'comparison', force?: boolean }} [opts]
  */
-export async function startLogiResume(opts = {}) {
-  if (!resumeOpts || !logiResumeUiVisible) return;
-  const force = opts.force === true;
-  const key = currentSessionKey();
-  activeSessionKey = key;
-
-  if (!force && key) {
-    const cached = await readLogiSummary(key);
-    if (cached?.status === 'ready' && cached.text) {
-      uiState = 'ready';
-      summaryText = cached.text;
-      ensureSummaryTab();
-      paintCurrentMount({ state: 'ready', text: cached.text });
-      return;
-    }
+export async function startLogiResume({ kind = 'log', force = false } = {}) {
+  const key = currentSessionKey(kind);
+  if (!key || activeRequest?.key === key) return;
+  const cached = !force && await readLogiSummary(key);
+  if (currentSessionKey(kind) !== key || activeRequest?.key === key) return;
+  if (cached?.status === 'ready' && cached.text) {
+    resumeOpts.switchToSummary?.(kind);
+    paintCurrentMount({ kind, key, state: 'ready', text: cached.text });
+    return;
   }
-
-  if (force && key) await clearLogiSummary(key);
-
+  const scope = captureScope(kind);
+  if (!scope.parsed) return;
   cancelActiveResume();
-  uiState = 'loading';
+  const request = { id: randomStagingId('logi-sum-'), key, kind };
+  activeRequest = request;
+  const isCurrent = () => activeRequest === request && currentSessionKey(kind) === key;
   summaryLoadingStartedAt = Date.now();
-  summaryText = '';
-  errorReason = '';
-  ensureSummaryTab();
-  paintCurrentMount({ state: 'loading' });
-
-  const requestId = `logi-sum-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  activeRequestId = requestId;
-  localAbort = new AbortController();
+  syncResumeButtons();
+  resumeOpts.switchToSummary?.(kind);
+  paintCurrentMount({ kind, key, state: 'loading' });
 
   try {
-    const result = await runSummaryLoop(requestId);
-    if (localAbort?.signal.aborted || activeRequestId !== requestId) return;
-    const text = result.text;
-    uiState = 'ready';
-    summaryText = text;
-    errorReason = '';
-    if (key) {
-      await writeLogiSummary(key, { text, status: 'ready', updatedAt: Date.now() });
-    }
-    paintCurrentMount({ state: 'ready', text });
+    if (force) await clearLogiSummary(key);
+    const result = await runSummaryLoop(request, scope, isCurrent);
+    if (!isCurrent()) return;
+    await writeLogiSummary(key, { text: result.text, status: 'ready', updatedAt: Date.now() });
+    if (!isCurrent()) return;
     trackLogiUi('summarize', {
       ...(result.aiMetrics || {}),
       sfoc_summary: true,
-      sfoc_log_id: String(resumeOpts?.payload?.logId || '').slice(0, 64),
-      sfoc_session_key: hashLogiSessionKey(key || '')
+      sfoc_log_id: String(scope.payload.logId || '').slice(0, 64),
+      sfoc_session_key: hashLogiSessionKey(key)
     });
   } catch (err) {
-    if (localAbort?.signal.aborted || activeRequestId !== requestId) return;
-    const reason = err?.reason || err?.message || 'UNKNOWN';
-    uiState = 'error';
-    summaryText = '';
-    errorReason = String(reason);
-    if (key) {
-      await writeLogiSummary(key, {
-        text: '',
-        status: 'error',
-        errorReason: errorReason,
-        updatedAt: Date.now()
-      });
-    }
-    paintCurrentMount({ state: 'error', reason: errorReason });
+    if (!isCurrent()) return;
+    const reason = String(err?.reason || err?.message || 'UNKNOWN');
+    await writeLogiSummary(key, { text: '', status: 'error', errorReason: reason, updatedAt: Date.now() });
   } finally {
-    if (activeRequestId === requestId) {
-      activeRequestId = null;
-      localAbort = null;
+    if (activeRequest === request) {
+      activeRequest = null;
+      stopSummaryLoadingTimer();
+      syncResumeButtons();
+      void bindLogiResumeMount(getSummaryMount(kind), kind);
     }
   }
 }
 
-export function cancelActiveResume() {
-  if (activeRequestId) {
-    void bg({ type: 'aiAdvisor:cancel', requestId: activeRequestId }).catch(() => {});
+function cancelActiveResume() {
+  if (!activeRequest) return;
+  const { id, kind } = activeRequest;
+  activeRequest = null;
+  stopSummaryLoadingTimer();
+  void bg({ type: 'aiAdvisor:cancel', requestId: id }).catch(() => {});
+  void bindLogiResumeMount(getSummaryMount(kind), kind);
+}
+
+function captureScope(kind) {
+  const comparison = kind === 'comparison' ? resumeOpts.getComparisonContext?.() : null;
+  return {
+    parsed: resumeOpts.getParsed?.(kind),
+    raw: resumeOpts.getRawContent?.() || '',
+    comparison,
+    payload: resumeOpts.payload || {},
+    orgIds: comparison ? resumeOpts.getScopeOrgIds?.() : [resumeOpts.payload?.orgId]
+  };
+}
+
+function currentSessionKey(kind) {
+  if (!logiResumeUiVisible || !resumeOpts) return '';
+  const identity = resumeOpts.getScopeId?.(kind);
+  return identity ? JSON.stringify(['logi-summary-v2', buildLogiSessionKey(resumeOpts.payload || {}), kind, identity]) : '';
+}
+
+function getSummaryMount(kind) {
+  return resumeOpts?.getSummaryMount?.(kind);
+}
+
+function syncResumeButtons() {
+  for (const [id, kind, label] of [
+    ['logiResumeBtn', 'log', 'apexLogViewer.logi.resumeButton'],
+    ['apexLogComparisonLogiSummary', 'comparison', 'apexLogViewer.logi.resumeComparisonButton']
+  ]) {
+    const btn = document.getElementById(id);
+    if (!btn) continue;
+    const key = currentSessionKey(kind);
+    btn.hidden = !key;
+    btn.disabled = Boolean(key && activeRequest?.key === key);
+    btn.innerHTML = LOGI_AVATAR_SVG + `<span>${escapeHtml(t(label))}</span>`;
   }
-  localAbort?.abort();
-  localAbort = null;
-  activeRequestId = null;
 }
 
-/**
- * Open Ask Logi from the summary CTA (summary arrives as an input badge).
- * @returns {{ summaryText?: string }}
- */
-export function getLogiResumeAskContext() {
-  if (!summaryText) return {};
-  const plain = logiMarkdownToPlainText(summaryText) || summaryText;
-  return { summaryText: plain };
-}
-
-function currentSessionKey() {
-  const payload = resumeOpts?.payload || {};
-  const base = buildLogiSessionKey(payload);
-  const comparison = resumeOpts?.getComparisonContext?.()?.comparison;
-  if (!comparison) return base;
-  const identity = `${comparison.logA?.environment || ''}|${comparison.logA?.entry || ''}|${comparison.logB?.environment || ''}|${comparison.logB?.entry || ''}`;
-  let hash = 0;
-  for (let i = 0; i < identity.length; i += 1) hash = ((hash * 31) + identity.charCodeAt(i)) | 0;
-  return `${base}::comparison::${Math.abs(hash).toString(36)}`;
-}
-
-function ensureSummaryTab() {
-  resumeOpts?.switchToSummary?.();
-}
-
-function getSummaryMount() {
-  return resumeOpts?.getSummaryMount?.() || document.getElementById('apexLogSummaryMount');
-}
-
-function syncComparisonResumeButton() {
-  const btn = document.getElementById('apexLogComparisonLogiSummary');
-  if (!btn) return;
-  const active = Boolean(resumeOpts?.isComparisonActive?.());
-  btn.hidden = !(logiResumeUiVisible && active);
-  btn.textContent = t('apexLogViewer.logi.resumeComparisonButton');
-}
-
-/** Refreshes the comparison action after comparison state changes. */
-export function refreshComparisonResumeButton() {
-  syncComparisonResumeButton();
+/** Drop pending results that belong to a replaced comparison or another execution. */
+export function refreshLogiResumeScope() {
+  if (activeRequest && currentSessionKey(activeRequest.kind) !== activeRequest.key) cancelActiveResume();
+  syncResumeButtons();
+  for (const kind of ['log', 'comparison']) {
+    const mount = getSummaryMount(kind);
+    if (mount?.dataset.logiSummaryKey !== currentSessionKey(kind)) clearResumeFromMount(mount);
+    void bindLogiResumeMount(mount, kind);
+  }
 }
 
 /**
  * @param {{ state: string, text?: string, reason?: string }} view
  */
 function paintCurrentMount(view) {
-  if (!logiResumeUiVisible) return;
-  const mount = getSummaryMount();
+  if (currentSessionKey(view.kind) !== view.key) return;
+  const mount = getSummaryMount(view.kind);
   if (!mount) return;
+  pendingMountReads.delete(mount);
   renderResumeInto(mount, view);
 }
 
@@ -320,37 +241,28 @@ function paintCurrentMount(view) {
  * @param {{ state: string, text?: string, reason?: string }} view
  */
 function renderResumeInto(mount, view) {
-  let el = mount.querySelector('#logiSummaryResume');
+  mount.hidden = false;
+  mount.dataset.logiSummaryKey = view.key;
+  const id = view.kind === 'log' ? 'logiSummaryResume' : 'logiComparisonSummaryResume';
+  let el = mount.querySelector(`#${id}`);
   if (!el) {
-    el = document.createElement('div');
-    el.id = 'logiSummaryResume';
+    el = document.createElement('section');
+    el.id = id;
     el.className = 'apex-log-summary-hero apex-log-summary-hero--logi ph-no-capture';
-    const hero = mount.querySelector('.apex-log-summary-hero:not(.apex-log-summary-hero--logi)');
-    if (hero?.nextSibling) {
-      hero.parentNode.insertBefore(el, hero.nextSibling);
-    } else if (hero) {
-      hero.after(el);
-    } else {
-      const heading = mount.querySelector('.apex-log-panel-section-heading, h2, h3');
-      if (heading?.nextSibling) heading.parentNode.insertBefore(el, heading.nextSibling);
-      else mount.prepend(el);
-    }
+    mount.replaceChildren(el);
   }
 
-  const title = t('apexLogViewer.logi.resumeTitle');
-  const beta = t('apexLogViewer.logi.beta');
-  const titleRow = `<div class="apex-log-summary-logi-title-row">
-      <strong>${escapeHtml(title)}</strong>
-      <span class="apex-log-summary-logi-beta">${escapeHtml(beta)}</span>
-    </div>`;
+  const title = t(view.kind === 'comparison' ? 'apexLogViewer.logi.resumeComparisonTitle' : 'apexLogViewer.logi.resumeTitle');
+  el.setAttribute('aria-label', title);
+  const titleRow = `<h3 class="apex-log-summary-logi-title-row">${escapeHtml(title)}</h3>`;
 
   if (view.state === 'loading') {
     el.innerHTML = `
-      <span class="apex-log-summary-hero-icon apex-log-summary-hero-icon--logi" aria-hidden="true">${LOGI_RESUME_AI_ICON}</span>
+      <span class="apex-log-summary-hero-icon apex-log-summary-hero-icon--logi" aria-hidden="true">${LOGI_AVATAR_SVG}</span>
       <div class="apex-log-summary-hero-body">
         ${titleRow}
         <div class="apex-log-summary-logi-loading" role="status" aria-live="polite">
-          <span class="apex-log-summary-logi-pixel-loader" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="apex-log-summary-logi-spinner" aria-hidden="true"></span>
           <span class="apex-log-summary-logi-loading-copy">
             <span>${escapeHtml(t('apexLogViewer.logi.resumeGenerating'))}</span>
             <small data-logi-summary-elapsed>${escapeHtml(t('apexLogViewer.logi.resumeElapsed', { elapsed: '0:00' }))}</small>
@@ -361,27 +273,24 @@ function renderResumeInto(mount, view) {
     return;
   }
 
-  stopSummaryLoadingTimer();
-
   if (view.state === 'error') {
     const msg = mapResumeError(view.reason);
     el.innerHTML = `
-      <span class="apex-log-summary-hero-icon apex-log-summary-hero-icon--logi" aria-hidden="true">${LOGI_RESUME_AI_ICON}</span>
+      <span class="apex-log-summary-hero-icon apex-log-summary-hero-icon--logi" aria-hidden="true">${LOGI_AVATAR_SVG}</span>
       <div class="apex-log-summary-hero-body">
         ${titleRow}
-        <p class="apex-log-summary-logi-error">${escapeHtml(msg)}</p>
+        <p class="apex-log-summary-logi-error" role="status">${escapeHtml(msg)}</p>
         <div class="apex-log-summary-logi-actions">
           <button type="button" class="apex-log-summary-hero-cta" data-logi-resume-action="retry">${escapeHtml(t('apexLogViewer.logi.resumeRetry'))}</button>
-          <button type="button" class="apex-log-summary-hero-cta apex-log-summary-hero-cta--secondary" data-logi-resume-action="ask">${escapeHtml(t('apexLogViewer.logi.resumeAskCta'))}</button>
         </div>
       </div>`;
-    wireResumeActions(el);
+    wireResumeActions(el, view);
     return;
   }
 
   const bodyHtml = renderLogiMarkdown(view.text || '');
   el.innerHTML = `
-    <span class="apex-log-summary-hero-icon apex-log-summary-hero-icon--logi" aria-hidden="true">${LOGI_RESUME_AI_ICON}</span>
+    <span class="apex-log-summary-hero-icon apex-log-summary-hero-icon--logi" aria-hidden="true">${LOGI_AVATAR_SVG}</span>
     <div class="apex-log-summary-hero-body">
       ${titleRow}
       <div class="apex-log-summary-logi-md logi-advisor-msg-body--md">${bodyHtml}</div>
@@ -391,24 +300,26 @@ function renderResumeInto(mount, view) {
         <button type="button" class="apex-log-summary-hero-cta apex-log-summary-hero-cta--secondary" data-logi-resume-action="retry">${escapeHtml(t('apexLogViewer.logi.resumeRegenerate'))}</button>
       </div>
     </div>`;
-  wireResumeActions(el);
-  wireResumeLineRefs(el);
+  wireResumeActions(el, view);
+  wireResumeLineRefs(el, view);
 }
 
 /**
  * @param {HTMLElement} el
  */
-function wireResumeActions(el) {
+function wireResumeActions(el, view) {
   el.querySelectorAll('[data-logi-resume-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (currentSessionKey(view.kind) !== view.key) return;
       const action = btn.getAttribute('data-logi-resume-action');
       if (action === 'retry') {
-        void startLogiResume({ force: true });
+        void startLogiResume({ kind: view.kind, force: true });
       } else if (action === 'ask') {
-        const ctx = getLogiResumeAskContext();
-        resumeOpts?.openAskLogi?.(ctx);
+        const scope = captureScope(view.kind);
+        const summaryText = logiMarkdownToPlainText(view.text) || view.text;
+        resumeOpts?.openAskLogi?.({ parsed: scope.parsed, comparison: scope.comparison, orgIds: scope.orgIds, summaryText });
       } else if (action === 'copy') {
-        const plain = logiMarkdownToPlainText(summaryText || '');
+        const plain = logiMarkdownToPlainText(view.text || '');
         if (plain && navigator.clipboard?.writeText) {
           void navigator.clipboard.writeText(plain);
         }
@@ -420,14 +331,15 @@ function wireResumeActions(el) {
 /**
  * @param {HTMLElement} el
  */
-function wireResumeLineRefs(el) {
+function wireResumeLineRefs(el, view) {
   el.querySelectorAll('.logi-md-line-ref').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (currentSessionKey(view.kind) !== view.key) return;
       const start =
         Number(btn.getAttribute('data-start-line') || btn.getAttribute('data-line')) || 0;
       const end = Number(btn.getAttribute('data-end-line') || start) || start;
       if (!Number.isFinite(start) || start < 1) return;
-      const comparison = Boolean(resumeOpts?.getComparisonContext?.()?.comparison);
+      const comparison = view.kind === 'comparison';
       const side = btn.getAttribute('data-log-side') === 'b' ? 'b' : 'a';
       try {
         window.dispatchEvent(
@@ -483,28 +395,32 @@ async function resolveSummaryLang() {
 }
 
 /**
- * @param {string} requestId
  * @returns {Promise<{ text: string, aiMetrics: Record<string, string | number | boolean> | null }>}
  */
-async function runSummaryLoop(requestId) {
-  const parsed = resumeOpts?.getParsed?.() || null;
-  const raw = resumeOpts?.getRawContent?.() || '';
-  const payload = resumeOpts?.payload || {};
-  const sessionKey =
-    typeof activeSessionKey === 'string' && activeSessionKey.trim()
-      ? activeSessionKey.trim()
-      : buildLogiSessionKey(payload);
+async function runSummaryLoop(request, scope, isCurrent) {
+  const { raw, payload, comparison } = scope;
+  const execution = scope.parsed.scopedExecution;
+  const lineRange = execution ? { start: execution.startLine, end: execution.endLine } : null;
+  const parsed = execution ? {
+    ...scope.parsed,
+    executions: [execution],
+    profiling: { soql: [], dml: [], methods: [] },
+    meta: { ...scope.parsed.meta, executionCount: 1, failedExecutionCount: execution.hasError ? 1 : 0 }
+  } : scope.parsed;
+  const searchableRaw = lineRange ? raw.split(/\r?\n/).slice(lineRange.start - 1, lineRange.end).join('\n') : raw;
   const lang = await resolveSummaryLang();
-  lastSummaryLang = lang || normalizeLogiLanguage(undefined);
   const baseContext = buildInitialLogContext(parsed, {
     orgId: payload.orgId,
     logId: payload.logId,
     instanceUrl: payload.instanceUrl
   });
-  const comparison = resumeOpts?.getComparisonContext?.();
-  const initialContext = comparison && typeof comparison === 'object'
-    ? { ...baseContext, ...comparison }
-    : baseContext;
+  const initialContext = {
+    ...baseContext,
+    entryPoints: [...new Set((parsed.executions || [])
+      .map((item) => redactPii(item.codeUnitLabel || item.label).slice(0, 120)).filter(Boolean))].slice(0, 6),
+    ...(lineRange ? { selectedExecution: { startLine: lineRange.start, endLine: lineRange.end } } : {}),
+    ...comparison
+  };
 
   /** @type {object[]} */
   let messages = [];
@@ -514,7 +430,7 @@ async function runSummaryLoop(requestId) {
   const maxRounds = 6;
 
   for (let round = 0; round < maxRounds; round += 1) {
-    if (localAbort?.signal.aborted) {
+    if (!isCurrent()) {
       const err = new Error('CANCELLED');
       err.reason = 'CANCELLED';
       throw err;
@@ -522,8 +438,8 @@ async function runSummaryLoop(requestId) {
 
     const res = await bg({
       type: 'aiAdvisor:summarize',
-      requestId,
-      sessionKey: activeSessionKey,
+      requestId: request.id,
+      sessionKey: request.key,
       orgId: payload.orgId,
       logId: payload.logId,
       title: payload.title,
@@ -534,6 +450,7 @@ async function runSummaryLoop(requestId) {
       messages,
       skipIterationReserve
     });
+    if (!isCurrent()) throw new Error('CANCELLED');
 
     if (!res?.ok) {
       const err = new Error(res?.error || res?.reason || 'UNKNOWN');
@@ -573,50 +490,35 @@ async function runSummaryLoop(requestId) {
       }
       let toolResult;
       if (name === 'fetch_log_lines') {
-        const fetched = fetchLogLines(raw, args.start_line, args.end_line);
+        const start = lineRange ? Math.max(lineRange.start, Number(args.start_line)) : args.start_line;
+        const end = lineRange ? Math.min(lineRange.end, Number(args.end_line)) : args.end_line;
+        const fetched = lineRange && !(start <= end)
+          ? { error: 'outside_selected_execution', lines: [] }
+          : fetchLogLines(raw, start, end);
         toolResult = JSON.stringify(enrichLocalToolResult(name, fetched, lang));
       } else if (name === 'fetch_parsed_section') {
         toolResult = JSON.stringify(
           enrichLocalToolResult(name, fetchParsedSection(parsed, args.section), lang)
         );
       } else if (name === 'search_log') {
-        toolResult = JSON.stringify(
-          enrichLocalToolResult(
-            name,
-            searchLog(raw, args.query, {
-              maxResults: args.max_results,
-              caseSensitive: args.case_sensitive
-            }),
-            lang
-          )
-        );
+        const result = searchLog(searchableRaw, args.query, {
+          maxResults: args.max_results,
+          caseSensitive: args.case_sensitive
+        });
+        if (lineRange) {
+          result.matches = result.matches.map((match) => ({ ...match, line: match.line + lineRange.start - 1 }));
+        }
+        toolResult = JSON.stringify(enrichLocalToolResult(name, result, lang));
       } else if (name === 'get_stack_around') {
-        toolResult = JSON.stringify(
-          enrichLocalToolResult(
-            name,
-            getStackAround(raw, parsed, args.line, { radius: args.radius, reason: args.reason }),
-            lang
-          )
-        );
+        const line = Number(args.line);
+        const result = lineRange && !(line >= lineRange.start && line <= lineRange.end)
+          ? { error: 'outside_selected_execution', lines: [] }
+          : getStackAround(raw, parsed, line, { radius: args.radius, reason: args.reason, lineRange });
+        toolResult = JSON.stringify(enrichLocalToolResult(name, result, lang));
       } else if (name === 'get_hotspots') {
         toolResult = JSON.stringify(
           enrichLocalToolResult(name, getHotspots(parsed, { reason: args.reason }), lang)
         );
-      } else if (name === 'highlight_log_lines') {
-        const highlighted = highlightLogLines(args.start_line, args.end_line, args.reason);
-        try {
-          window.dispatchEvent(
-            new CustomEvent('sfoc-logi-highlight-lines', {
-              detail: {
-                startLine: highlighted.start_line,
-                endLine: highlighted.end_line
-              }
-            })
-          );
-        } catch {
-          /* ignore */
-        }
-        toolResult = JSON.stringify(enrichLocalToolResult(name, highlighted, lang));
       } else {
         toolResult = JSON.stringify({ error: true, message: `Unknown tool: ${name}` });
       }

@@ -84,6 +84,15 @@ for (const theme of ['dark', 'light']) {
       test.setTimeout(120_000);
       const page = await openViewer(context, extensionId, extensionWorker, theme);
       await page.setViewportSize({ width, height: 860 });
+      const summaryWidth = await page.locator('.apex-log-summary-layout').evaluate((layout) => {
+        const mount = layout.parentElement;
+        const style = getComputedStyle(mount);
+        return {
+          actual: layout.getBoundingClientRect().width,
+          available: mount.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+        };
+      });
+      expect(summaryWidth.actual).toBeGreaterThanOrEqual(summaryWidth.available - 1);
 
       for (const tab of TABS) {
         await page.locator(`.apex-log-tab[data-tab="${tab}"]`).click();

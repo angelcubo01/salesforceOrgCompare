@@ -26,9 +26,7 @@ function statusIcon(tone) {
  */
 export function shouldShowExecutionSelector(parsedFull) {
   const executions = parsedFull?.executions || [];
-  if (executions.length <= 1) return false;
-  const testExecutions = executions.filter((e) => e?.isTest);
-  return testExecutions.length >= 2;
+  return executions.length > 1 || executions.some((e) => e?.isTest);
 }
 
 /**

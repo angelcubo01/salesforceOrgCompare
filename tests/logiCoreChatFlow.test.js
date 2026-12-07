@@ -338,11 +338,13 @@ describe('summarize uses the same resolution (models[0] fallback)', () => {
     const res = await handleLogiAdvisorSummarize({ orgId: 'o', logId: 'l', initialContext: { a: 1 }, lang: 'es' });
     expect(res).toMatchObject({ ok: true, provider: 'openai' });
     expect(providerCalls[0].body.model).toBe('gpt-4o-mini');
+    expect(providerCalls[0].body.instructions).toContain('two to four short sentences');
+    expect(providerCalls[0].body.tools.some((tool) => tool.name === 'highlight_log_lines')).toBe(false);
   });
 });
 
 describe('users outside the cohort', () => {
-  it('chat rejects with LOGI_NOT_ENTITLED, no provider call and no PostHog error event', async () => {
+  it('chat and log summaries reject with LOGI_NOT_ENTITLED without a provider call or error event', async () => {
     const mod = await setup();
     // flip the proxy to denial
     const original = globalThis.fetch;
@@ -356,6 +358,7 @@ describe('users outside the cohort', () => {
     resetLogiAdvisorBootstrapForTests();
     await chrome.storage.local.remove('sfocLogiAdvisorCache');
     await expect(mod.handleLogiAdvisorChat(chatMessage())).rejects.toMatchObject({ reason: 'LOGI_NOT_ENTITLED' });
+    await expect(mod.handleLogiAdvisorSummarize({ logId: 'l' })).rejects.toMatchObject({ reason: 'LOGI_NOT_ENTITLED' });
     expect(providerCalls).toHaveLength(0);
     expect(errorEvents()).toHaveLength(0);
   });

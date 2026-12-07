@@ -45,13 +45,14 @@ for (const toolSupport of [true, false]) {
             return { ok: true, result: window.logiExecutionResult };
           case 'aiAdvisor:chat': {
             const turn = message.messages.slice(message.messages.findLastIndex((item) => item.role === 'user') + 1);
+            window.logiApplyEvidence = turn.findLast((item) => item.role === 'tool' && item.name === 'apply_active_tool_change')?.content;
             const result = turn.findLast((item) => item.role === 'tool' && item.name === 'request_current_execution');
             const evidence = result?.content || message.initialContext?.confirmedOperationResults?.[0]?.result;
             if (evidence) {
               window.logiOperationEvidence = JSON.parse(evidence);
               return { ok: true, content: window.logiOperationEvidence.ok ? 'El script imprimió el valor 71.' : JSON.stringify(window.logiOperationEvidence), toolsSupported: toolSupport, localToolCalls: [] };
             }
-            if (!toolSupport) return { ok: true, content: '\n```apex\n' + code + '\n```', toolsSupported: false, localToolCalls: [] };
+            if (!toolSupport) return { ok: true, content: '\n```apex\n' + code + '\n\n```', toolsSupported: false, localToolCalls: [] };
             // Providers can emit both operations together, even in reverse order.
             return { ok: true, toolsSupported: true, localToolCalls: [
               { id: 'run', type: 'function', function: { name: 'request_current_execution', arguments: '{}' } },
@@ -64,6 +65,8 @@ for (const toolSupport of [true, false]) {
       };
       const { saveLogiAccessPreset } = await import('./lib/logi/logiAccessSettings.js');
       await saveLogiAccessPreset({ orgId, preset: 'sandbox' });
+      const { isLogiSurfaceAvailable } = await import('../shared/logi/logiGate.js');
+      await isLogiSurfaceAvailable('logi.anonymous-apex', { force: true });
       const { getLogiSurface } = await import('../shared/logi/logiSurfaces.js');
       const { openLogiAdvisor } = await import('./lib/logi/logiAdvisorModal.js');
       const surface = getLogiSurface('logi.anonymous-apex');
@@ -86,7 +89,8 @@ for (const toolSupport of [true, false]) {
       return page.evaluate(() => window.logiOperationEvidence);
     };
     const evidence = await request();
-    expect(evidence, JSON.stringify(evidence)).toMatchObject({ ok: true, status: 'completed', results: [{ compiled: true, success: true }] });
+    const applyEvidence = await page.evaluate(() => window.logiApplyEvidence);
+    expect(evidence, JSON.stringify({ evidence, applyEvidence })).toMatchObject({ ok: true, status: 'completed', results: [{ compiled: true, success: true }] });
     expect(await page.evaluate(() => window.logiExecutions)).toEqual(['System.debug(71);']);
     await expect(modal.locator('#logiAdvisorMessages')).toContainText('El script imprimió el valor 71.');
     expect(JSON.stringify(evidence.debugOutput)).toContain('|DEBUG|71');
@@ -100,6 +104,12 @@ for (const toolSupport of [true, false]) {
       expect(blocked).toMatchObject({ ok: false, reason: 'ORG_READ_ONLY' });
       expect(await page.evaluate(() => window.logiExecutions)).toHaveLength(3);
     }
+    // The send button returns before the final history write. Keep the page alive
+    // until the shared session is settled so the next browser test can reopen it.
+    await expect.poll(() => page.evaluate(async () => {
+      const { sfocLogiGlobalChat, sfocLogiAdvisorSessions } = await chrome.storage.local.get(['sfocLogiGlobalChat', 'sfocLogiAdvisorSessions']);
+      return sfocLogiAdvisorSessions?.[sfocLogiGlobalChat?.key]?.pending;
+    })).toBe(false);
     await page.close();
   });
 }

@@ -34,12 +34,13 @@ describe('setupRecordsCompareApi', () => {
       { QualifiedApiName: 'DeveloperName', DataType: 'text', IsCalculated: false },
       { QualifiedApiName: 'MasterLabel', DataType: 'text', IsCalculated: false },
       { QualifiedApiName: 'Enabled__c', DataType: 'checkbox', IsCalculated: false },
+      { QualifiedApiName: 'pkg__Setting__c', DataType: 'text', IsCalculated: false },
       { QualifiedApiName: 'ManageableState', DataType: 'picklist', IsCalculated: false },
       { QualifiedApiName: 'MasterLabelNorm', DataType: 'text', IsCalculated: false },
       { QualifiedApiName: 'CreatedDate', DataType: 'datetime', IsCalculated: false }
     ]);
     restQueryAll.mockResolvedValue([
-      { DeveloperName: 'Default', MasterLabel: 'Default', Enabled__c: true }
+      { DeveloperName: 'Default', MasterLabel: 'Default', Enabled__c: true, pkg__Setting__c: 'value' }
     ]);
 
     const result = await fetchSetupRecordsForType(
@@ -54,16 +55,16 @@ describe('setupRecordsCompareApi', () => {
       'https://x.salesforce.com',
       'sid',
       '60',
-      expect.stringMatching(/SELECT QualifiedApiName, DataType, IsCalculated, IsCustom FROM EntityParticle[\s\S]*Zuora_Default_Configuration__mdt/i)
+      expect.stringMatching(/SELECT QualifiedApiName, DataType, IsCalculated FROM EntityParticle[\s\S]*Zuora_Default_Configuration__mdt/i)
     );
     expect(restQueryAll).toHaveBeenCalledWith(
       'https://x.salesforce.com',
       'sid',
       '60',
-      'SELECT DeveloperName, MasterLabel, Enabled__c FROM Zuora_Default_Configuration__mdt'
+      'SELECT DeveloperName, MasterLabel, Enabled__c, pkg__Setting__c FROM Zuora_Default_Configuration__mdt'
     );
     expect(result).toMatchObject({
-      fieldNames: ['DeveloperName', 'MasterLabel', 'Enabled__c'],
+      fieldNames: ['DeveloperName', 'MasterLabel', 'Enabled__c', 'pkg__Setting__c'],
       alignment: 'developerName',
       totalSize: 1
     });

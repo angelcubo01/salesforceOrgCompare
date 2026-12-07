@@ -2,6 +2,7 @@ import { isLogiQuickActionId } from './apexLogAiContext.js';
 import { normalizeLogiArtifact } from './logiArtifacts.js';
 import { clearLogiHistory, deleteExpiredLogiHistory, deleteLogiHistory, listLogiHistory, putLogiHistory, readLogiHistory } from './logiHistoryDb.js';
 import { redactLogiSurfaceContext } from './logiSurfaces.js';
+import { randomStagingId } from '../randomId.js';
 
 export const LOGI_SESSION_STORAGE_KEY = 'sfocLogiAdvisorSessions';
 export const LOGI_ACTIVE_CHAT_STORAGE_KEY = 'sfocLogiActiveChats';
@@ -9,7 +10,7 @@ export const LOGI_GLOBAL_CHAT_KEY = 'sfocLogiGlobalChat';
 export const LOGI_HISTORY_GENERATION_KEY = 'sfocLogiHistoryGeneration';
 export const LOGI_HISTORY_TTL_MS = 15 * 24 * 60 * 60 * 1000;
 
-/** @typedef {{ role: string, content?: string, quickActionId?: string, surfaceActionId?: string, inputKind?: string, displayText?: string, lineRef?: { startLine: number, endLine: number, logId: string }, quoteRef?: { content: string }, tool_calls?: object[], tool_call_id?: string, name?: string, turnId?: string }} LogiChatMessage */
+/** @typedef {{ role: string, content?: string, quickActionId?: string, surfaceActionId?: string, inputKind?: string, displayText?: string, lineRef?: { startLine: number, endLine: number, logId: string }, quoteRef?: { content: string }, tool_calls?: object[], tool_call_id?: string, name?: string, turnId?: string, orgScope?: string, orgId?: string }} LogiChatMessage */
 
 /**
  * @typedef {object} LogiAdvisorSession
@@ -113,7 +114,7 @@ export async function setActiveLogiSession(baseKey, key) {
 }
 
 export function createLogiSessionKey(baseKey) {
-  const id = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const id = randomStagingId();
   return `${baseKey}::chat::${id}`;
 }
 
@@ -277,6 +278,7 @@ function normalizeSession(raw) {
           if (msg.name != null) out.name = String(msg.name);
           if (msg.turnId != null && String(msg.turnId).trim()) out.turnId = String(msg.turnId).trim().slice(0, 96);
           if (typeof msg.orgScope === 'string') out.orgScope = msg.orgScope.slice(0, 640);
+          if (msg.role === 'user' && typeof msg.orgId === 'string') out.orgId = msg.orgId.slice(0, 80);
           if (msg.localEditStatus === 'applied' || msg.localEditStatus === 'not_applied') out.localEditStatus = msg.localEditStatus;
           const artifact = normalizeLogiArtifact(msg.artifact);
           if (artifact) out.artifact = artifact;

@@ -2,7 +2,8 @@ import { expect, openExtensionPage, test, waitForCodeBoot } from './extension.fi
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 
-test('Logi prepares verified charts and local documents without automatic downloads', async ({ extensionContext, extensionId }) => {
+test('Logi generates requested documents and verified charts without automatic downloads', async ({ extensionContext, extensionId }) => {
+  test.setTimeout(120_000);
   const page = await openExtensionPage(extensionContext, extensionId, 'code/code.html');
   await waitForCodeBoot(page);
   await page.evaluate(async () => {
@@ -15,10 +16,15 @@ test('Logi prepares verified charts and local documents without automatic downlo
       if (message?.type === 'aiAdvisor:checkUsageLimits') return { ok: true };
       if (message?.type === 'aiAdvisor:chat') {
         if (window.artifactMode === 'unsupported') return { ok: true, content: 'A verified explanation.', iteration: 1, toolsSupported: false, localToolCalls: [] };
-        const previous = message.messages?.find((item) => item.role === 'tool' && item.name === 'prepare_logi_result');
+        if (window.artifactMode === 'document-text') return { ok: true, content: '# Informe de diagnóstico\n\nEl resultado contiene tres errores Apex.', iteration: 1, toolsSupported: false, localToolCalls: [] };
+        const messages = message.messages || [];
+        const userIndex = messages.findLastIndex((item) => item.role === 'user');
+        const previous = messages.slice(userIndex + 1).find((item) => item.role === 'tool' && item.name === 'prepare_logi_result');
         if (previous) return { ok: true, content: JSON.parse(previous.content).ok ? 'The result is ready.' : 'The source data is insufficient.', iteration: 1, toolsSupported: true, localToolCalls: [] };
         const args = window.artifactMode === 'diagram'
           ? { kind: 'diagram', title: 'Dependencies', nodes: [{ id: 'a', label: 'Account' }, { id: 'b', label: 'Invoice' }], edges: [{ from: 'a', to: 'b' }] }
+          : window.artifactMode === 'document-tool'
+          ? { kind: 'document', title: 'Informe de errores', body: 'Hay tres errores de Apex y dos de Flow.' }
           : window.artifactMode === 'bad-chart'
           ? { kind: 'chart', title: 'Errors', points: [{ label: 'Apex', value: 999 }] }
           : { kind: 'chart', title: 'Errors', unit: 'errors', points: [{ label: 'Apex', value: 3 }, { label: 'Flow', value: 2 }] };
@@ -26,6 +32,8 @@ test('Logi prepares verified charts and local documents without automatic downlo
       }
       return original(message, ...rest);
     };
+    const { isLogiSurfaceAvailable } = await import('../shared/logi/logiGate.js');
+    await isLogiSurfaceAvailable('logi.home', { force: true });
     const { openLogiAdvisor } = await import('./lib/logi/logiAdvisorModal.js');
     window.openArtifactTest = (artifactId) => openLogiAdvisor({
       getParsed: () => ({}), getRawContent: () => '',
@@ -36,6 +44,17 @@ test('Logi prepares verified charts and local documents without automatic downlo
     await window.openArtifactTest('artifact-chart');
   });
   const modal = page.locator('.logi-advisor-modal:not([hidden])');
+  const newChat = async (mode) => {
+    await expect(modal.locator('#logiAdvisorStop')).toBeHidden();
+    await page.evaluate((value) => { window.artifactMode = value; }, mode);
+    await modal.locator('#logiAdvisorNewChat').click();
+    await expect(modal.locator('.logi-advisor-msg--user')).toHaveCount(0);
+    await expect(modal.locator('.logi-artifact')).toHaveCount(0);
+  };
+  const send = async (text) => {
+    await modal.locator('#logiAdvisorInput').fill(text);
+    await modal.locator('#logiAdvisorSend').click();
+  };
   expect(await modal.locator('#logiAdvisorSuggestions svg path').getAttribute('d')).toContain('6.4 6.4');
   expect(await modal.locator('#logiAdvisorQuickSection .logi-advisor-quick-toggle-icon path').getAttribute('d')).toContain('4.5 13.5');
   let downloadCount = 0;
@@ -62,47 +81,51 @@ test('Logi prepares verified charts and local documents without automatic downlo
     if (format === 'svg') { expect(data.toString()).toContain('<svg'); expect(data.toString()).not.toContain('<script'); }
     if (format === 'png') expect(data.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
   }
-  await expect(modal.locator('#logiAdvisorStop')).toBeHidden();
-  await page.evaluate(() => { window.artifactMode = 'unsupported'; return window.openArtifactTest('artifact-no-tools'); });
-  await expect(modal.locator('.logi-artifact')).toHaveCount(0);
-  await modal.locator('#logiAdvisorInput').fill('Explain the results');
-  await modal.locator('#logiAdvisorSend').click();
-  await expect(modal.locator('#logiAdvisorStop')).toBeHidden();
-  await expect(modal.locator('[data-logi-msg-action="document"]')).toBeVisible();
-  await modal.locator('[data-logi-msg-action="document"]').click();
-  await expect(modal.locator('.logi-artifact')).toHaveCount(1);
-  await modal.locator('.logi-artifact-preview summary').click();
-  await expect(modal.locator('.logi-artifact-preview')).toContainText('A verified explanation.');
+  await newChat('unsupported');
+  await send('Explain the results');
+  await expect(modal.locator('.logi-advisor-msg-body').last()).toContainText('A verified explanation.');
+  await expect(modal.locator('[data-logi-msg-action="document"]')).toHaveCount(0);
+  await expect(result).toHaveCount(0);
+
+  await newChat('document-tool');
+  await send('Redacta un informe PDF de los errores');
+  await expect(result).toHaveCount(1);
+  await result.locator('summary').click();
+  await expect(result.locator('pre')).toContainText('Hay tres errores de Apex y dos de Flow.');
+  expect(downloadCount).toBe(4);
   for (const format of ['md', 'txt', 'pdf']) {
     const pending = page.waitForEvent('download', { timeout: 10000 });
     await modal.locator(`[data-logi-artifact-download="${format}"]`).click();
     const download = await pending;
     expect(download.suggestedFilename()).toMatch(new RegExp(`\\.${format}$`));
-    if (format === 'pdf') expect((await readFile(await download.path())).subarray(0, 5).toString()).toBe('%PDF-');
+    const data = await readFile(await download.path());
+    if (format === 'pdf') expect(data.subarray(0, 5).toString()).toBe('%PDF-');
+    else expect(data.toString()).toContain('Hay tres errores de Apex y dos de Flow.');
   }
-  await page.evaluate(() => window.openArtifactTest('artifact-chart'));
-  await expect(modal.locator('.logi-artifact table')).toHaveCount(1);
-  await page.evaluate(() => { window.artifactMode = 'diagram'; return window.openArtifactTest('artifact-diagram'); });
-  await modal.locator('#logiAdvisorInput').fill('Genera un diagrama de dependencias');
-  await modal.locator('#logiAdvisorSend').click();
+
+  await newChat('document-text');
+  await send('Crea un documento de diagnóstico');
+  await expect(result).toHaveCount(1);
+  const textDownload = page.waitForEvent('download', { timeout: 10000 });
+  await result.locator('[data-logi-artifact-download="txt"]').click();
+  expect((await readFile(await (await textDownload).path())).toString()).toContain('El resultado contiene tres errores Apex.');
+
+  await newChat('diagram');
+  await send('Genera un diagrama de dependencias');
   await expect(modal.locator('.logi-artifact-diagram')).toContainText('Account');
   await expect(modal.locator('.logi-artifact-diagram')).toContainText('Invoice');
   const diagramDownload = page.waitForEvent('download', { timeout: 10000 });
   await modal.locator('[data-logi-artifact-download="svg"]').click();
   expect((await diagramDownload).suggestedFilename()).toMatch(/\.svg$/);
-  await page.evaluate(() => { window.artifactMode = 'bad-chart'; return window.openArtifactTest('artifact-invalid'); });
-  await modal.locator('#logiAdvisorInput').fill('Genera un gráfico de los errores');
-  await modal.locator('#logiAdvisorSend').click();
+  await newChat('bad-chart');
+  await send('Genera un gráfico de los errores');
   await expect(modal.locator('.logi-advisor-msg-body').last()).toContainText('The source data is insufficient.');
   await expect(modal.locator('.logi-artifact')).toHaveCount(0);
-  await expect(modal.locator('#logiAdvisorStop')).toBeHidden();
-  await page.evaluate(() => { window.artifactMode = 'unsupported'; return window.openArtifactTest('artifact-limit'); });
+  await newChat('document-text');
   for (let index = 0; index < 6; index += 1) {
-    await modal.locator('#logiAdvisorInput').fill(`Explain result ${index}`);
-    await modal.locator('#logiAdvisorSend').click();
-    await expect(modal.locator('[data-logi-msg-action="document"]')).toHaveCount(index + 1);
+    await send(`Crea el documento ${index + 1}`);
+    await expect(modal.locator('.logi-advisor-msg--user')).toHaveCount(index + 1);
     await expect(modal.locator('#logiAdvisorStop')).toBeHidden();
-    await modal.locator('[data-logi-msg-action="document"]').last().click();
     await expect(modal.locator('.logi-artifact')).toHaveCount(Math.min(index + 1, 5));
   }
 });

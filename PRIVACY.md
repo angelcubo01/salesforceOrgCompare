@@ -63,6 +63,8 @@ When enabled in **Settings → Usage telemetry**, anonymous usage events are sen
 
 Usage telemetry does **not** include Account, Contact, or other Salesforce record payloads.
 
+When usage telemetry is enabled, PostHog also receives survey display and dismissal events. If you submit a feedback survey for the extension or Logi, PostHog receives the answers you chose to submit, including any optional comments, with your pseudonymous installation ID.
+
 ### Technical error reports (always on when PostHog is configured)
 
 Sanitized technical error reports (`$exception`) are sent to PostHog to improve stability **even when usage telemetry is disabled**. These reports exclude credentials, session tokens, and chat/log content; only error type, message, and truncated stack traces from extension code are included.
