@@ -62,7 +62,7 @@ export function updateIterationsLabel(modal, deps) {
   const usageDetails = modal.querySelector('#logiAdvisorUsageDetails');
 
   if (el) {
-    el.textContent = deps.t('apexLogViewer.logi.iterations', {
+    el.textContent = !Number.isFinite(max) ? deps.t('logi.framework.usage.ownProvider') : deps.t('apexLogViewer.logi.iterations', {
       current: Math.min(iteration, max),
       max
     });
@@ -117,8 +117,12 @@ export function updateIterationsLabel(modal, deps) {
     if (Number.isFinite(usageHint?.remainingUser) && Number.isFinite(usageHint?.maxUser)) {
       addRow(deps.t('logi.framework.usage.total'), deps.t('logi.framework.usage.remaining', { remaining: usageHint.remainingUser, max: usageHint.maxUser }));
     }
-    addRow(deps.t('logi.framework.usage.iterations'), deps.t('logi.framework.usage.remaining', { remaining: Math.max(0, max - iteration), max }));
-    if (!available) addRow(deps.t('logi.framework.usage.today'), deps.t('logi.framework.usage.unavailable'));
+    if (Number.isFinite(max)) {
+      addRow(deps.t('logi.framework.usage.iterations'), deps.t('logi.framework.usage.remaining', { remaining: Math.max(0, max - iteration), max }));
+      if (!available) addRow(deps.t('logi.framework.usage.today'), deps.t('logi.framework.usage.unavailable'));
+    } else {
+      addRow(deps.t('logi.framework.model.title'), deps.t('logi.framework.usage.ownProvider'));
+    }
   }
 }
 

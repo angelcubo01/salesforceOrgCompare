@@ -1352,8 +1352,8 @@ async function rememberQueuedApexRun(orgId, jobId, runBody, traceFlagId) {
 }
 
 async function runApexTestsWithBody(body, options = {}) {
-  if (guardToolAction('apex_test_run')) return;
-  if (!state.leftOrgId) return;
+  if (guardToolAction('apex_test_run')) return { ok: false, reason: 'FEATURE_DISABLED' };
+  if (!state.leftOrgId) return { ok: false, reason: 'NO_ORG' };
   const targetOrgId = state.leftOrgId;
   const autoApproved = typeof options.canSkipConfirmation === 'function' &&
     await options.canSkipConfirmation([targetOrgId]) &&
@@ -1374,9 +1374,10 @@ async function runApexTestsWithBody(body, options = {}) {
   if (typeof options.canProceed === 'function' && !(await options.canProceed([targetOrgId]))) {
     return { ok: false, reason: 'PERMISSION_CHANGED' };
   }
-  if (state.leftOrgId !== targetOrgId) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  const selectionUnchanged = options.selectionUnchanged || (() => true);
+  if (state.leftOrgId !== targetOrgId || !selectionUnchanged()) return { ok: false, reason: 'CONTEXT_CHANGED' };
   if (autoApproved && (!(await options.canSkipConfirmation([targetOrgId])) || state.leftOrgId !== targetOrgId ||
-      !isSandboxAutoActionAllowed({ orgIds: [targetOrgId], org: state.orgsList.find((item) => item.id === targetOrgId), allowed: true }))) return { ok: false, reason: 'PERMISSION_CHANGED' };
+      !selectionUnchanged() || !isSandboxAutoActionAllowed({ orgIds: [targetOrgId], org: state.orgsList.find((item) => item.id === targetOrgId), allowed: true }))) return { ok: false, reason: 'PERMISSION_CHANGED' };
   const { runBtn, runStatus } = getEls();
   if (runBtn) runBtn.disabled = true;
   if (runStatus) runStatus.textContent = t('apexTests.running');
@@ -1394,7 +1395,7 @@ async function runApexTestsWithBody(body, options = {}) {
     if (runStatus) runStatus.textContent = msg;
     showToast(msg, 'error');
     scheduleApexTestsFitScale();
-    return;
+    return { ok: false, reason: res.reason || 'SALESFORCE_REQUEST_FAILED', detail: msg };
   }
   const id = extractApexTestRunJobId(res.result);
   void logApexTestRunUsage(targetOrgId, body, getSelectedClassNamesOrdered());
@@ -1412,10 +1413,12 @@ async function runApexTestsWithBody(body, options = {}) {
   scheduleApexTestsFitScale();
   // La ejecución consume este borrador. La siguiente apertura empieza limpia
   // y no puede repetir por accidente una selección antigua.
-  clearRunnerSelection();
-  resetApexTestsShellToHub();
+  if (options.consumeSelection !== false) {
+    clearRunnerSelection();
+    resetApexTestsShellToHub();
+  }
   syncApexTestsHubStatus();
-  return { ok: true, jobId: id || null };
+  return { ok: true, status: 'queued', jobId: id || null };
 }
 
 async function runApexTests() {
@@ -1431,13 +1434,100 @@ async function runApexTests() {
   await runApexTestsWithBody(body);
 }
 
-/** Logi may only run a selection the user has already made in this panel. */
-export async function runSelectedApexTestsForLogi(options = {}) {
-  if (!state.leftOrgId || !getSelectedClassNamesOrdered().length || getClassesWithoutSelectedTests().length) {
-    return { ok: false, reason: 'NO_TESTS_SELECTED' };
+async function resolveNamedApexTests(orgId, names) {
+  const references = names.map((name) => {
+    const [className, method] = name.split('.');
+    return { className, method };
+  });
+  const exactNames = [...new Set(references.map(({ className }) => className))];
+  const listed = await bg({ type: 'apexTests:listClasses', orgId, exactNames });
+  if (!listed?.ok) return { ok: false, reason: listed?.reason || 'TEST_CLASS_LOOKUP_FAILED' };
+  const requested = new Map();
+  for (const { className, method } of references) {
+    const matches = (listed.classes || []).filter(({ id, name }) => id && String(name).toLowerCase() === className);
+    if (matches.length !== 1) return { ok: false, reason: matches.length ? 'TEST_CLASS_AMBIGUOUS' : 'TEST_CLASS_NOT_FOUND', detail: className };
+    const { id, name } = matches[0];
+    if (!requested.has(id)) requested.set(id, { classId: id, className: name, methods: new Set(), wholeClass: false });
+    const entry = requested.get(id);
+    if (method) entry.methods.add(method);
+    else entry.wholeClass = true;
   }
-  const result = await runApexTestsWithBody(buildRunBody(), options);
-  return result || { ok: false, reason: 'NOT_STARTED' };
+  const testClasses = [...requested.values()];
+  const methodIds = testClasses.filter(({ wholeClass }) => !wholeClass).map(({ classId }) => classId);
+  const available = methodIds.length ? await bg({ type: 'apexTests:listTestMethods', orgId, classIds: methodIds }) : { ok: true, byClass: [] };
+  if (!available?.ok) return { ok: false, reason: available?.reason || 'TEST_METHOD_LOOKUP_FAILED' };
+  const tests = [];
+  for (const { classId, className, methods, wholeClass } of testClasses) {
+    const test = { classId, className };
+    if (!wholeClass) {
+      const actual = available.byClass?.find(({ id }) => id === classId)?.methods || [];
+      test.testMethods = [...methods].map((method) => actual.find((value) => String(value).toLowerCase() === method));
+      if (test.testMethods.some((method) => !method)) return { ok: false, reason: 'TEST_METHOD_NOT_FOUND', detail: className };
+    }
+    tests.push(test);
+  }
+  return { ok: true, body: { tests, testLevel: 'RunSpecifiedTests', skipCodeCoverage: getApexTestsSkipCodeCoverage() } };
+}
+
+/** Reuse the runner with exactly the selection or names requested in Logi. */
+export async function runApexTestsForLogi(request, options) {
+  const orgId = state.leftOrgId;
+  if (!orgId || !await options.canProceed([orgId])) return { ok: false, reason: 'PERMISSION_OR_CONTEXT_CHANGED' };
+  const selected = request.kind === 'selected';
+  let body;
+  if (selected) {
+    if (apexTestsPanelOrgId !== orgId || !getSelectedClassNamesOrdered().length || getClassesWithoutSelectedTests().length) {
+      return { ok: false, reason: 'NO_TESTS_SELECTED' };
+    }
+    body = buildRunBody();
+    if (!body.tests?.length) return { ok: false, reason: 'NO_TESTS_SELECTED' };
+  } else if (request.kind === 'allLocal') {
+    body = { testLevel: 'RunLocalTests', skipCodeCoverage: getApexTestsSkipCodeCoverage() };
+  } else if (request.kind === 'named') {
+    const resolved = await resolveNamedApexTests(orgId, request.names);
+    if (!resolved.ok) return resolved;
+    body = resolved.body;
+  } else {
+    return { ok: false, reason: 'TEST_SCOPE_REQUIRED' };
+  }
+  if (state.leftOrgId !== orgId || !await options.canProceed([orgId])) return { ok: false, reason: 'PERMISSION_OR_CONTEXT_CHANGED' };
+  const expected = JSON.stringify(body);
+  const result = await runApexTestsWithBody(body, {
+    ...options,
+    consumeSelection: selected,
+    selectionUnchanged: () => !selected || (apexTestsPanelOrgId === orgId && JSON.stringify(buildRunBody()) === expected)
+  });
+  if (!result?.jobId) return result || { ok: false, reason: 'NOT_STARTED' };
+  return readApexTestResultForLogi(orgId, result.jobId, options.isCurrent);
+}
+
+export function getApexTestLogiTarget() {
+  return { orgId: state.leftOrgId, body: apexTestsPanelOrgId === state.leftOrgId ? buildRunBody() : null };
+}
+
+export async function readApexTestResultForLogi(orgId, jobId, isCurrent = () => true) {
+  const receipt = { ok: true, status: 'queued', jobKind: 'apexTests', orgId, jobId };
+  for (let attempt = 0; attempt < 4 && isCurrent(); attempt += 1) {
+    const response = await bg({ type: 'apexTests:pollRuns', orgId, jobIds: [jobId] });
+    if (!response?.ok) return { ...receipt, reason: response?.reason || 'STATUS_UNAVAILABLE' };
+    const run = response.runs?.[0];
+    const job = run?.job;
+    if (job && ['Completed', 'Failed', 'Aborted', 'Error'].includes(job.Status)) {
+      const { failures } = await bg({ type: 'apexTests:getRunFailures', orgId, jobId });
+      return {
+        ...receipt, ok: job.Status === 'Completed' && !Number(job.NumberOfErrors) && !Number(run.outcomeCounts?.Fail) && !Number(run.outcomeCounts?.CompileFail),
+        status: job.Status === 'Completed' ? 'completed' : 'failed',
+        salesforceStatus: job.Status,
+        processed: job.JobItemsProcessed,
+        total: job.TotalJobItems,
+        errors: job.NumberOfErrors,
+        outcomes: run.outcomeCounts,
+        failures: failures?.slice(0, 15).map((row) => ({ class: row.ApexClass?.Name, method: row.MethodName, message: row.Message, stack: row.StackTrace }))
+      };
+    }
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  return receipt;
 }
 
 export async function refreshApexTestsPanel() {

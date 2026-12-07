@@ -12,6 +12,12 @@ html[data-sfoc-document='apex-log-viewer'] {
   --alb-mono: var(--sfoc-font-mono);
 }
 
+/* The Logi entry uses the viewer's solid blue toolbar button. */
+html[data-sfoc-document='apex-log-viewer'] #logiAdvisorBtn svg {
+  color: #fff;
+  stroke: #fff;
+}
+
 .apex-log-compare-dialog {
   box-sizing: border-box;
   inline-size: min(860px, calc(100vw - 32px));

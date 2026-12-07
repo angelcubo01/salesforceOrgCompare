@@ -12,6 +12,8 @@ describe('persistent Logi access', () => {
     await chrome.storage.local.set({ sfocOrgReadOnlyById: { 'org-a': true } });
     expect(await getLogiTurnAccess({ surfaceId: 'logi.anonymous-apex', orgId: 'org-a', canApply: true })).toMatchObject({ edit: true, execute: false });
     expect(await getLogiTurnAccess({ surfaceId: 'logi.metadata-type-compare', orgId: 'org-a' })).toMatchObject({ compare: true });
+    expect(await getLogiTurnAccess({ surfaceId: 'logi.apex-source-viewer', orgId: 'org-a' })).toMatchObject({ compare: true });
+    expect(await getLogiTurnAccess({ surfaceId: 'logi.debug-log', orgId: 'org-a' })).toMatchObject({ operations: ['load_debug_logs'] });
     await chrome.storage.local.remove('sfocOrgReadOnlyById');
     await chrome.storage.local.remove(LOGI_ACCESS_SETTINGS_KEY);
   });

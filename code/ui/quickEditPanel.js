@@ -5,7 +5,8 @@ import { MonacoWorkbench } from '../editor/monacoWorkbench.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import { t } from '../../shared/i18n.js';
 import { showToast } from './toast.js';
-import { confirmSfocOrgAction, confirmSfocToolAction } from './sfocModal.js';
+import { confirmSfocToolAction } from './sfocModal.js';
+import { confirmPanelOperation } from './panelOperationConfirmation.js';
 import { handleToolError, handleToolResponseFailure } from '../../shared/reportToolError.js';
 import { guardToolAction } from './featureControlsUi.js';
 import { getCodeEditorPersistenceEnabled } from '../../shared/extensionSettings.js';
@@ -1040,8 +1041,18 @@ async function loadComponent(entry) {
   void persistSession();
 }
 
-async function deployComponent(checkOnly = false) {
+export async function deployQuickEditForLogi(checkOnly, options) {
+  return await deployComponent(checkOnly, options) || { ok: false, reason: 'DEPLOYMENT_NOT_READY' };
+}
+
+export function getQuickEditLogiDeployTarget() {
+  const tab = getActiveTab();
+  return { orgId: getDeployTargetOrgId(), tabId: tab?.id, content: tab ? quickEditWorkbench.getValue(tab.id) : '', apiVersion: getSelectedDeployApiVersion() };
+}
+
+async function deployComponent(checkOnly = false, options = {}) {
   if (guardToolAction(checkOnly ? 'quick_edit_save' : 'deploy')) return;
+  if (isDeploying) return { ok: false, reason: 'ALREADY_RUNNING' };
   persistActiveTabContent();
   const tab = getActiveTab();
   if (!tab || !quickEditWorkbench.getEditor()) {
@@ -1059,7 +1070,7 @@ async function deployComponent(checkOnly = false) {
 
   if (!checkOnly && !isOrgSandbox(deployOrgId)) {
     showToast(t('quickEdit.productionBlocked'), 'error');
-    return;
+    return { ok: false, reason: 'PRODUCTION_DEPLOY_DISABLED' };
   }
 
   commitDeployApiVersionFromInput();
@@ -1070,13 +1081,20 @@ async function deployComponent(checkOnly = false) {
     return;
   }
 
-  if (!checkOnly && !await confirmSfocOrgAction({
+  const apiVersion = getSelectedDeployApiVersion();
+  const same = () => !isDeploying && getActiveTab() === tab && getDeployTargetOrgId() === deployOrgId &&
+    quickEditWorkbench.getValue(tab.id) === content && apiVersion === getSelectedDeployApiVersion() &&
+    (checkOnly || isOrgSandbox(deployOrgId));
+  if (!checkOnly || options.canProceed) {
+    const reason = await confirmPanelOperation(options, {
     orgId: deployOrgId,
     description: t('modal.confirmMetadataDeploy', { component: tab.name }),
     confirmLabel: t('modal.action.deploy'),
     risk: 'write',
     variant: 'standard'
-  })) return;
+    }, same);
+    if (reason) return { ok: false, reason };
+  }
 
   saveApexDraft({
     orgId: deployOrgId,
@@ -1101,7 +1119,7 @@ async function deployComponent(checkOnly = false) {
       fileName: tab.fileName,
       checkOnly,
       async: true,
-      deployApiVersion: getSelectedDeployApiVersion()
+      deployApiVersion: apiVersion
     });
 
     if (res?.ok && res.asyncId) {
@@ -1109,13 +1127,15 @@ async function deployComponent(checkOnly = false) {
       setDeployStatus(startedMsg, 'success');
       showToast(startedMsg, 'info');
       void logQuickEditUsage(actionType, true);
-      await navigateToDeployStatus(res.asyncId);
+      if (!options.canProceed) await navigateToDeployStatus(res.asyncId);
+      return { ok: true, status: 'queued', jobId: res.asyncId, orgId: deployOrgId };
     } else {
       let errorMsg = res?.errorMessage || t('quickEdit.deployError');
       if (res?.reason === 'NO_SID') errorMsg = t('toast.noSession');
       setDeployStatus(errorMsg, 'error');
       showToast(errorMsg, 'error');
       void logQuickEditUsage(actionType, false, errorMsg);
+      return { ok: false, reason: res?.reason || 'DEPLOYMENT_FAILED', detail: errorMsg };
     }
   } catch (e) {
     void handleToolError(e, { artifact_type: 'ApexClassQuickEdit', phase: checkOnly ? 'validate' : 'deploy' });

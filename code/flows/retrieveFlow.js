@@ -116,7 +116,21 @@ export async function retrieveMetadataWithZipFromOrg(orgId, item, sideLabel, ret
   return { ...extracted, meta };
 }
 
-export async function retrieveAndLoadFromZip(item) {
+export async function compareCurrentMetadataForLogi({ canProceed }) {
+  const { leftOrgId, rightOrgId, selectedItem } = state;
+  if (!selectedItem || !leftOrgId || !rightOrgId) return { ok: false, reason: 'SELECT_ORGS_AND_METADATA' };
+  const { resolveRetrieveTargetItem } = await import('../ui/viewerChrome.js');
+  const item = resolveRetrieveTargetItem(selectedItem);
+  if (!item) return { ok: false, reason: 'METADATA_RETRIEVAL_UNAVAILABLE' };
+  if (!await canProceed([leftOrgId, rightOrgId]) || state.selectedItem !== selectedItem ||
+      state.leftOrgId !== leftOrgId || state.rightOrgId !== rightOrgId) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  const result = await retrieveAndLoadFromZip(item, { canProceed, expectedSelection: selectedItem });
+  if (!result?.ok) return result || { ok: false, reason: 'COMPARISON_FAILED' };
+  const { getComparatorLogiState } = await import('../editor/exportUnifiedDiff.js');
+  return { ...result, ...getComparatorLogiState(state) };
+}
+
+export async function retrieveAndLoadFromZip(item, { canProceed, expectedSelection } = {}) {
   if (guardToolAction('compare_run') || guardToolAction('retrieve')) return;
   const leftOrgId = state.leftOrgId;
   const rightOrgId = state.rightOrgId;
@@ -143,6 +157,10 @@ export async function retrieveAndLoadFromZip(item) {
   }
 
   try {
+    if (canProceed && (!await canProceed([leftOrgId, rightOrgId]) || state.selectedItem !== expectedSelection ||
+        state.leftOrgId !== leftOrgId || state.rightOrgId !== rightOrgId)) {
+      return { ok: false, reason: 'CONTEXT_CHANGED' };
+    }
     showToastWithSpinner(t('toast.fetchingBoth'), {
       onCancel: () => {
         void cancelCompareRetrieve();
@@ -276,7 +294,7 @@ export async function retrieveAndLoadFromZip(item) {
         diffLines: 0
       });
       showToast(t('toast.retrieveComplete', { count: paths.length }), 'info');
-      return;
+      return { ok: true, files: paths.length };
     }
 
     const leftRetrievedContent = leftExtracted.content || '';
@@ -344,6 +362,7 @@ export async function retrieveAndLoadFromZip(item) {
     });
 
     showToast(t('toast.retrieveComparing'), 'info');
+    return { ok: true, changes: changes.length };
     } finally {
       endFileViewerLoading();
     }

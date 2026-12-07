@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
@@ -389,4 +390,13 @@ export function getEventMonitorLogiState() {
     listening,
     events: events.slice(-500)
   };
+}
+
+export function loadChannelsForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [getOrgId()],
+    run: () => loadChannels(true),
+    read: () => ({ channels: channels.map(({ name, label }) => ({ name, label })) }),
+    revision: () => channels
+  });
 }

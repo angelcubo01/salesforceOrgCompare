@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
@@ -802,4 +803,13 @@ export function getDependencyExplorerLogiState() {
     right: lastAnalysis.right || null,
     compared: Array.isArray(lastAnalysis.compared) ? lastAnalysis.compared : null
   };
+}
+
+export function analyzeDependenciesForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [state.leftOrgId, ...(state.dependencyExplorerCompareMode ? [state.rightOrgId] : [])],
+    run: () => runAnalyze(),
+    read: () => getDependencyExplorerLogiState(),
+    revision: () => lastAnalysis
+  });
 }

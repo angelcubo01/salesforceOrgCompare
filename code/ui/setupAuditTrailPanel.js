@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
@@ -468,4 +469,13 @@ export function getSetupAuditTrailLogiState() {
       untilIsNow: !!dateRangePicker?.until?.isNowMode
     }
   };
+}
+
+export function loadAuditTrailForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [state.leftOrgId],
+    run: () => loadAuditTrail(),
+    read: () => getSetupAuditTrailLogiState(),
+    revision: () => lastRows
+  });
 }

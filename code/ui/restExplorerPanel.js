@@ -4,10 +4,10 @@ import { t } from '../../shared/i18n.js';
 import { showToast, showToastWithSpinner, dismissSpinnerToast } from './toast.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import { handleToolError } from '../../shared/reportToolError.js';
-import { flattenJsonForTree } from '../../shared/restExplorerApi.js';
+import { flattenJsonForTree, normalizeRestExplorerPath } from '../../shared/restExplorerApi.js';
 import { logToolUsage } from './toolUsageLog.js';
 import { bindRunShortcut } from './runShortcut.js';
-import { confirmSfocOrgAction } from './sfocModal.js';
+import { confirmPanelOperation } from './panelOperationConfirmation.js';
 
 function escapeHtml(v) {
   return String(v ?? '')
@@ -23,6 +23,18 @@ function getOrgId() {
 /** Last request/response pair, kept in memory only so Logi can explain it (never persisted). */
 let lastExchange = null;
 
+/** Some Salesforce GET routes execute code or belong to custom Apex APIs. */
+export function isLogiReadOnlyRestRequest(method, uri) {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(String(method).toUpperCase())) return false;
+  try {
+    const path = decodeURIComponent(normalizeRestExplorerPath(uri).split('?')[0]);
+    return /^\/services\/data\/(?:v\d+\.\d+\/(?:tooling\/)?(?:query(?:All)?|search|limits|sobjects|describe|recent)?(?:\/|$))?$/i.test(path) ||
+      /^\/services\/data\/v\d+\.\d+\/(?:tooling\/)?sobjects\/[a-z\d_]+(?:\/(?:[a-z\d_]+|describe))?\/?$/i.test(path);
+  } catch {
+    return false;
+  }
+}
+
 function renderTree(json) {
   const tbody = document.getElementById('restExplorerResponseTbody');
   if (!tbody) return;
@@ -36,7 +48,7 @@ function renderTree(json) {
   }
 }
 
-async function sendRequest() {
+async function sendRequest(options = {}) {
   const orgId = getOrgId();
   if (!orgId) {
     showToast(t('restExplorer.pickOrg'), 'warn');
@@ -46,6 +58,10 @@ async function sendRequest() {
   const uri = document.getElementById('restExplorerUri')?.value || '';
   const headersRaw = document.getElementById('restExplorerHeaders')?.value || '';
   const body = document.getElementById('restExplorerBody')?.value || '';
+  const targetUnchanged = () => {
+    const snapshot = getRestExplorerLogiState();
+    return snapshot.orgId === orgId && JSON.stringify(snapshot.form) === JSON.stringify({ method, uri, headers: headersRaw, body });
+  };
   let headers = {};
   if (headersRaw.trim()) {
     try {
@@ -56,8 +72,12 @@ async function sendRequest() {
     }
   }
   const normalizedMethod = String(method).toUpperCase();
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(normalizedMethod)) {
-    if (!await confirmSfocOrgAction({
+  const write = options.canProceed ? !isLogiReadOnlyRestRequest(normalizedMethod, uri) : !['GET', 'HEAD', 'OPTIONS'].includes(normalizedMethod);
+  if (options.canProceed && (!uri.trim() || write !== options.write || !(await options.canProceed([orgId])) || !targetUnchanged())) {
+    return { ok: false, reason: 'REQUEST_OR_PERMISSION_CHANGED' };
+  }
+  if (write) {
+    const reason = await confirmPanelOperation(options, {
       orgId,
       description: t('modal.confirmRestWrite', { method: normalizedMethod, uri }),
       confirmLabel: normalizedMethod === 'DELETE'
@@ -65,8 +85,10 @@ async function sendRequest() {
         : t('modal.action.sendRestWrite'),
       risk: normalizedMethod === 'DELETE' ? 'destructive' : 'write',
       variant: normalizedMethod === 'DELETE' ? 'destructive' : 'standard'
-    })) return;
+    }, targetUnchanged);
+    if (reason) return { ok: false, reason };
   }
+  if (options.canProceed && (!(await options.canProceed([orgId])) || !targetUnchanged())) return { ok: false, reason: 'PERMISSION_OR_CONTEXT_CHANGED' };
   showToastWithSpinner(t('restExplorer.sending'));
   try {
     const res = await bg({
@@ -75,9 +97,14 @@ async function sendRequest() {
       method,
       uri,
       headers,
-      body
+      body,
+      ...(options.canProceed && write ? { logiWrite: true } : {})
     });
     if (!res?.ok) {
+      if (options.canProceed) return {
+        ok: false, reason: res?.reason || 'REST_FAILED', httpStatus: res?.status,
+        ...(res?.status ? { status: 'failed', rows: [{ body: res.json ?? res.text }] } : {})
+      };
       if (res?.reason === 'NO_SID') throw new Error(t('restExplorer.noSid'));
       throw new Error(res?.error || t('restExplorer.failed'));
     }
@@ -94,14 +121,25 @@ async function sendRequest() {
     if (statusEl) statusEl.textContent = `${res.status} ${res.statusText || ''}`;
     renderTree(res.json ?? (res.text ? { body: res.text } : null));
     void logToolUsage('RestExplorer', 'request', { ok: true });
+    return {
+      ok: res.status >= 200 && res.status < 300,
+      httpStatus: res.status,
+      contentType: res.headers?.['content-type'] || '',
+      rows: [{ body: res.json ?? res.text }]
+    };
   } catch (e) {
     lastExchange = { request: { method, uri, headers, body }, ok: false, error: String(e?.message || e) };
     void handleToolError(e, { artifact_type: 'RestExplorer', phase: 'request' });
     void logToolUsage('RestExplorer', 'request', { ok: false, error: String(e?.message || e) });
     showToast(String(e?.message || e), 'error');
+    return { ok: false, reason: 'REST_FAILED' };
   } finally {
     dismissSpinnerToast();
   }
+}
+
+export function sendRestRequestForLogi(options) {
+  return sendRequest(options);
 }
 
 export function setupRestExplorerPanel() {

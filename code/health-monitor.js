@@ -57,7 +57,15 @@ async function setupHealthLogi() {
     actionIds: ['interpret_health', 'executive_summary'],
     getMount: () => mount,
     getContext: () => healthLogiContext(),
-    getOrgId: () => state.orgId || null
+    getOrgId: () => state.orgId || null,
+    runHealthAnalysis: async ({ canProceed, isCurrent }) => {
+      if (state.running) return { ok: false, reason: 'ALREADY_RUNNING' };
+      if (!state.orgId || !await canProceed([state.orgId])) return { ok: false, reason: 'PERMISSION_OR_CONTEXT_CHANGED' };
+      await runAll();
+      return isCurrent() && state.results.size
+        ? { ok: true, ...healthLogiContext() }
+        : { ok: false, reason: 'NO_FRESH_RESULT' };
+    }
   });
   const surface = getLogiSurface(HEALTH_SURFACE_ID);
   if (!surface) return;

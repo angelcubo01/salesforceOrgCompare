@@ -1,12 +1,52 @@
 import { escapeHtml } from '../../../shared/htmlEscape.js';
 import { formatLogSize, formatMs } from '../../../shared/apexLogParser.js';
 
+/**
+ * El campo Status de un ApexLog es "Success" o el mensaje de la excepción completa. Para elegir un
+ * log basta saber si salió bien; el mensaje entero queda en el tooltip.
+ * @param {string} status
+ */
+export function candidateOutcome(status) {
+  const raw = String(status || '').trim();
+  if (!raw) return { ok: null, label: '', detail: '' };
+  return { ok: /^(success|correcto|ok)$/i.test(raw), detail: raw };
+}
+
+/**
+ * "hace 5 min", "hace 3 h", "hace 2 d". Sin librerías: Intl.RelativeTimeFormat lo resuelve por idioma.
+ * @param {string} iso
+ * @param {number} [nowMs]
+ * @param {string} [lang]
+ */
+export function relativeAge(iso, nowMs = Date.now(), lang = 'es') {
+  const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) return '';
+  const diffSec = Math.round((then - nowMs) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
+  const abs = Math.abs(diffSec);
+  if (abs < 60) return rtf.format(diffSec, 'second');
+  if (abs < 3600) return rtf.format(Math.round(diffSec / 60), 'minute');
+  if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour');
+  return rtf.format(Math.round(diffSec / 86400), 'day');
+}
+
 function card(item, t) {
   const meta = item.meta || {};
-  return `<button type="button" class="apex-log-compare-candidate" data-compare-log="${escapeHtml(item.id)}">
-    <span class="apex-log-compare-candidate__title">${escapeHtml(meta.name || item.title || t('apexLogViewer.compare.unknownEntry'))}</span>
-    <span class="apex-log-compare-candidate__details">${escapeHtml(meta.user || '—')} · ${escapeHtml(meta.type || '—')} · ${escapeHtml(meta.result || '—')}</span>
-    <span class="apex-log-compare-candidate__details">${escapeHtml(meta.method || '—')} · ${formatLogSize(Number(meta.sizeBytes) || 0)} · ${formatMs(Number(meta.durationMs) || 0)}</span>
+  const outcome = candidateOutcome(meta.result);
+  const name = meta.name || item.title || t('apexLogViewer.compare.unknownEntry');
+  const method = meta.method && meta.method !== 'N/A' ? meta.method : '';
+  const age = meta.date ? relativeAge(meta.date, Date.now(), document.documentElement.lang || 'es') : '';
+  const absolute = meta.date ? new Date(meta.date).toLocaleString() : '';
+  const pill = outcome.ok === null ? '' : `<span class="apex-log-status-pill apex-log-status-pill--${outcome.ok ? 'pass' : 'fail'}" title="${escapeHtml(outcome.detail)}">${outcome.ok ? '✓' : '✕'} ${escapeHtml(t(outcome.ok ? 'apexLogViewer.compare.result.success' : 'apexLogViewer.compare.result.failed'))}</span>`;
+  return `<button type="button" class="apex-log-compare-candidate" data-compare-log="${escapeHtml(item.id)}" title="${escapeHtml(outcome.ok === false ? outcome.detail : name)}">
+    <span class="apex-log-compare-candidate__main">
+      <span class="apex-log-compare-candidate__title">${escapeHtml(method ? `${name} · ${method}` : name)}</span>
+      <span class="apex-log-compare-candidate__details">${escapeHtml(meta.user || '—')}${age ? ` · <time datetime="${escapeHtml(meta.date)}" title="${escapeHtml(absolute)}">${escapeHtml(age)}</time>` : ''}</span>
+    </span>
+    <span class="apex-log-compare-candidate__side">
+      ${pill}
+      <span class="apex-log-compare-candidate__numbers">${formatMs(Number(meta.durationMs) || 0)} · ${formatLogSize(Number(meta.sizeBytes) || 0)}</span>
+    </span>
   </button>`;
 }
 
@@ -58,7 +98,6 @@ export function openComparisonSelector({ t, loadCandidates, onPick, orgs = [], i
       </div>
       <div class="apex-log-compare-candidates" aria-live="polite" data-candidates></div>
     </section>
-    <footer><button value="cancel">${escapeHtml(t('apexLogViewer.compare.cancel'))}</button></footer>
   </form>`;
   document.body.append(dialog);
   dialog.showModal();
@@ -75,10 +114,15 @@ export function openComparisonSelector({ t, loadCandidates, onPick, orgs = [], i
   };
   dialog.addEventListener('close', () => dialog.remove());
   let items = [];
-  let visibleCount = 10;
-  let requestedLimit = 20;
+  let cursor = '';
   let hasMore = false;
+  let scannedTotal = 0;
+  let searchToken = 0;
   const showMessage = (key) => { list.innerHTML = `<p class="apex-log-compare-empty">${escapeHtml(t(key))}</p>`; };
+  const showProgress = () => {
+    list.innerHTML = `<span class="apex-log-compare-spinner" aria-label="${escapeHtml(t('apexLogViewer.compare.loading'))}"></span>
+      <p class="apex-log-compare-empty">${escapeHtml(t('apexLogViewer.compare.scanning', { count: scannedTotal }))}</p>`;
+  };
   const pick = async (item, button) => {
     try {
       if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
@@ -95,33 +139,56 @@ export function openComparisonSelector({ t, loadCandidates, onPick, orgs = [], i
     } catch { showMessage('apexLogViewer.compare.loadError'); }
     finally { if (button) { button.disabled = false; button.removeAttribute('aria-busy'); } }
   };
+  // Muestra los candidatos ya encontrados y el botón de seguir buscando si quedan logs por revisar.
   const renderList = () => {
-    if (!items.length) {
-      list.innerHTML = `<p class="apex-log-compare-empty">${escapeHtml(t('apexLogViewer.compare.emptyCompatible'))}</p>${hasMore ? `<button type="button" class="apex-log-viewer-download apex-log-compare-load-more" data-load-more>${escapeHtml(t('apexLogViewer.compare.loadMore'))}</button>` : ''}`;
-    }
-    const cards = items.slice(0, visibleCount).map((item) => card(item, t)).join('');
-    const more = visibleCount < items.length || hasMore
+    const cards = items.map((item) => card(item, t)).join('');
+    const more = hasMore
       ? `<button type="button" class="apex-log-viewer-download apex-log-compare-load-more" data-load-more>${escapeHtml(t('apexLogViewer.compare.loadMore'))}</button>`
       : '';
-    if (items.length) list.innerHTML = `${cards}${more}`;
+    const summary = `<p class="apex-log-compare-empty">${escapeHtml(t('apexLogViewer.compare.scannedSummary', { count: scannedTotal }))}</p>`;
+    if (!items.length) {
+      list.innerHTML = `<p class="apex-log-compare-empty">${escapeHtml(t('apexLogViewer.compare.emptyCompatible'))}</p>${summary}${more}`;
+    } else {
+      list.innerHTML = `${cards}${summary}${more}`;
+    }
     list.querySelectorAll('[data-compare-log]').forEach((button) => button.addEventListener('click', () => {
       const item = items.find((candidate) => candidate.id === button.dataset.compareLog);
       if (item) void pick(item, button);
     }));
-    list.querySelector('[data-load-more]')?.addEventListener('click', async (buttonEvent) => {
-      const button = buttonEvent.currentTarget;
-      if (visibleCount < items.length) { visibleCount += 10; renderList(); return; }
-      if (!hasMore) return;
-      button.disabled = true;
-      requestedLimit = Math.min(100, requestedLimit + 20);
-      try {
-        const response = await loadCandidates(orgSelect?.value || '', requestedLimit);
-        items = (response?.items || response || []).filter((item) => candidateMatchesEntry(item, comparisonEntry));
-        hasMore = Boolean(response?.hasMore);
-        visibleCount += 10;
-        renderList();
-      } catch { showMessage('apexLogViewer.compare.loadError'); }
-    });
+    list.querySelector('[data-load-more]')?.addEventListener('click', () => void searchPages({ continueSearch: true }));
+  };
+
+  // Pide páginas del servidor hasta encontrar al menos un candidato compatible o agotar la ventana.
+  // `continueSearch` añade a los resultados ya mostrados en lugar de empezar de cero.
+  const searchPages = async ({ continueSearch = false } = {}) => {
+    const token = ++searchToken;
+    const orgId = orgSelect?.value || '';
+    if (!orgId) { showMessage('apexLogViewer.compare.noOrgs'); return; }
+    if (!continueSearch) { items = []; cursor = ''; scannedTotal = 0; hasMore = false; }
+    showProgress();
+    try {
+      let foundAny = items.length > 0;
+      let first = true;
+      const startCount = items.length;
+      do {
+        const response = await loadCandidates({ orgId, cursor });
+        if (token !== searchToken || !dialog.isConnected) return; // cambio de org o diálogo cerrado
+        scannedTotal += response.scanned || 0;
+        // El servidor ya filtra por clase; se revalida aquí para no ofrecer nunca un log de otra clase.
+        const seen = new Set(items.map((item) => item.id));
+        items = items.concat((response.items || []).filter((item) => !seen.has(item.id) && candidateMatchesEntry(item, comparisonEntry)));
+        cursor = response.nextCursor || '';
+        hasMore = Boolean(response.hasMore);
+        // "Load more" debe aportar algo nuevo; la búsqueda inicial, al menos un candidato.
+        foundAny = items.length > startCount;
+        if (!foundAny && hasMore) showProgress();
+        first = false;
+        // Sigue hasta encontrar un compatible o agotar la ventana de 14 días. El progreso se muestra en pantalla
+        // y el diálogo se puede cerrar en cualquier momento (la búsqueda se detiene).
+      } while (!foundAny && hasMore);
+      if (first) return;
+      renderList();
+    } catch { if (token === searchToken) showMessage('apexLogViewer.compare.loadError'); }
   };
   const closeOrgPicker = () => {
     if (!orgPopup) return;
@@ -150,19 +217,7 @@ export function openComparisonSelector({ t, loadCandidates, onPick, orgs = [], i
     orgSelect.dispatchEvent(new Event('change'));
   }));
   dialog.addEventListener('click', (event) => { if (event.target === dialog) closeOrgPicker(); });
-  const showCandidates = async () => {
-    const orgId = orgSelect?.value || '';
-    if (!orgId) { showMessage('apexLogViewer.compare.noOrgs'); return; }
-    list.innerHTML = `<span class="apex-log-compare-spinner" aria-label="${escapeHtml(t('apexLogViewer.compare.loading'))}"></span>`;
-    try {
-      requestedLimit = 20; visibleCount = 10;
-      const response = await loadCandidates(orgId, requestedLimit);
-      items = (response?.items || response || []).filter((item) => candidateMatchesEntry(item, comparisonEntry));
-      hasMore = Boolean(response?.hasMore);
-      renderList();
-    } catch { showMessage('apexLogViewer.compare.loadError'); }
-  };
-  orgSelect?.addEventListener('change', () => void showCandidates());
+  orgSelect?.addEventListener('change', () => void searchPages());
   dialog.querySelector('[data-local]')?.addEventListener('click', () => dialog.querySelector('[data-file]')?.click());
   dialog.querySelector('[data-local]')?.addEventListener('dragover', (event) => { event.preventDefault(); event.currentTarget.classList.add('is-dragover'); });
   dialog.querySelector('[data-local]')?.addEventListener('dragleave', (event) => event.currentTarget.classList.remove('is-dragover'));
@@ -175,5 +230,5 @@ export function openComparisonSelector({ t, loadCandidates, onPick, orgs = [], i
     await pick({ id: `local:${file.name}`, environment: t('apexLogViewer.compare.localEnvironment'), title: file.name, content: await file.text(), meta: { sizeBytes: file.size } });
   };
   dialog.querySelector('[data-file]')?.addEventListener('change', (event) => { const file = event.target.files?.[0]; if (file) void handleFile(file); });
-  void showCandidates();
+  void searchPages();
 }

@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
@@ -268,4 +269,13 @@ export async function refreshObjectDescribePanel() {
  */
 export function getObjectDescribeLogiState() {
   return { orgId: String(getOrgId() || ''), objectApiName: selectedObject, describe: lastDescribe };
+}
+
+export function describeSelectedObjectForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [getOrgId()],
+    run: () => loadDescribe(selectedObject),
+    read: () => getObjectDescribeLogiState(),
+    revision: () => lastDescribe
+  });
 }

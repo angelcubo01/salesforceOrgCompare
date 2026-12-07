@@ -1,3 +1,4 @@
+import { openViewerPage } from './openViewerPage.js';
 import { bg } from '../core/bridge.js';
 import { apexViewerIdbPut } from './apexViewerIdb.js';
 import { randomStagingId } from '../../shared/randomId.js';
@@ -60,22 +61,14 @@ export async function openApexLogViewerWithPayload(title, content, viewerOpts = 
 
   const staged = await bg({ type: 'apexViewer:stage', ...stagePayload });
   if (staged.ok && staged.id) {
-    window.open(
-      chrome.runtime.getURL(buildApexLogViewerPath('staged', staged.id, viewerOpts)),
-      '_blank'
-    );
-    return true;
+    return await openViewerPage(buildApexLogViewerPath('staged', staged.id, viewerOpts), viewerOpts);
   }
 
   const storageKey = randomStagingId('sfoc_av_');
   const storagePayload = { title, content, ...stagePayload };
   try {
     await chrome.storage.local.set({ [storageKey]: storagePayload });
-    window.open(
-      chrome.runtime.getURL(buildApexLogViewerPath('k', storageKey, viewerOpts)),
-      '_blank'
-    );
-    return true;
+    return await openViewerPage(buildApexLogViewerPath('k', storageKey, viewerOpts), viewerOpts);
   } catch {
     /* fallback */
   }
@@ -83,11 +76,7 @@ export async function openApexLogViewerWithPayload(title, content, viewerOpts = 
   try {
     const idbId = randomStagingId('idb_');
     await apexViewerIdbPut(idbId, storagePayload);
-    window.open(
-      chrome.runtime.getURL(buildApexLogViewerPath('idb', idbId, viewerOpts)),
-      '_blank'
-    );
-    return true;
+    return await openViewerPage(buildApexLogViewerPath('idb', idbId, viewerOpts), viewerOpts);
   } catch {
     return false;
   }

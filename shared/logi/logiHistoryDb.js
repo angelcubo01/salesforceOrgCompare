@@ -72,12 +72,15 @@ export async function deleteExpiredLogiHistory(now = Date.now()) {
   });
 }
 
-export async function clearLogiHistoryForTests() {
+export async function clearLogiHistory() {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).clear();
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('HISTORY_ABORTED'));
   });
 }
+
+export const clearLogiHistoryForTests = clearLogiHistory;

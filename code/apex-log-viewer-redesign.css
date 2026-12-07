@@ -1,0 +1,769 @@
+/* ==========================================================================
+   Rediseño del visor de logs Apex: cabecera, pestañas, ejecución y resumen.
+   Se carga después de apex-log-viewer.css y prevalece sobre sus reglas.
+   Solo usa tokens --sfoc-* para que el tema claro y el oscuro salgan del mismo código.
+   Los estados nunca dependen solo del color: siempre llevan icono y texto.
+   ========================================================================== */
+
+/* --- Cabecera --------------------------------------------------------- */
+.apex-log-viewer-toolbar { background: var(--sfoc-color-surface); backdrop-filter: none; }
+.apex-log-viewer-toolbar-row { padding: 10px var(--alb-page-pad-x); gap: 12px; }
+.apex-log-viewer-toolbar-row--primary { flex-wrap: nowrap; border-bottom: 0; padding-bottom: 6px; }
+.apex-log-viewer-toolbar-row--secondary { padding-top: 0; padding-bottom: 10px; }
+.apex-log-viewer-toolbar-row--secondary .apex-log-find-mount { flex: 1 1 auto; max-width: 720px; }
+.apex-log-viewer-back { background: var(--sfoc-color-surface-subtle); border-color: var(--sfoc-color-border); }
+
+.apex-log-viewer-identity { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 0 1 auto; }
+.apex-log-viewer-identity .apex-log-viewer-name { flex: 0 1 auto; }
+.apex-log-viewer-identity .apex-log-chip--name {
+  max-width: min(560px, 46vw);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sfoc-color-text);
+  font-size: 15px;
+  font-weight: 650;
+}
+.apex-log-viewer-identity .apex-log-viewer-title {
+  max-width: min(560px, 46vw);
+  font-size: 11.5px;
+  opacity: 1;
+  color: var(--sfoc-color-text-secondary);
+}
+/* Sin nombre de ejecución, el título del log pasa a ser el principal. */
+.apex-log-viewer-identity .apex-log-viewer-name[hidden] + .apex-log-viewer-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sfoc-color-text);
+}
+
+.apex-log-viewer-meta { flex-wrap: nowrap; gap: 6px; }
+.apex-log-chip { font-size: 11.5px; padding: 3px 9px; font-weight: 500; }
+.apex-log-chip--plain { color: var(--sfoc-color-text-secondary); background: var(--sfoc-color-surface-subtle); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-chip--ok,
+.apex-log-chip--ok {
+  color: var(--sfoc-color-success);
+  border-color: color-mix(in srgb, var(--sfoc-color-success) 55%, transparent);
+  background: color-mix(in srgb, var(--sfoc-color-success) 12%, transparent);
+}
+.apex-log-chip--error {
+  color: var(--sfoc-color-danger);
+  border-color: color-mix(in srgb, var(--sfoc-color-danger) 60%, transparent);
+  background: color-mix(in srgb, var(--sfoc-color-danger) 13%, transparent);
+  font-weight: 600;
+}
+.apex-log-chip--error:hover {
+  color: var(--sfoc-color-danger);
+  border-color: var(--sfoc-color-danger);
+  background: color-mix(in srgb, var(--sfoc-color-danger) 22%, transparent);
+}
+.apex-log-chip--warning {
+  color: var(--sfoc-color-warning);
+  border-color: color-mix(in srgb, var(--sfoc-color-warning) 55%, transparent);
+  background: color-mix(in srgb, var(--sfoc-color-warning) 12%, transparent);
+}
+.apex-log-chip--execution { color: var(--sfoc-color-text-secondary); border-color: var(--sfoc-color-border); }
+
+.apex-log-viewer-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.apex-log-viewer-actions .apex-log-viewer-download {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: var(--sfoc-radius-md);
+  font-weight: 600;
+}
+/* El design system pinta todo .apex-log-viewer-download en azul sólido: aquí solo la acción
+   principal (Comparar) y Logi lo conservan; Descargar pasa a secundario. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-actions .apex-log-viewer-action--secondary {
+  border-color: var(--sfoc-color-border-strong);
+  background: transparent;
+  color: var(--sfoc-color-text);
+  font-weight: 600;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-actions .apex-log-viewer-action--secondary:hover:not(:disabled) {
+  border-color: var(--sfoc-color-focus);
+  background: var(--sfoc-color-hover);
+  color: var(--sfoc-color-text);
+}
+
+/* --- Pestañas: subrayado en lugar de cajas ---------------------------- */
+.apex-log-tabs { background: var(--sfoc-color-surface); }
+.apex-log-tabs-scroll { gap: 2px; padding: 0 var(--alb-page-pad-x); }
+.apex-log-tab-group { gap: 2px; }
+.apex-log-tab-sep { margin: 10px 8px; }
+/* Mismo prefijo que sfoc-design-system.css para ganarle en especificidad (se carga después). */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tab {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  font-size: 13px;
+  color: var(--sfoc-color-text-secondary);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tab:hover:not(.is-active) {
+  border-bottom-color: var(--sfoc-color-border-strong);
+  background: transparent;
+  color: var(--sfoc-color-text);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tab.is-active {
+  border-bottom-color: var(--sfoc-color-focus);
+  background: transparent;
+  color: var(--sfoc-color-text);
+  font-weight: 600;
+  box-shadow: none;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tab:focus-visible {
+  outline: 2px solid var(--sfoc-color-focus);
+  outline-offset: -2px;
+}
+.apex-log-tab-badge {
+  min-width: 18px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: var(--sfoc-radius-pill);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--sfoc-color-text-secondary);
+  background: var(--sfoc-color-surface-elevated);
+}
+.apex-log-tab-badge--danger { color: #fff; background: var(--sfoc-color-danger); }
+
+/* --- Selector de ejecución (logs de test) ----------------------------- */
+.apex-log-execution-mount {
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 8px var(--alb-page-pad-x);
+  background: var(--sfoc-color-surface-subtle);
+}
+.apex-log-execution-bar { justify-content: flex-start; gap: 10px 20px; max-width: none; margin: 0; }
+.apex-log-execution-selector { gap: 10px; flex-wrap: wrap; }
+.apex-log-execution-selector-label {
+  width: auto;
+  height: auto;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--sfoc-color-text-secondary);
+}
+.apex-log-execution-select {
+  min-width: 280px;
+  height: 32px;
+  color: var(--sfoc-color-text);
+  background-color: var(--sfoc-color-surface);
+  border-color: var(--sfoc-color-border-strong);
+  color-scheme: light dark;
+}
+.apex-log-execution-select option { background-color: var(--sfoc-color-surface); color: var(--sfoc-color-text); }
+.apex-log-execution-status {
+  width: auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--sfoc-radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.apex-log-execution-status--ok {
+  color: var(--sfoc-color-success);
+  border-color: color-mix(in srgb, var(--sfoc-color-success) 55%, transparent);
+  background: color-mix(in srgb, var(--sfoc-color-success) 12%, transparent);
+}
+.apex-log-execution-status--fail {
+  color: var(--sfoc-color-danger);
+  border-color: color-mix(in srgb, var(--sfoc-color-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--sfoc-color-danger) 12%, transparent);
+}
+.apex-log-execution-reset,
+.apex-log-execution-failed-chip {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--sfoc-color-border-strong);
+  border-radius: var(--sfoc-radius-pill);
+  font: inherit;
+  font-size: 12px;
+  color: var(--sfoc-color-text);
+  background: var(--sfoc-color-surface);
+  cursor: pointer;
+}
+.apex-log-execution-reset:hover { border-color: var(--sfoc-color-focus); }
+.apex-log-execution-failed {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--sfoc-color-text-secondary);
+}
+.apex-log-execution-failed-chip {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sfoc-color-danger);
+  border-color: color-mix(in srgb, var(--sfoc-color-danger) 50%, transparent);
+}
+.apex-log-execution-failed-chip:hover { background: color-mix(in srgb, var(--sfoc-color-danger) 12%, transparent); }
+
+/* --- Resumen: layout -------------------------------------------------- */
+#apexLogSummaryMount { padding: 16px var(--alb-page-pad-x) 24px; }
+.apex-log-summary-layout { display: grid; gap: 14px; max-width: 1440px; }
+
+/* Veredicto */
+.apex-log-summary-hero {
+  position: relative;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0;
+  padding: 16px 52px 16px 16px;
+  border-width: 1px 1px 1px 4px;
+  border-style: solid;
+  border-radius: var(--sfoc-radius-lg);
+}
+.apex-log-summary-hero--ok {
+  background: color-mix(in srgb, var(--sfoc-color-success) 8%, var(--sfoc-color-surface));
+  border-color: color-mix(in srgb, var(--sfoc-color-success) 40%, transparent);
+  border-left-color: var(--sfoc-color-success);
+}
+.apex-log-summary-hero--error {
+  background: color-mix(in srgb, var(--sfoc-color-danger) 9%, var(--sfoc-color-surface));
+  border-color: color-mix(in srgb, var(--sfoc-color-danger) 40%, transparent);
+  border-left-color: var(--sfoc-color-danger);
+}
+.apex-log-summary-hero--warn {
+  background: color-mix(in srgb, var(--sfoc-color-warning) 9%, var(--sfoc-color-surface));
+  border-color: color-mix(in srgb, var(--sfoc-color-warning) 40%, transparent);
+  border-left-color: var(--sfoc-color-warning);
+}
+.apex-log-summary-hero-icon { width: 36px; height: 36px; font-size: 17px; }
+.apex-log-summary-hero--ok .apex-log-summary-hero-icon { color: var(--sfoc-color-success); background: color-mix(in srgb, var(--sfoc-color-success) 18%, transparent); }
+.apex-log-summary-hero--error .apex-log-summary-hero-icon { color: var(--sfoc-color-danger); background: color-mix(in srgb, var(--sfoc-color-danger) 18%, transparent); }
+.apex-log-summary-hero--warn .apex-log-summary-hero-icon { color: var(--sfoc-color-warning); background: color-mix(in srgb, var(--sfoc-color-warning) 18%, transparent); }
+.apex-log-summary-hero-body { gap: 4px; min-width: 0; }
+.apex-log-summary-hero-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sfoc-color-text-secondary);
+}
+.apex-log-summary-hero-body > strong { font-size: 17px; line-height: 1.3; color: var(--sfoc-color-text); }
+.apex-log-summary-hero-detail {
+  margin: 2px 0 0;
+  font: 12.5px/1.5 var(--sfoc-font-mono);
+  color: var(--sfoc-color-text);
+  overflow-wrap: anywhere;
+}
+.apex-log-summary-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* Botón del veredicto: texto del color de estado sobre fondo tintado (como los chips). Blanco sobre
+   el rojo claro del tema oscuro no llega a 4.5:1; así el contraste sale del propio token. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-hero .apex-log-summary-hero-cta,
+.apex-log-summary-hero .apex-log-summary-hero-cta {
+  padding: 6px 12px;
+  border: 1px solid var(--sfoc-color-danger);
+  border-radius: var(--sfoc-radius-md);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--sfoc-color-danger);
+  background: color-mix(in srgb, var(--sfoc-color-danger) 14%, var(--sfoc-color-surface));
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-hero .apex-log-summary-hero-cta:hover {
+  background: color-mix(in srgb, var(--sfoc-color-danger) 26%, var(--sfoc-color-surface));
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-hero .apex-log-summary-hero-cta--secondary,
+.apex-log-summary-hero .apex-log-summary-hero-cta--secondary {
+  color: var(--sfoc-color-text);
+  background: transparent;
+  border-color: var(--sfoc-color-border-strong);
+}
+.apex-log-summary-hero-help {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  font-weight: 700;
+}
+
+/* KPI: las tarjetas que llevan a una pestaña son botones con flecha. */
+.apex-log-summary-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.apex-log-summary-card {
+  position: relative;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md);
+  background: var(--sfoc-color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+/* Fondo explícito y con la especificidad del design system: un <button> no debe heredar
+   el fondo nativo del navegador ni el gris de la regla :where() de sfoc-design-system.css. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-card {
+  border-color: var(--sfoc-color-border);
+  background: var(--sfoc-color-surface);
+  color: var(--sfoc-color-text);
+}
+button.apex-log-summary-card { cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+html[data-sfoc-document='apex-log-viewer'] button.apex-log-summary-card:hover {
+  border-color: var(--sfoc-color-focus);
+  background: var(--sfoc-color-hover);
+}
+button.apex-log-summary-card::after {
+  content: '→';
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 12px;
+  color: var(--sfoc-color-text-disabled);
+}
+.apex-log-summary-card-label { font-size: 12px; font-weight: 500; color: var(--sfoc-color-text-secondary); }
+.apex-log-summary-card strong { font-size: 24px; font-weight: 650; line-height: 1.15; color: var(--sfoc-color-text); }
+.apex-log-summary-card strong small { font-size: 14px; font-weight: 500; color: var(--sfoc-color-text-secondary); }
+.apex-log-summary-card-hint { font-size: 11.5px; color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-card--error,
+.apex-log-summary-card--error { border-color: color-mix(in srgb, var(--sfoc-color-danger) 55%, transparent); }
+.apex-log-summary-card--error strong { color: var(--sfoc-color-danger); }
+.apex-log-summary-card--ok strong { color: var(--sfoc-color-success); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-card--warn,
+.apex-log-summary-card--warn { border-color: color-mix(in srgb, var(--sfoc-color-warning) 55%, transparent); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-card--danger,
+.apex-log-summary-card--danger { border-color: color-mix(in srgb, var(--sfoc-color-danger) 55%, transparent); }
+
+/* Paneles */
+.apex-log-summary-panels { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin: 0; }
+.apex-log-summary-panel { padding: 14px 16px; border-color: var(--sfoc-color-border); border-radius: var(--sfoc-radius-lg); }
+.apex-log-summary-panel h3 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sfoc-color-text);
+}
+.apex-log-summary-panel > h3 { margin-bottom: 10px; }
+.apex-log-summary-panel-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
+.apex-log-summary-panel-sub { font-size: 12px; color: var(--sfoc-color-text-secondary); }
+
+/* Medidores de límites: nombre | barra | valor, con % y estado debajo. */
+.apex-log-summary-limit-row {
+  grid-template-columns: minmax(110px, 140px) minmax(80px, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  margin: 0;
+  padding: 8px 6px;
+  border-radius: var(--sfoc-radius-sm);
+  font-size: 12.5px;
+}
+.apex-log-summary-limit-row[role='button'] { cursor: pointer; }
+.apex-log-summary-limit-row[role='button']:hover { background: var(--sfoc-color-hover); }
+.apex-log-summary-limit-row + .apex-log-summary-limit-row { border-top: 1px solid color-mix(in srgb, var(--sfoc-color-border) 60%, transparent); }
+.apex-log-summary-limit-key { grid-row: 1 / span 2; align-self: center; font-weight: 500; color: var(--sfoc-color-text); }
+.apex-log-summary-limit-bar {
+  grid-column: 2;
+  align-self: center;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--sfoc-color-surface-elevated);
+}
+.apex-log-summary-limit-fill { height: 100%; border-radius: 4px; }
+.apex-log-summary-limit-fill--ok { background: var(--sfoc-color-success); }
+.apex-log-summary-limit-fill--warn { background: var(--sfoc-color-warning); }
+.apex-log-summary-limit-fill--danger { background: var(--sfoc-color-danger); }
+.apex-log-summary-limit-val {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sfoc-color-text);
+}
+.apex-log-summary-limit-pct { grid-column: 2 / span 2; grid-row: 2; justify-self: end; font-size: 11px; color: var(--sfoc-color-text-secondary); }
+.apex-log-summary-limit-pct--warn { color: var(--sfoc-color-warning); }
+.apex-log-summary-limit-pct--danger { font-weight: 600; color: var(--sfoc-color-danger); }
+
+/* Ranking de lo más lento */
+.apex-log-summary-ranking { display: grid; gap: 2px; }
+.apex-log-summary-rank {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: var(--sfoc-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.apex-log-summary-rank:hover { background: var(--sfoc-color-hover); }
+.apex-log-summary-rank + .apex-log-summary-rank { border-top: 1px solid color-mix(in srgb, var(--sfoc-color-border) 60%, transparent); }
+.apex-log-summary-rank-pos {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sfoc-color-text-secondary);
+  background: var(--sfoc-color-surface-elevated);
+}
+.apex-log-summary-rank-body { display: grid; gap: 5px; min-width: 0; }
+.apex-log-summary-rank-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 12.5px/1.3 var(--sfoc-font-mono);
+  color: var(--sfoc-color-text);
+}
+.apex-log-summary-rank-calls {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--sfoc-radius-pill);
+  font: 600 10.5px/1.4 var(--sfoc-font-sans);
+  font-style: normal;
+  color: var(--sfoc-color-text-secondary);
+  background: var(--sfoc-color-surface-elevated);
+}
+.apex-log-summary-rank-bar { display: block; height: 5px; overflow: hidden; border-radius: 3px; background: var(--sfoc-color-surface-elevated); }
+.apex-log-summary-rank-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--sfoc-color-focus); }
+.apex-log-summary-rank-val {
+  display: grid;
+  justify-items: end;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sfoc-color-text);
+}
+.apex-log-summary-rank-val small { font-size: 10.5px; font-weight: 500; color: var(--sfoc-color-text-secondary); }
+
+.apex-log-summary-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--sfoc-color-warning) 45%, transparent);
+  border-radius: var(--sfoc-radius-md);
+  background: color-mix(in srgb, var(--sfoc-color-warning) 8%, transparent);
+  color: var(--sfoc-color-text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+.apex-log-summary-tip:hover { border-color: var(--sfoc-color-warning); }
+.apex-log-summary-tip strong { display: block; }
+.apex-log-summary-tip-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+  color: #111;
+  background: var(--sfoc-color-warning);
+}
+
+/* Error principal y contexto */
+.apex-log-summary-status { padding: 10px 12px; border-radius: var(--sfoc-radius-md); font-size: 12.5px; }
+.apex-log-summary-status--ok {
+  background: color-mix(in srgb, var(--sfoc-color-success) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sfoc-color-success) 35%, transparent);
+}
+.apex-log-summary-status--error {
+  background: color-mix(in srgb, var(--sfoc-color-danger) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sfoc-color-danger) 35%, transparent);
+}
+.apex-log-summary-status-heading { margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--sfoc-color-danger); }
+.apex-log-summary-status-detail { font: 12px/1.5 var(--sfoc-font-mono); color: var(--sfoc-color-text); overflow-wrap: anywhere; }
+.apex-log-summary-status-apex { display: block; margin: 4px 0; color: var(--sfoc-color-info); overflow-wrap: anywhere; }
+.apex-log-summary-link-btn { font-size: 12px; font-weight: 600; text-decoration: none; color: var(--sfoc-color-info); }
+.apex-log-summary-link-btn:hover { text-decoration: underline; }
+
+.apex-log-summary-panel--context .apex-log-summary-lead { margin: 0; padding: 0; border: 0; background: none; }
+.apex-log-summary-lead-rows { gap: 10px; }
+.apex-log-summary-lead-row { grid-template-columns: 96px minmax(0, 1fr); font-size: 12.5px; }
+.apex-log-summary-lead-k {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sfoc-color-text-secondary);
+}
+.apex-log-summary-lead-v { font-family: var(--sfoc-font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.apex-log-summary-lead-row--records { align-items: center; }
+.apex-log-summary-lead-records { margin: 0; padding: 0; border: 0; }
+.apex-log-summary-record-dd .apex-log-summary-record-pill {
+  padding: 3px 10px;
+  font-size: 12px;
+  color: var(--sfoc-color-text);
+  border-color: var(--sfoc-color-border-strong);
+}
+.apex-log-summary-record-count { color: #fff; background: var(--sfoc-color-focus); }
+.apex-log-summary-record-menu {
+  background: var(--sfoc-color-surface-elevated);
+  border-color: var(--sfoc-color-border-strong);
+  box-shadow: var(--sfoc-shadow-md);
+}
+.apex-log-summary-record-item:hover { background: var(--sfoc-color-hover); }
+
+.apex-log-summary-quicknav { display: flex; align-items: center; gap: 10px; margin: 0; padding-top: 4px; }
+.apex-log-summary-quicknav-label { font-size: 12px; color: var(--sfoc-color-text-secondary); }
+.apex-log-summary-quicknav-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--sfoc-color-border-strong);
+  border-radius: var(--sfoc-radius-pill);
+  font-size: 12px;
+  color: var(--sfoc-color-text);
+  background: var(--sfoc-color-surface);
+}
+.apex-log-summary-quicknav-btn:hover { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); }
+
+/* --- Texto: filtros con etiqueta y aviso de líneas ocultas ----------- */
+.apex-log-text-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.apex-log-text-filters-label { font-size: 12px; font-weight: 600; color: var(--sfoc-color-text-secondary); }
+.apex-log-text-filter-label { cursor: help; }
+.apex-log-text-filters-actions { display: inline-flex; gap: 6px; margin-left: auto; }
+/* Texto normal siempre: el aviso de líneas ocultas se destaca con el enlace, no con un color de
+   advertencia que en el tema claro no llega a 4.5:1 sobre este fondo. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filter-count,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filter-count--filtered { color: var(--sfoc-color-text-secondary); }
+.apex-log-text-filter-count--filtered { font-weight: 500; }
+.apex-log-text-filter-showall {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sfoc-color-info);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.apex-log-text-filter-showall:hover { text-decoration: underline; }
+
+/* --- Plataforma: una fila por regla, fallos primero ------------------- */
+.apex-log-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--sfoc-color-text-secondary);
+}
+/* El texto se mezcla con el color de texto del tema: en claro oscurece lo justo para llegar a 4.5:1
+   sobre el fondo tintado, y en oscuro apenas cambia. El borde y el icono conservan el color puro. */
+.apex-log-status-pill--pass {
+  color: color-mix(in srgb, var(--sfoc-color-success) 62%, var(--sfoc-color-text));
+  border-color: color-mix(in srgb, var(--sfoc-color-success) 50%, transparent);
+  background: color-mix(in srgb, var(--sfoc-color-success) 10%, transparent);
+}
+.apex-log-status-pill--fail {
+  color: color-mix(in srgb, var(--sfoc-color-danger) 62%, var(--sfoc-color-text));
+  border-color: color-mix(in srgb, var(--sfoc-color-danger) 50%, transparent);
+  background: color-mix(in srgb, var(--sfoc-color-danger) 10%, transparent);
+}
+.apex-log-data-table tr.apex-log-row--fail > td { background: color-mix(in srgb, var(--sfoc-color-danger) 6%, transparent); }
+
+/* --- Diálogo "Comparar con otro log" ------------------------------------ */
+.apex-log-compare-dialog { inline-size: min(760px, calc(100vw - 24px)); max-block-size: calc(100dvh - 24px); display: flex; }
+.apex-log-compare-dialog__body { display: flex; flex-direction: column; min-height: 0; width: 100%; overflow: auto; }
+.apex-log-compare-remote { grid-template-columns: auto minmax(0, 1fr); }
+.apex-log-compare-candidates { max-height: min(46vh, 430px); min-height: 0; }
+.apex-log-compare-dialog button.apex-log-compare-candidate {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; text-align: left;
+}
+.apex-log-compare-candidate__main { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.apex-log-compare-candidate__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apex-log-compare-candidate__details { font-size: 12px; }
+.apex-log-compare-candidate__side { display: grid; justify-items: end; gap: 4px; flex: 0 0 auto; }
+.apex-log-compare-candidate__numbers { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--sfoc-color-text-secondary); }
+.apex-log-compare-dialog .apex-log-compare-org-trigger {
+  /* El selector heredaba un degradado gris/verde propio: se alinea con el resto de controles. */
+  background-image: var(--apex-log-compare-chevron) !important;
+  background-color: var(--sfoc-color-surface) !important;
+  border-color: var(--sfoc-color-border-strong) !important;
+  color: var(--sfoc-color-text) !important;
+  box-shadow: none;
+}
+.apex-log-compare-dialog .apex-log-compare-org-trigger.is-connected { border-color: var(--sfoc-color-success) !important; color: var(--sfoc-color-text) !important; }
+.apex-log-compare-dialog .apex-log-compare-org-popup { background: var(--sfoc-color-surface-elevated); border-color: var(--sfoc-color-border-strong); }
+.apex-log-compare-dialog .apex-log-compare-org-row { color: var(--sfoc-color-text) !important; }
+.apex-log-compare-dialog .apex-log-compare-org-row:hover,
+.apex-log-compare-dialog .apex-log-compare-org-row.is-selected { background: var(--sfoc-color-hover) !important; }
+.apex-log-compare-dialog .apex-log-compare-org-row.is-connected { color: var(--sfoc-color-success) !important; }
+.apex-log-compare-dialog .apex-log-compare-org-row.is-disconnected { color: var(--sfoc-color-danger) !important; }
+@media (max-width: 560px) {
+  .apex-log-compare-remote { grid-template-columns: 1fr; }
+  .apex-log-compare-dialog button.apex-log-compare-candidate { flex-direction: column; align-items: flex-start; }
+  .apex-log-compare-candidate__side { justify-items: start; grid-auto-flow: column; align-items: center; gap: 10px; }
+  .apex-log-compare-candidate__title { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* --- Errores: tarjetas con el color de estado del tema --------------- */
+/* El título era #fda4af fijo: legible en oscuro, ilegible sobre fondo claro (contraste 1.4:1). */
+.apex-log-error-card {
+  border-color: color-mix(in srgb, var(--sfoc-color-danger) 45%, transparent);
+  background: color-mix(in srgb, var(--sfoc-color-danger) 7%, var(--sfoc-color-surface));
+}
+.apex-log-error-card-title { color: var(--sfoc-color-danger); }
+.apex-log-error-card-head .apex-log-summary-link-btn { color: var(--sfoc-color-info); }
+
+/* --- Comparación: A y B se distinguen siempre y se apilan si no caben ---- */
+.apex-log-comparison { padding: 14px var(--alb-page-pad-x) 24px; max-width: 1680px; margin-inline: auto; }
+.apex-log-comparison__summary > article { box-shadow: none; }
+.apex-log-comparison__execution-context { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.apex-log-comparison__execution-card:first-child { border-top: 3px solid var(--sfoc-color-focus); }
+.apex-log-comparison__execution-card:last-child { border-top: 3px solid #a78bfa; }
+.apex-log-comparison__execution-card > span:not(.apex-log-comparison__environment) {
+  grid-template-columns: minmax(84px, max-content) minmax(0, 1fr);
+}
+/* Un identificador no se parte a mitad: si no cabe, la línea hace scroll en lugar de romperse. */
+.apex-log-comparison__execution-card > span:not(.apex-log-comparison__environment) {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.apex-log-comparison__execution-card > span:not(.apex-log-comparison__environment) > :last-child {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+  font-family: var(--sfoc-font-mono);
+  font-size: 12px;
+}
+.apex-log-comparison__subtabs { position: sticky; top: 0; z-index: 2; background: var(--sfoc-color-canvas); padding: 6px 0; }
+.apex-log-comparison__metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.apex-log-comparison__flow-evidence,
+.apex-log-comparison__difference-evidence { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.apex-log-comparison__text { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.apex-log-comparison__monaco { height: clamp(320px, 62vh, 760px); }
+.apex-log-comparison__difference-evidence button,
+.apex-log-comparison__flow-evidence button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- Chips de estadísticas: el tono avisa, el texto explica ------------ */
+.apex-log-panel-chip { cursor: help; }
+.apex-log-panel-chip--warn {
+  color: var(--sfoc-color-warning);
+  border-color: color-mix(in srgb, var(--sfoc-color-warning) 55%, transparent);
+  background: color-mix(in srgb, var(--sfoc-color-warning) 10%, transparent);
+}
+.apex-log-panel-chip--danger {
+  color: var(--sfoc-color-danger);
+  border-color: color-mix(in srgb, var(--sfoc-color-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--sfoc-color-danger) 10%, transparent);
+}
+
+/* --- Pestañas compuestas: una sola cabecera ---------------------------
+   Database, Network, Analysis y Platform tenían una cabecera con el nombre de la pestaña
+   (que ya está activa arriba) y otra de la subvista (SOQL, Callouts, Tree, Validations…) con
+   su propio "?". Se deja la de la subvista, que es la que explica lo que se está viendo. */
+#apexLogDatabaseMount > .apex-log-panel-heading,
+#apexLogNetworkMount > .apex-log-panel-heading,
+#apexLogAnalysisMount > .apex-log-panel-heading,
+#apexLogPlatformMount > .apex-log-panel-heading { display: none; }
+.apex-log-view-switcher { margin-top: 4px; }
+
+/* --- Comparación: cada contador explica qué cuenta ------------------- */
+.apex-log-comparison__metrics article small {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--sfoc-color-text-secondary);
+}
+.apex-log-comparison__metrics article.is-high { border-color: color-mix(in srgb, var(--sfoc-color-danger) 55%, transparent); }
+.apex-log-comparison__metrics article.is-high span { color: var(--sfoc-color-danger); }
+
+/* ==========================================================================
+   Responsive. Puntos de corte: ≤1100 (portátil estrecho), ≤800 (tablet),
+   ≤560 (móvil). Se prueba también ampliando la ventana (≥1800).
+   ========================================================================== */
+
+/* Pantallas muy anchas: el resumen se centra y no se estira hasta ser ilegible. */
+.apex-log-summary-layout { margin-inline: auto; }
+@media (min-width: 1800px) {
+  .apex-log-summary-layout { max-width: 1680px; }
+  .apex-log-summary-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+}
+
+@media (max-width: 1100px) {
+  .apex-log-viewer-identity .apex-log-chip--name,
+  .apex-log-viewer-identity .apex-log-viewer-title { max-width: min(380px, 36vw); }
+  .apex-log-viewer-actions .apex-log-viewer-download { padding: 0 10px; }
+}
+
+@media (max-width: 800px) {
+  /* Identidad y estado arriba; acciones y buscador comparten una sola fila debajo. */
+  .apex-log-viewer-toolbar-row--primary { flex-wrap: wrap; row-gap: 8px; padding-bottom: 4px; }
+  .apex-log-viewer-identity { flex: 1 1 200px; }
+  .apex-log-viewer-identity .apex-log-chip--name,
+  .apex-log-viewer-identity .apex-log-viewer-title { max-width: 100%; }
+  .apex-log-viewer-toolbar-row--primary .apex-log-viewer-toolbar-spacer { display: none; }
+  .apex-log-viewer-actions { width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .apex-log-viewer-toolbar-row--secondary { padding-top: 0; }
+  .apex-log-viewer-toolbar-row--secondary .apex-log-find-mount { max-width: none; width: 100%; }
+  .apex-log-summary-panels { grid-template-columns: 1fr; }
+  .apex-log-summary-hero { padding-right: 48px; }
+  .apex-log-summary-hero-body > strong { font-size: 16px; }
+  .apex-log-execution-select { min-width: 0; width: 100%; max-width: 100%; }
+  .apex-log-execution-selector { width: 100%; }
+}
+
+@media (max-width: 560px) {
+  :root, html[data-sfoc-document='apex-log-viewer'] { --alb-page-pad-x: 12px; }
+  /* Cabecera compacta: sin logo ni subtítulo (el id ya está en la URL y en el tooltip del título),
+     controles más bajos y buscador a una línea. Así deja sitio al contenido. */
+  html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-toolbar .sfoc-viewer-brand-logo,
+  .apex-log-viewer-identity .apex-log-viewer-title { display: none; }
+  /* Back + título en la misma línea; el estado (chips) baja a la siguiente con las acciones. */
+  .apex-log-viewer-identity { flex: 1 1 0; min-width: 0; }
+  .apex-log-viewer-meta { order: 3; flex: 1 1 100%; }
+  .apex-log-viewer-actions { order: 4; }
+  .apex-log-viewer-identity .apex-log-viewer-name[hidden] + .apex-log-viewer-title { display: block; }
+  .apex-log-viewer-toolbar-row { padding-top: 6px; padding-bottom: 6px; gap: 8px; }
+  .apex-log-viewer-toolbar-row--primary { row-gap: 6px; }
+  .apex-log-viewer-back { padding: 4px 10px; min-height: 32px; }
+  .apex-log-viewer-actions .apex-log-viewer-download { min-height: 32px; font-size: 12.5px; }
+  .apex-log-viewer-toolbar-row--secondary { padding-bottom: 8px; }
+  .apex-log-viewer-toolbar .apex-log-find-input { min-height: 34px; }
+  .apex-log-viewer-identity .apex-log-chip--name { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
+  .apex-log-viewer-meta { flex-wrap: wrap; }
+  .apex-log-viewer-actions .apex-log-viewer-download { flex: 1 1 auto; justify-content: center; }
+  .apex-log-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .apex-log-summary-card strong { font-size: 21px; }
+  .apex-log-summary-limit-row { grid-template-columns: minmax(84px, 110px) minmax(60px, 1fr) auto; column-gap: 8px; }
+  .apex-log-summary-rank { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; }
+  .apex-log-summary-lead-row { grid-template-columns: 1fr; gap: 2px; }
+  .apex-log-summary-panel { padding: 12px; }
+  .apex-log-text-filters-actions { margin-left: 0; width: 100%; }
+}
+
+/* Barra de pestañas: se desliza y deja ver que hay más a los lados. */
+.apex-log-tabs-scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-snap-type: x proximity;
+  mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+}
+.apex-log-tabs-scroll::-webkit-scrollbar { display: none; }
+.apex-log-tab-group, .apex-log-tab { scroll-snap-align: start; }
+@media (min-width: 1100px) {
+  /* Con espacio de sobra no hace falta difuminar los bordes. */
+  .apex-log-tabs-scroll { mask-image: none; -webkit-mask-image: none; }
+}

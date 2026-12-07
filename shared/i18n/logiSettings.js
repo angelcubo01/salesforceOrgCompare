@@ -4,6 +4,10 @@
  * Reuses the settings.logi.* keys already defined in logiUi.js / i18n.js.
  */
 export const logiSettingsEs = {
+  'settings.logi.clearHistory': 'Borrar historial de chats',
+  'settings.logi.clearHistoryPrompt': 'Se borrarán todos los chats guardados en este perfil, incluidos los fijados. Esta acción no se puede deshacer.',
+  'settings.logi.historyCleared': 'Historial de chats borrado.',
+  'settings.logi.clearHistoryFailed': 'No se ha podido borrar el historial. Inténtalo de nuevo.',
   'settings.logi.modesTitle': 'Cómo quieres usar Logi',
   'settings.logi.saveLanguage': 'Guardar idioma',
   'settings.logi.badge.free': 'Gratis',
@@ -36,6 +40,10 @@ export const logiSettingsEs = {
 };
 
 export const logiSettingsEn = {
+  'settings.logi.clearHistory': 'Clear chat history',
+  'settings.logi.clearHistoryPrompt': 'This deletes every chat saved in this profile, including pinned chats. This cannot be undone.',
+  'settings.logi.historyCleared': 'Chat history cleared.',
+  'settings.logi.clearHistoryFailed': 'Could not clear chat history. Try again.',
   'settings.logi.modesTitle': 'How do you want to use Logi',
   'settings.logi.saveLanguage': 'Save language',
   'settings.logi.badge.free': 'Free',

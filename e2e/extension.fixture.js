@@ -14,6 +14,9 @@ export const test = base.extend({
       args: [
         `--disable-extensions-except=${extensionPath}`,
         `--load-extension=${extensionPath}`,
+        // The extension's service worker can send telemetry before a page route
+        // or storage setup runs. Block production PostHog at browser startup.
+        '--host-resolver-rules=MAP eu.i.posthog.com ~NOTFOUND, MAP eu.posthog.com ~NOTFOUND',
         '--disable-features=DisableLoadExtensionCommandLineSwitch',
         '--no-first-run',
         '--disable-default-apps'

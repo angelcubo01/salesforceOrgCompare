@@ -21,6 +21,36 @@ export function highlightPanelRow(root, line) {
 }
 
 /**
+ * Una región con scroll debe poder enfocarse con el teclado (WCAG 2.1.1 / axe
+ * `scrollable-region-focusable`); si no, quien no usa ratón no puede ver el resto de la tabla.
+ * Se marca solo la que realmente desborda, y se vuelve a evaluar al cambiar el ancho.
+ * @param {HTMLElement | null} root
+ * @param {string} label nombre accesible de la región
+ */
+export function makeScrollRegionsFocusable(root, label) {
+  if (!root) return;
+  const apply = () => {
+    for (const wrap of root.querySelectorAll('.apex-log-table-wrap')) {
+      const scrolls = wrap.scrollWidth > wrap.clientWidth + 1 || wrap.scrollHeight > wrap.clientHeight + 1;
+      if (scrolls) {
+        wrap.setAttribute('tabindex', '0');
+        wrap.setAttribute('role', 'region');
+        if (!wrap.hasAttribute('aria-label')) wrap.setAttribute('aria-label', label);
+      } else if (wrap.getAttribute('role') === 'region' && wrap.getAttribute('aria-label') === label) {
+        wrap.removeAttribute('tabindex');
+        wrap.removeAttribute('role');
+        wrap.removeAttribute('aria-label');
+      }
+    }
+  };
+  apply();
+  if (typeof ResizeObserver !== 'undefined' && !root.__scrollRegionObserver) {
+    root.__scrollRegionObserver = new ResizeObserver(() => apply());
+    root.__scrollRegionObserver.observe(root);
+  }
+}
+
+/**
  * @param {HTMLElement[]} rows
  * @param {(line: number) => void} onJump
  */
@@ -103,7 +133,8 @@ export function mountSegmentControl(container, active, options, onSelect) {
 export function renderSummaryChips(el, chips) {
   if (!el) return;
   el.innerHTML = chips
-    .map((c) => `<span class="apex-log-panel-chip" title="${escapeHtml(c.label)}">${escapeHtml(c.label)}: <strong>${escapeHtml(c.value)}</strong></span>`)
+    .filter(Boolean)
+    .map((c) => `<span class="apex-log-panel-chip${c.tone ? ` apex-log-panel-chip--${c.tone}` : ''}" title="${escapeHtml(c.hint || c.label)}">${escapeHtml(c.label)}: <strong>${escapeHtml(c.value)}</strong></span>`)
     .join('');
 }
 

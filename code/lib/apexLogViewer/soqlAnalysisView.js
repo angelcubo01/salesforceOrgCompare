@@ -48,6 +48,8 @@ export function renderSoqlView(mount, parsed, onJump, t) {
   const duplicates = parsed?.soqlDuplicates || [];
   const governor = parsed?.soqlGovernor || {};
   const peakMax = governor.peakMax ?? parsed?.limitPeak?.SOQL?.max;
+  // Límite por transacción: el pico de LIMIT_USAGE es el valor que Salesforce aplica.
+  const peakUsed = governor.peakUsed ?? parsed?.limitPeak?.SOQL?.used;
   const dupeCtrl = createPreviewController(APEX_LOG_PREVIEW.soqlDuplicates);
 
   mount.innerHTML = `
@@ -148,18 +150,26 @@ export function renderSoqlView(mount, parsed, onJump, t) {
     const totalRows = countedList.reduce((s, r) => s + (r.rows || 0), 0);
     const totalMs = countedList.reduce((s, r) => s + (r.durationMs || 0), 0);
     const withAggs = countedList.filter((r) => (r.aggregations || 0) > 0).length;
-    const countedLabel = peakMax
-      ? `${countedList.length} / ${peakMax}`
+    // Pico por transacción frente al límite (100/200). Si no hay LIMIT_USAGE, no se inventa un pico.
+    const countedLabel = peakMax && peakUsed != null
+      ? `${peakUsed} / ${peakMax}`
       : String(countedList.length);
+    const peakPct = peakMax && peakUsed != null ? Math.round((peakUsed / peakMax) * 100) : 0;
+    const total = countedList.length + exemptList.length;
     renderSummaryChips(summary, [
-      { label: t('apexLogViewer.summary.soqlCounted'), value: countedLabel },
-      { label: t('apexLogViewer.summary.soqlExempt'), value: String(exemptList.length) },
-      { label: t('apexLogViewer.summary.soqlTotal'), value: String(countedList.length + exemptList.length) },
+      // 1) El número que importa: lo que Salesforce limita, en una transacción.
+      { label: t('apexLogViewer.soql.chipPeak'), value: countedLabel, hint: t('apexLogViewer.soql.chipPeakHint'), tone: peakPct >= 80 ? 'danger' : peakPct >= 50 ? 'warn' : '' },
+      // 2) Cuántas consultas hay en todo el log. Solo si aporta: si coincide con el pico es lo mismo.
+      countedList.length !== peakUsed
+        ? { label: t('apexLogViewer.soql.chipCounted'), value: String(countedList.length), hint: t('apexLogViewer.soql.chipCountedHint') }
+        : null,
+      { label: t('apexLogViewer.soql.chipExempt'), value: String(exemptList.length), hint: t('apexLogViewer.soql.chipExemptHint') },
+      { label: t('apexLogViewer.soql.chipTotal'), value: String(total), hint: t('apexLogViewer.soql.chipTotalHint') },
       { label: t('apexLogViewer.summary.rows'), value: String(totalRows) },
       { label: t('apexLogViewer.summary.totalDuration'), value: formatMs(totalMs) },
       { label: t('apexLogViewer.summary.avgDuration'), value: formatMs(avgDurationMs(totalMs, countedList.length)) },
-      { label: t('apexLogViewer.summary.aggregations'), value: String(withAggs) },
-      { label: t('apexLogViewer.summary.duplicateGroups'), value: String(duplicates.length) }
+      withAggs ? { label: t('apexLogViewer.summary.aggregations'), value: String(withAggs) } : null,
+      duplicates.length ? { label: t('apexLogViewer.summary.duplicateGroups'), value: String(duplicates.length), tone: 'warn', hint: t('apexLogViewer.soql.chipDuplicatesHint') } : null
     ]);
   }
 
@@ -172,7 +182,9 @@ export function renderSoqlView(mount, parsed, onJump, t) {
     }
     if (!countedPreview) {
       countedPreview = mountPreviewTable(tbody, countedWrap, list, APEX_LOG_PREVIEW.tableRows, {
-        rowHtmlFn: (r) => `<tr data-line="${r.line}" tabindex="0" role="button">
+        // Sin role="button": la fila contiene el botón "Copiar" y un control interactivo no puede
+        // anidarse en otro (WCAG 4.1.2). Sigue siendo navegable: tabindex + clic/Enter en la fila.
+        rowHtmlFn: (r) => `<tr data-line="${r.line}" tabindex="0">
           <td>${r.line}</td>
           <td>${escapeHtml(formatMs(r.durationMs || 0))}</td>
           <td>${r.rows ?? 0}</td>
@@ -202,7 +214,7 @@ export function renderSoqlView(mount, parsed, onJump, t) {
       exemptPreview = mountPreviewTable(exemptTbody, exemptWrap, list, APEX_LOG_PREVIEW.tableRows, {
         rowHtmlFn: (r) => {
           const reasonKey = `apexLogViewer.soql.exemptReason.${r.exemptReason || 'exemptOther'}`;
-          return `<tr data-line="${r.line}" tabindex="0" role="button">
+          return `<tr data-line="${r.line}" tabindex="0">
           <td>${r.line}</td>
           <td>${escapeHtml(formatMs(r.durationMs || 0))}</td>
           <td>${r.rows ?? 0}</td>

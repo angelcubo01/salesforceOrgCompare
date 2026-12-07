@@ -165,6 +165,11 @@ export async function resolveLogiExecution(config, userSettings, opts = {}) {
   };
 }
 
+/** Quotas follow the resolved transport, including an effective Free fallback. */
+export function isFreeLogiExecution(execution) {
+  return execution?.kind !== 'provider' && execution?.transport !== 'byok';
+}
+
 /**
  * Executes one completion for a resolved execution, applying capability
  * handling and bounded retries. Never retries user cancellations, timeouts,

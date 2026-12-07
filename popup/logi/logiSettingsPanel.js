@@ -620,6 +620,29 @@ export function mountLogiSettingsPanel(translateFn) {
   const section = document.getElementById('settingsLogi');
   section?.addEventListener('change', () => { section.dataset.touched = '1'; }, { once: true });
   void refreshLogiSettingsPanel();
+  const clearHistory = document.getElementById('settingsLogiClearHistory');
+  const confirmation = document.getElementById('settingsLogiClearHistoryConfirm');
+  const accept = document.getElementById('settingsLogiClearHistoryAccept');
+  const cancel = document.getElementById('settingsLogiClearHistoryCancel');
+  const historyStatus = document.getElementById('settingsLogiHistoryStatus');
+  const toggleConfirmation = (open) => {
+    if (!confirmation) return;
+    confirmation.hidden = !open;
+    clearHistory?.setAttribute('aria-expanded', String(open));
+    if (open) cancel?.focus();
+    else clearHistory?.focus();
+  };
+  clearHistory?.addEventListener('click', () => toggleConfirmation(true));
+  cancel?.addEventListener('click', () => toggleConfirmation(false));
+  accept?.addEventListener('click', async () => {
+    accept.disabled = true;
+    cancel.disabled = true;
+    const result = await send('logi:clearConversations').catch(() => null);
+    if (historyStatus) historyStatus.textContent = t(result?.ok ? 'settings.logi.historyCleared' : 'settings.logi.clearHistoryFailed');
+    accept.disabled = false;
+    cancel.disabled = false;
+    if (result?.ok) toggleConfirmation(false);
+  });
 
   document.getElementById('settingsLogiSave')?.addEventListener('click', async () => {
     const status = document.getElementById('settingsLogiStatus');

@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 import { bg } from '../core/bridge.js';
 import { t, getCurrentLang } from '../../shared/i18n.js';
 import { showToast, showToastWithSpinner, dismissSpinnerToast } from './toast.js';
@@ -312,4 +313,13 @@ export function getEnvironmentStatusLogiState() {
     if (detail) details[id] = detail;
   }
   return { rows, fetchedAt: lastFetchedAt, filter: activeFilter, details };
+}
+
+export function refreshEnvironmentForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => state.orgsList.map(({ id }) => id),
+    run: () => runLoad(),
+    read: () => getEnvironmentStatusLogiState(),
+    revision: () => lastRows
+  });
 }

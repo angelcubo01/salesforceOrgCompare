@@ -72,22 +72,33 @@ export function mountExecutionSelector(mount, parsedFull, selectedId, onSelect, 
   const statusTitle =
     tone === 'fail' ? t('apexLogViewer.execution.failed') : t('apexLogViewer.execution.passed');
 
+  const total = executions.filter((e) => e?.isTest).length || executions.length;
+  const failedCount = executions.filter((e) => e?.hasError).length;
+  // Etiqueta corta del método: "Clase.metodo()" → "metodo()". El nombre completo queda en el title.
+  const shortLabel = (label) => String(label || '').replace(/^.*\.(?=[^.]+\(\)?\s*$)/, '');
+
   mount.hidden = false;
   mount.style.display = '';
   mount.className = 'apex-log-execution-mount';
   mount.innerHTML = `<div class="apex-log-execution-bar">
     <div class="apex-log-execution-selector">
-      <label class="apex-log-execution-selector-label" for="apexLogExecutionSelect">${escapeHtml(t('apexLogViewer.execution.label'))}</label>
-      <span class="apex-log-execution-status apex-log-execution-status--${tone}" title="${escapeHtml(statusTitle)}" aria-hidden="true">${statusIcon(tone)}</span>
+      <label class="apex-log-execution-selector-label" for="apexLogExecutionSelect">${escapeHtml(t('apexLogViewer.execution.viewing'))}</label>
       <select id="apexLogExecutionSelect" class="apex-log-execution-select">
         ${options
           .map(
             (opt) =>
-              `<option value="${escapeHtml(String(opt.id))}" ${String(opt.id) === current ? 'selected' : ''}>${escapeHtml(opt.label)} (${escapeHtml(formatMs(opt.durationMs))})</option>`
+              `<option value="${escapeHtml(String(opt.id))}" ${String(opt.id) === current ? 'selected' : ''} title="${escapeHtml(opt.label)}">${opt.id === 'all' ? '' : opt.failed ? '✕ ' : '✓ '}${escapeHtml(opt.id === 'all' ? opt.label : shortLabel(opt.label))} · ${escapeHtml(formatMs(opt.durationMs))}</option>`
           )
           .join('')}
       </select>
+      <span class="apex-log-execution-status apex-log-execution-status--${tone}" title="${escapeHtml(statusTitle)}">${statusIcon(tone)} ${escapeHtml(current === 'all' ? t('apexLogViewer.execution.summary', { total, failed: failedCount }) : statusTitle)}</span>
+      ${current !== 'all' ? `<button type="button" class="apex-log-execution-reset" data-execution-reset>${escapeHtml(t('apexLogViewer.execution.showAll'))}</button>` : ''}
     </div>
+    ${failedCount ? `<div class="apex-log-execution-failed">
+      <span>${escapeHtml(t('apexLogViewer.execution.jumpFailed'))}</span>
+      ${options.filter((opt) => opt.id !== 'all' && opt.failed).slice(0, 4).map((opt) =>
+        `<button type="button" class="apex-log-execution-failed-chip" data-execution-id="${escapeHtml(String(opt.id))}" title="${escapeHtml(opt.label)}">✕ ${escapeHtml(shortLabel(opt.label))}</button>`).join('')}
+    </div>` : ''}
   </div>`;
 
   const select = mount.querySelector('#apexLogExecutionSelect');
@@ -95,6 +106,10 @@ export function mountExecutionSelector(mount, parsedFull, selectedId, onSelect, 
     const val = select.value;
     onSelect(val === 'all' ? 'all' : Number(val));
   });
+  mount.querySelector('[data-execution-reset]')?.addEventListener('click', () => onSelect('all'));
+  mount.querySelectorAll('[data-execution-id]').forEach((btn) => btn.addEventListener('click', () => {
+    onSelect(Number(btn.getAttribute('data-execution-id')));
+  }));
 }
 
 /**

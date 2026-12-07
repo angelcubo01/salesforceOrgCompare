@@ -1635,8 +1635,24 @@ async function runOrgQueryStream({ run, side, nav, renderer, orgId, variant, que
   setResultLoadingState(side, nav, false);
 }
 
-async function runExecute() {
+export async function runQueryExplorerForLogi({ canProceed }) {
+  const result = await runExecute({ canProceed });
+  if (!result?.ok) return result || { ok: false, reason: 'QUERY_NOT_READY' };
+  const { results } = getQueryExplorerLogiState();
+  return { ok: true, results };
+}
+
+export function getQueryExplorerLogiTarget() {
+  return {
+    orgIds: [state.leftOrgId, ...(state.queryExplorerCompareMode ? [state.rightOrgId] : [])],
+    query: getQueryExplorerQueryText(),
+    variant: variantFromControls()
+  };
+}
+
+async function runExecute({ canProceed } = {}) {
   if (activeQueryRun) {
+    if (canProceed) return { ok: false, reason: 'ALREADY_RUNNING' };
     await cancelActiveQueryRun();
     return;
   }
@@ -1644,6 +1660,7 @@ async function runExecute() {
   syncToolingSoslRule();
   const variant = variantFromControls();
   const q = getQueryExplorerQueryText();
+  const selection = getQueryExplorerLogiTarget();
   const status = document.getElementById('queryExplorerStatus');
   if (!variant) {
     if (status) status.textContent = t('queryExplorer.soslRequiresRest');
@@ -1668,6 +1685,12 @@ async function runExecute() {
     return;
   }
 
+  if (canProceed) {
+    if (!/^(?:SELECT|FIND)\b/i.test(q.trim())) return { ok: false, reason: 'READ_ONLY_QUERY_REQUIRED' };
+    if (!(await canProceed(selection.orgIds)) || activeQueryRun || JSON.stringify(selection) !== JSON.stringify(getQueryExplorerLogiTarget())) {
+      return { ok: false, reason: 'PERMISSION_OR_CONTEXT_CHANGED' };
+    }
+  }
   if (status) status.textContent = '';
   scrollQueryExplorerContentToTop();
   lastLogiRun = {
@@ -1721,6 +1744,7 @@ async function runExecute() {
     }
     if (!isCurrentQueryRun(run)) return;
     if (status) status.textContent = '';
+    return { ok: true };
   } catch (e) {
     if (!isCurrentQueryRun(run)) return;
     if (lastLogiRun) {
@@ -1732,6 +1756,7 @@ async function runExecute() {
     reportQueryExplorerError(e);
     clearResultLoadingStates(true);
     renderQueryResultState('error', String(e?.message || e));
+    return { ok: false, reason: lastLogiRun?.error?.code || 'QUERY_FAILED', detail: lastLogiRun?.error?.message };
   } finally {
     if (activeQueryRun === run) {
       activeQueryRun = null;

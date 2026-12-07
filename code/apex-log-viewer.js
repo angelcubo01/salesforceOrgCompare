@@ -16,7 +16,7 @@ import { renderSummaryView } from './lib/apexLogViewer/summaryView.js';
 import { renderErrorsView, highlightErrorsPanelRow } from './lib/apexLogViewer/errorsView.js';
 import { mountTextFilterBar, getTextFilterApi } from './lib/apexLogViewer/textFilterBar.js';
 import { ensurePanelSectionHeading } from './lib/apexLogViewer/panelSectionHeading.js';
-import { highlightPanelRow } from './lib/apexLogViewer/analysisTableUtils.js';
+import { highlightPanelRow, makeScrollRegionsFocusable } from './lib/apexLogViewer/analysisTableUtils.js';
 import { escapeHtml } from '../shared/htmlEscape.js';
 import { renderStandaloneViewerState } from '../shared/standaloneViewerState.js';
 import { renderDatabaseView } from './lib/apexLogViewer/databaseView.js';
@@ -116,22 +116,21 @@ const LOG_USER_ICON_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill=
 
 function renderToolbarMeta(metaEl, parsed) {
   if (!metaEl || !parsed) return null;
-  const chips = [
-    `<span class="apex-log-chip">${t('apexLogViewer.meta.size')}: ${formatLogSize(parsed.meta.sizeBytes)}</span>`,
-    `<span class="apex-log-chip">${t('apexLogViewer.meta.duration')}: ${formatMs(parsed.meta.durationMs)}</span>`
-  ];
-  const warningCount = (parsed.issues || []).filter((issue) => issue.type !== 'error').length;
-  if (warningCount > 0) {
-    chips.push(
-      `<span class="apex-log-chip apex-log-chip--warning">${t('apexLogViewer.meta.warnings')}: ${warningCount}</span>`
-    );
-  }
   const firstError = getFirstErrorIssue(parsed.issues);
-  if (firstError) {
-    chips.push(
-      `<button type="button" class="apex-log-chip apex-log-chip--error" id="apexLogErrorChip" data-line="${firstError.line}">${t('apexLogViewer.meta.logWithErrors')}</button>`
-    );
-  }
+  const errorCount = (parsed.issues || []).filter((issue) => issue.type === 'error').length;
+  const warningCount = (parsed.issues || []).filter((issue) => issue.type !== 'error').length;
+  // Estado primero (lo que más importa), luego duración y tamaño como datos secundarios.
+  const status = firstError
+    ? `<button type="button" class="apex-log-chip apex-log-chip--error" id="apexLogErrorChip" data-line="${firstError.line}" title="${escapeHtml(t('apexLogViewer.summary.viewFirstError'))}">✕ ${escapeHtml(t('apexLogViewer.meta.errorsCount', { count: errorCount }))}</button>`
+    : `<span class="apex-log-chip apex-log-chip--ok">✓ ${escapeHtml(t('apexLogViewer.meta.noErrors'))}</span>`;
+  const chips = [
+    status,
+    warningCount > 0
+      ? `<span class="apex-log-chip apex-log-chip--warning">! ${escapeHtml(t('apexLogViewer.meta.warnings'))}: ${warningCount}</span>`
+      : '',
+    `<span class="apex-log-chip apex-log-chip--plain" title="${escapeHtml(t('apexLogViewer.meta.duration'))}">⏱ ${formatMs(parsed.meta.durationMs)}</span>`,
+    `<span class="apex-log-chip apex-log-chip--plain" title="${escapeHtml(t('apexLogViewer.meta.size'))}">${formatLogSize(parsed.meta.sizeBytes)}</span>`
+  ].filter(Boolean);
   metaEl.innerHTML = chips.join('');
   metaEl.hidden = false;
   return firstError;
@@ -430,9 +429,19 @@ async function main() {
   if (compareBtn) compareBtn.hidden = false;
 
   void mountLogiAdvisor({
+    openOnMount: new URLSearchParams(location.search).get('logi') === '1',
     getParsed: () => getScopedParsed(),
     getRawContent: () => content,
     getComparisonContext: () => comparisonState ? buildComparisonLogiContext(comparisonState.comparison, comparisonState.a, comparisonState.b) : null,
+    getScopeOrgIds: () => [viewerContext.orgId, comparisonState?.b?.orgId],
+    focusTab: (name) => {
+      const desired = String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const matches = APEX_LOG_TABS.filter(({ id }) => (id !== 'comparison' || comparisonState) &&
+        [id, tabLabel(id)].some((value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() === desired));
+      if (matches.length !== 1) return false;
+      onTabSelect(matches[0].id);
+      return true;
+    },
     payload: {
       ...(payload || {}),
       surfaceId: 'logi.apex-log-viewer',
@@ -802,6 +811,13 @@ async function main() {
     renderTab(activeTabId, true);
   }
 
+  /** Tras pintar una pestaña, las tablas que desbordan pasan a ser enfocables con teclado. */
+  function markScrollRegions(tabId) {
+    const panel = document.getElementById(`apexLogPanel-${tabId}`);
+    if (!panel) return;
+    requestAnimationFrame(() => makeScrollRegionsFocusable(panel, t('apexLogViewer.a11y.scrollableTable')));
+  }
+
   function renderTab(tabId, force = false) {
     const parsed = getScopedParsed();
     if (!parsed) return;
@@ -874,6 +890,7 @@ async function main() {
       default:
         break;
     }
+    markScrollRegions(tabId);
   }
 
   function onTabSelect(tabId) {
@@ -957,10 +974,22 @@ async function main() {
     downloadTextFile(body, name);
   });
 
-  async function loadComparisonCandidates(orgId, limit) {
-    const res = await bg({ type: 'apexViewer:comparisonCandidates', orgIds: orgId ? [orgId] : [], limit });
+  async function loadComparisonCandidates({ orgId, cursor = '', entryKey = '', excludeLogId = '' }) {
+    const res = await bg({
+      type: 'apexViewer:comparisonCandidates',
+      orgIds: orgId ? [orgId] : [],
+      cursor,
+      entryKey,
+      excludeLogId,
+      pageSize: 25
+    });
     if (!res?.ok) throw new Error(res?.error || 'No se pudieron cargar los logs');
-    return { items: res.candidates || [], hasMore: Boolean(res.hasMore) };
+    return {
+      items: res.candidates || [],
+      scanned: Number(res.scanned) || 0,
+      nextCursor: res.nextCursor || '',
+      hasMore: Boolean(res.hasMore)
+    };
   }
 
   async function selectComparisonLog() {
@@ -968,12 +997,17 @@ async function main() {
       bg({ type: 'listSavedOrgs' }),
       bg({ type: 'auth:getStatuses' }).catch(() => null)
     ]);
+    const comparisonEntry = getComparisonEntry(content, parsedFull);
     openComparisonSelector({
       t,
-      loadCandidates: loadComparisonCandidates,
+      loadCandidates: (args) => loadComparisonCandidates({
+        ...args,
+        entryKey: comparisonEntry?.key || '',
+        excludeLogId: viewerContext.logId || payload.logId || ''
+      }),
       orgs: (saved?.orgs || []).map((org) => ({ ...org, authStatus: auth?.statuses?.[org.id] || 'expired' })),
       initialOrgId: viewerContext.orgId,
-      comparisonEntry: getComparisonEntry(content, parsedFull),
+      comparisonEntry,
       onPick: async (candidate) => {
         if (!parsedFull) return { accepted: false, reason: 'notReady' };
         let raw = candidate.content;

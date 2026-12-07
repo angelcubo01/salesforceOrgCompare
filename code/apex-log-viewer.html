@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="./apex-log-viewer.css" />
     <link rel="stylesheet" href="./lib/logi/logiAdvisorModal.css" />
     <link rel="stylesheet" href="../shared/sfoc-design-system.css" />
+    <link rel="stylesheet" href="./apex-log-viewer-redesign.css" />
   </head>
   <body>
     <header class="apex-log-viewer-toolbar">
@@ -18,45 +19,49 @@
           Volver
         </button>
         <img class="sfoc-viewer-brand-logo" src="../icons/icon-32.png" width="32" height="32" alt="" aria-hidden="true" />
-        <span id="apexLogViewerTitle" class="apex-log-viewer-title"></span>
+        <div class="apex-log-viewer-identity">
+          <span id="apexLogViewerName" class="apex-log-viewer-name" hidden></span>
+          <span id="apexLogViewerTitle" class="apex-log-viewer-title"></span>
+        </div>
         <span id="apexLogViewerMeta" class="apex-log-viewer-meta" hidden></span>
-        <span id="apexLogViewerName" class="apex-log-viewer-name" hidden></span>
         <span id="apexLogExecutionBadge" class="apex-log-viewer-meta" hidden></span>
         <span id="apexLogViewerParsing" class="apex-log-viewer-parsing" hidden></span>
+        <span class="apex-log-viewer-toolbar-spacer" aria-hidden="true"></span>
+        <div class="apex-log-viewer-actions">
+          <button
+            type="button"
+            id="logiAdvisorBtn"
+            class="apex-log-viewer-download logi-advisor-btn"
+            hidden
+          >
+            Logi
+          </button>
+          <button
+            type="button"
+            id="apexLogCompareBtn"
+            class="apex-log-viewer-download apex-log-viewer-action--primary"
+            data-i18n="apexLogViewer.compare.button"
+            hidden
+          >Comparar con otro log</button>
+          <button
+            type="button"
+            id="apexLogViewerDownload"
+            class="apex-log-viewer-download apex-log-viewer-action--secondary"
+            data-i18n="apexLogViewer.download"
+            hidden
+          >
+            Descargar
+          </button>
+          <span
+            id="apexLogViewerUser"
+            class="apex-log-viewer-user ph-no-capture"
+            hidden
+            role="img"
+          ></span>
+        </div>
       </div>
       <div class="apex-log-viewer-toolbar-row apex-log-viewer-toolbar-row--secondary">
         <div id="apexLogFindMount" class="apex-log-find-mount"></div>
-        <span class="apex-log-viewer-toolbar-spacer" aria-hidden="true"></span>
-        <button
-          type="button"
-          id="logiAdvisorBtn"
-          class="apex-log-viewer-download logi-advisor-btn"
-          hidden
-        >
-          Logi
-        </button>
-        <button
-          type="button"
-          id="apexLogViewerDownload"
-          class="apex-log-viewer-download"
-          data-i18n="apexLogViewer.download"
-          hidden
-        >
-          Descargar
-        </button>
-        <button
-          type="button"
-          id="apexLogCompareBtn"
-          class="apex-log-viewer-download"
-          data-i18n="apexLogViewer.compare.button"
-          hidden
-        >Comparar con otro log</button>
-        <span
-          id="apexLogViewerUser"
-          class="apex-log-viewer-user ph-no-capture"
-          hidden
-          role="img"
-        ></span>
       </div>
     </header>
     <nav id="apexLogTabs" class="apex-log-tabs" role="tablist" data-i18n-aria-label="apexLogViewer.tabListAria"></nav>

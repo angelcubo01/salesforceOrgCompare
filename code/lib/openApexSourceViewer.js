@@ -1,3 +1,4 @@
+import { openViewerPage } from './openViewerPage.js';
 import { bg } from '../core/bridge.js';
 import { apexViewerIdbPut } from './apexViewerIdb.js';
 import { randomStagingId } from '../../shared/randomId.js';
@@ -92,22 +93,14 @@ export async function openApexSourceViewerWithPayload(title, content, viewerOpts
 
   const staged = await bg({ type: 'apexViewer:stage', ...stagePayload });
   if (staged.ok && staged.id) {
-    window.open(
-      chrome.runtime.getURL(buildApexSourceViewerPath('staged', staged.id, { ...viewerOpts, initialLine }, sourceIdentity)),
-      '_blank'
-    );
-    return true;
+    return await openViewerPage(buildApexSourceViewerPath('staged', staged.id, { ...viewerOpts, initialLine }, sourceIdentity), viewerOpts);
   }
 
   const storageKey = randomStagingId('sfoc_asv_');
   const storagePayload = { title, content, ...stagePayload };
   try {
     await chrome.storage.local.set({ [storageKey]: storagePayload });
-    window.open(
-      chrome.runtime.getURL(buildApexSourceViewerPath('k', storageKey, { ...viewerOpts, initialLine }, sourceIdentity)),
-      '_blank'
-    );
-    return true;
+    return await openViewerPage(buildApexSourceViewerPath('k', storageKey, { ...viewerOpts, initialLine }, sourceIdentity), viewerOpts);
   } catch {
     /* fallback */
   }
@@ -115,11 +108,7 @@ export async function openApexSourceViewerWithPayload(title, content, viewerOpts
   try {
     const idbId = randomStagingId('idb_');
     await apexViewerIdbPut(idbId, storagePayload);
-    window.open(
-      chrome.runtime.getURL(buildApexSourceViewerPath('idb', idbId, { ...viewerOpts, initialLine }, sourceIdentity)),
-      '_blank'
-    );
-    return true;
+    return await openViewerPage(buildApexSourceViewerPath('idb', idbId, { ...viewerOpts, initialLine }, sourceIdentity), viewerOpts);
   } catch {
     return false;
   }

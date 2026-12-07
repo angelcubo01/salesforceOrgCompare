@@ -34,3 +34,8 @@ export function cancelLogiRequest(requestId) {
   activeRequests.delete(requestId);
   return true;
 }
+
+export function cancelAllLogiRequests() {
+  for (const controller of activeRequests.values()) controller.abort();
+  activeRequests.clear();
+}

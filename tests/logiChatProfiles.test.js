@@ -27,7 +27,7 @@ describe('Logi contextual chat profiles', () => {
   it('only exposes dynamic tools for the active surface and gates local apply', () => {
     const profile = getLogiChatProfile('logi.anonymous-apex', 'en');
     const inspectOnly = buildLogiSurfaceToolDefinitions(profile, { canApply: false });
-    expect(inspectOnly.map((tool) => tool.function.name)).toEqual(['inspect_active_tool', 'inspect_related_diagnostic', 'open_product_tool', 'request_current_execution']);
+    expect(inspectOnly.map((tool) => tool.function.name)).toEqual(['inspect_active_tool', 'inspect_related_diagnostic', 'request_current_execution']);
     const withApply = buildLogiSurfaceToolDefinitions(profile, { canApply: true });
     expect(withApply.map((tool) => tool.function.name)).toContain('apply_active_tool_change');
     expect(withApply.find((tool) => tool.function.name === 'apply_active_tool_change').function.parameters.properties.action_id.enum).toContain('edit_current_buffer');

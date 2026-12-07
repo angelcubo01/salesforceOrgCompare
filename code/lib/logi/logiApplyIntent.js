@@ -4,7 +4,7 @@ export function isLogiEditRequested(text) {
   if (/\b(?:como|how to|how do i|how can i)\s+(?:(?:puedo|se|i)\s+)?(?:aplic\w*|peg\w*|edit\w*|modific\w*|gener\w*|cre\w*|escrib\w*|apply|paste|edit|modify|generate|create|write)\b/.test(value)) return false;
   if (/\b(?:no|never|don't|do not|sin)\s+(?:lo\s+|me\s+)?(?:apliqu\w*|peg\w*|insert\w*|edit\w*|modifi\w*|reempl\w*|cambi\w*|gener\w*|cre\w*|escrib\w*|apply|paste|insert|edit|modify|replace|change|generate|create|write)\b/.test(value)) return false;
   if (/\b(?:informe|reporte|documento|grafico|diagrama|imagen|report|document|chart|diagram|image|pdf|csv)\b/.test(value) && !/\b(?:editor|codigo|script|clase|archivo|componente|consulta|buffer|code|class|file|component|query)\b/.test(value)) return false;
-  return /\b(?:aplica(?:r|lo)?|pega(?:r|lo)?|inserta(?:r|lo)?|edita(?:r|lo)?|corrige|corregir|modifica(?:r|lo)?|crea(?:r|lo)?|genera(?:r|lo)?|escribe|escribir|prepara(?:r|lo)?|reemplaza(?:r|lo)?|apply|paste|insert|edit|fix|modify|create|generate|write|replace|draft)\b/.test(value);
+  return /\b(?:aplica(?:r|lo)?|pega(?:r|lo)?|inserta(?:r|lo)?|edita(?:r|lo)?|corrige|corregir|modifica(?:r|lo)?|crea(?:r|lo)?|genera(?:r|lo)?|escribe|escribir|prepara(?:r|lo)?|reemplaza(?:r|lo)?|haz(?:me)?|redacta|construye|apply|paste|insert|edit|fix|modify|create|generate|write|replace|draft|build|make)\b/.test(value);
 }
 
 /** A short follow-up can authorize a local edit only against the immediately preceding assistant answer. */

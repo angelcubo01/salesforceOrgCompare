@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { isLogiExecutionRequested, isLogiComparisonRequested, logiExecutionGrantKey, logiExecutionRisk, logiRiskGrantKey } from '../code/lib/logi/logiExecutionPolicy.js';
+import { isLogiExecutionRequested, isLogiComparisonRequested, isLogiOperationRequested, logiExecutionGrantKey, logiExecutionRisk, logiRiskGrantKey, readLogiApexTestRequest } from '../code/lib/logi/logiExecutionPolicy.js';
 import { isSandboxAutoActionAllowed } from '../shared/sandboxActionPolicy.js';
+import { LOGI_OPERATIONS } from '../shared/logi/logiOperations.js';
 
 describe('Logi execution authorization', () => {
+  it('distinguishes selected, named and all-local Apex tests without routing to another runner', () => {
+    const request = (content) => ({ role: 'user', content });
+    expect(readLogiApexTestRequest(request('¿Logi, puedes pasar los tests de InvoiceTest.factura y BillingTest?')))
+      .toEqual({ kind: 'named', names: ['invoicetest.factura', 'billingtest'] });
+    expect(readLogiApexTestRequest(request('Run InvoiceServiceTest'))).toEqual({ kind: 'named', names: ['invoiceservicetest'] });
+    expect(readLogiApexTestRequest(request('Run tests for InvoiceServiceTest and tell me if they pass'))).toEqual({ kind: 'named', names: ['invoiceservicetest'] });
+    expect(readLogiApexTestRequest(request('Ejecuta los tests y dime el resultado'))).toEqual({ kind: 'selected' });
+    expect(readLogiApexTestRequest(request('Run all local Apex tests'))).toEqual({ kind: 'allLocal' });
+    expect(readLogiApexTestRequest(request('No pases los tests de InvoiceTest'))).toBeNull();
+    expect(readLogiApexTestRequest(request('Explica cómo ejecutar los tests'))).toBeNull();
+    expect(isLogiOperationRequested(request('Run the Apex tests'), LOGI_OPERATIONS.run_apex)).toBe(false);
+    expect(isLogiOperationRequested(request('Run the Apex tests'), LOGI_OPERATIONS.run_query)).toBe(false);
+    expect(isLogiOperationRequested(request('Envía la solicitud de REST y dime si ha funcionado'), LOGI_OPERATIONS.send_rest_write)).toBe(true);
+  });
   it.each(['ejecuta el código', 'puedes lanzar los tests', 'run the selected tests'])('requires an explicit execution request: %s', (content) => {
     expect(isLogiExecutionRequested({ role: 'user', content })).toBe(true);
   });
@@ -11,6 +26,20 @@ describe('Logi execution authorization', () => {
   });
   it('does not trust generated suggestions as authorization', () => {
     expect(isLogiExecutionRequested({ content: 'run tests', inputKind: 'contextual_action' })).toBe(false);
+  });
+  it('distinguishes a compound script request from advice, negation, and a quoted command', () => {
+    const request = (content) => isLogiExecutionRequested({ role: 'user', content });
+    expect(request('Crea un script Apex, lánzalo e interpreta el resultado')).toBe(true);
+    expect(request('Create an Apex script and then run it')).toBe(true);
+    expect(request('Crea un script Apex sin ejecutarlo')).toBe(false);
+    expect(request('If you think it is safe, run it')).toBe(false);
+    expect(request('Explain `run` in the logs')).toBe(false);
+  });
+  it('does not treat a normal delete request as authorization to purge the record', () => {
+    const request = { role: 'user', content: 'Borra este registro' };
+    expect(isLogiOperationRequested(request, LOGI_OPERATIONS.delete_record)).toBe(true);
+    expect(isLogiOperationRequested(request, LOGI_OPERATIONS.purge_record)).toBe(false);
+    expect(isLogiOperationRequested({ ...request, content: 'Explica cómo borrar el registro' }, LOGI_OPERATIONS.delete_record)).toBe(false);
   });
   it('separates permissions by org, surface and session', () => {
     const ctx = { surface: { id: 'logi.apex-tests' }, payload: { orgId: 'org-a' } };

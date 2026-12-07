@@ -26,7 +26,7 @@ import {
 import { isLogiAvailable, isLogiEntryVisible, isLogiSurfaceAvailable, onLogiGateChange } from '../../shared/logi/logiGate.js';
 import { pickActiveSurface } from './logiSurfaceLogic.js';
 import {
-  openChatFor
+  buildLogiChatContext
 } from './logiSurfaceRuntime.js';
 import { registerWave1Surfaces } from './logiSurfaces/wave1.js';
 import { registerWave2Surfaces } from './logiSurfaces/wave2.js';
@@ -96,14 +96,16 @@ async function mountActiveSurface() {
   if (!surface) { activeSurfaceId = ''; return; }
   if (!(await isLogiSurfaceAvailable(surface.id))) { activeSurfaceId = ''; return; }
   if (token !== renderToken) return; // a newer navigation superseded this one
-  const changed = activeSurfaceId !== surface.id;
   activeSurfaceId = surface.id;
   const openModal = document.querySelector('.logi-advisor-modal:not([hidden])');
+  if (openModal?._logiNavigatingForOperation) return;
   const currentOrg = String(surface.getOrgId?.() || '');
   const modalOrg = String(openModal?._ctx?.payload?.orgId || '');
-  if ((changed || currentOrg !== modalOrg) && openModal) {
-    const context = surface.id === HOME_SURFACE_ID ? surface.getContext() : {};
-    await openChatFor(surface, '', context);
+  const modalSurfaceId = openModal?._ctx?.surface?.id;
+  if (openModal && (modalSurfaceId !== surface.id || currentOrg !== modalOrg)) {
+    const { updateLogiAdvisorContext } = await import('../lib/logi/logiAdvisorModal.js');
+    if (token !== renderToken) return;
+    await updateLogiAdvisorContext(buildLogiChatContext(surface, '', surface.id === HOME_SURFACE_ID ? surface.getContext() : {}));
   }
 }
 
@@ -122,11 +124,9 @@ async function openGlobalChat() {
     });
     return;
   }
-  // The chat opens with the ACTIVE tool's structured context (never the page text).
-  const firstAction = surface.actionIds[0];
-  let context = null;
-  try { context = await surface.getContext({ actionId: firstAction }); } catch { context = null; }
-  if (resolveActiveSurface()?.id === surface.id) await openChatFor(surface, firstAction, context || {});
+  if (resolveActiveSurface()?.id === surface.id) {
+    await openLogiAdvisor(buildLogiChatContext(surface, surface.actionIds[0], {}));
+  }
 }
 
 /**
@@ -212,6 +212,7 @@ export async function setupLogiSurfaceEntrypoints() {
     try { register({ registerLogiSurface }); } catch (error) { console.warn('[logi] surface registration failed', error); }
   }
   registerLogiSurface(HOME_SURFACE);
+  if (new URLSearchParams(location.search).get('logi') === '1') void openGlobalChat();
   installShortcut();
   document.addEventListener('sfoc:navigationchange', scheduleSync);
   document.addEventListener('sfoc:artifact-ui-applied', scheduleSync);

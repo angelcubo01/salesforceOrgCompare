@@ -41,7 +41,8 @@
  * @property {(result: LogiInsight | { markdown: string }, ctx: { actionId: string }) => void} [onApply]
  *           Handles `kind:'apply'` next steps (e.g. fill the editor). MUST NOT write to the org.
  * @property {() => boolean | Promise<boolean>} [onUndo] Reverts the last local editor apply.
- * @property {() => string | null} [getOrgId] Org the context belongs to (isolates chat sessions per org).
+ * @property {() => string | null} [getOrgId] Primary org for permissions and current context.
+ * @property {() => Array<string | null>} [getScopeOrgIds] Organizations represented in the active tool's context.
  *
  * Runtime API handed to wave registration code (code/ui/logiSurfaces/waveN.js):
  *   registerLogiSurface(def: LogiSurfaceDefinition): void

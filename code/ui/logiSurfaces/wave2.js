@@ -211,7 +211,8 @@ export function createWave2SurfaceDefinitions() {
       if (!context || typeof context !== 'object') throw noContext();
       return context;
     },
-    getOrgId: leftOrgId
+    getOrgId: leftOrgId,
+    ...(spec.id !== 'logi.permission-access' ? { getScopeOrgIds: () => [state.leftOrgId, state.rightOrgId] } : {})
   }));
 }
 

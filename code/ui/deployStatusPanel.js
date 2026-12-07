@@ -1,4 +1,6 @@
+import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
+import { confirmPanelOperation } from './panelOperationConfirmation.js';
 import { bg } from '../core/bridge.js';
 import { t, getCurrentLang } from '../../shared/i18n.js';
 import { decodeHtmlEntities } from '../../shared/htmlEntities.js';
@@ -14,7 +16,7 @@ import { randomStagingId } from '../../shared/randomId.js';
 import { showToast } from './toast.js';
 import { handleToolError } from '../../shared/reportToolError.js';
 import { getReturnContext, returnToQuickEditEditor } from '../lib/quickEditDeployContext.js';
-import { confirmSfocOrgAction, mountSfocOverlay, unmountSfocOverlay } from './sfocModal.js';
+import { mountSfocOverlay, unmountSfocOverlay } from './sfocModal.js';
 import { openApexSourceViewerWithPayload } from '../lib/openApexSourceViewer.js';
 import { formatDateTimeForDisplay } from '../../shared/salesforceTime.js';
 
@@ -707,6 +709,21 @@ function openDeployDetail(asyncId) {
 /** Abre la vista detalle de un deploy (p. ej. desde Quick Edit). */
 export function openDeployStatusDetail(asyncId) {
   openDeployDetail(asyncId);
+}
+
+export async function openDeploymentForLogi(target, canProceed) {
+  const known = [lastPollData?.active, lastPollData?.detail?.row,
+    ...(Array.isArray(lastPollData?.failedRows) ? lastPollData.failedRows : []),
+    ...(Array.isArray(lastPollData?.succeededRows) ? lastPollData.succeededRows : [])];
+  const asyncId = target || selectedAsyncId || lastPollData?.active?.asyncId;
+  const orgId = state.leftOrgId;
+  if (!asyncId || !await canProceed() || orgId !== state.leftOrgId) return { ok: false, reason: 'SELECT_DEPLOYMENT' };
+  if (!known.some((row) => row?.asyncId === asyncId) && !/^[a-zA-Z0-9]{15,18}$/.test(asyncId)) return { ok: false, reason: 'SELECT_DEPLOYMENT' };
+  const detail = await bg({ type: 'deployStatus:detail', orgId, asyncId });
+  if (!detail?.ok) return { ok: false, reason: detail?.reason || 'DEPLOYMENT_NOT_FOUND' };
+  if (!await canProceed() || orgId !== state.leftOrgId) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  openDeployStatusDetail(asyncId);
+  return { ok: true, opened: true, jobId: asyncId, salesforceStatus: detail.detail?.row?.status || detail.detail?.soap?.status };
 }
 
 function closeDeployDetail() {
@@ -1843,24 +1860,28 @@ async function tickDeployStatus(opts = {}) {
   }
 }
 
-async function handleCancelDeploy(asyncId) {
+async function handleCancelDeploy(asyncId, options = {}) {
   if (!asyncId || cancelInFlight) return;
-  if (!await confirmSfocOrgAction({
-    orgId: state.leftOrgId,
+  const orgId = state.leftOrgId;
+  const selection = selectedAsyncId;
+  const reason = await confirmPanelOperation(options, {
+    orgId,
     description: t('deployStatus.cancelConfirm', { id: asyncId }),
     confirmLabel: t('modal.action.cancelDeployment'),
     risk: 'write'
-  })) return;
+  }, () => orgId === state.leftOrgId && selection === selectedAsyncId && !cancelInFlight);
+  if (reason) return { ok: false, reason };
 
   cancelInFlight = true;
   updateCancelButton({ asyncId, status: 'InProgress' }, { status: 'InProgress' });
   try {
     const res = await bg({
       type: 'deployStatus:cancel',
-      orgId: state.leftOrgId,
+      orgId,
       asyncId
     });
     if (!res?.ok) {
+      if (options.canProceed) return { ok: false, reason: res?.reason || 'CANCEL_DEPLOYMENT_FAILED' };
       window.alert(res?.error || t('deployStatus.cancelError'));
       return;
     }
@@ -1869,12 +1890,22 @@ async function handleCancelDeploy(asyncId) {
     }
     await tickDeployStatus();
     updateDeployStatusPollingState();
+    return { ok: true, status: 'queued', orgId, jobId: asyncId, cancelRequested: true };
   } catch (e) {
     void handleToolError(e, { artifact_type: 'DeployStatus', phase: 'cancel' });
   } finally {
     cancelInFlight = false;
     if (lastPollData?.detail) updateCancelButton(lastPollData.detail.row, lastPollData.detail.soap);
   }
+}
+
+export async function cancelSelectedDeploymentForLogi(options) {
+  if (!selectedAsyncId) return { ok: false, reason: 'SELECT_DEPLOYMENT' };
+  return await handleCancelDeploy(selectedAsyncId, options) || { ok: false, reason: 'CANCEL_DEPLOYMENT_FAILED' };
+}
+
+export function getDeploymentLogiTarget() {
+  return { orgId: state.leftOrgId, jobId: selectedAsyncId };
 }
 
 export async function refreshDeployStatusPanel() {
@@ -2100,4 +2131,13 @@ export function getDeployStatusLogiState() {
     viewMode,
     deploy: { row, soap: soap || {}, slowTests: collectSlowTests(soap?.runTestResult).slice(0, 10) }
   };
+}
+
+export function refreshDeployStatusForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [state.leftOrgId],
+    run: () => tickDeployStatus({ showLoading: true }),
+    read: () => getDeployStatusLogiState(),
+    revision: () => lastPollData
+  });
 }

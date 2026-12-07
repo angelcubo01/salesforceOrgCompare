@@ -420,14 +420,14 @@ async function runLoad() {
       void handleToolResponseFailure(res, { artifact_type: 'ApexCoverageCompare', phase: 'fetch' });
       if (status) status.textContent = msg;
       showToast(msg, 'error');
-      return;
+      return { ok: false, reason: res?.reason || 'COMPARISON_FAILED' };
     }
     lastMerged = mergeCoverage(res.leftRows || [], res.rightRows || []);
     if (!lastMerged.length) {
       if (status) status.textContent = t('coverageCompare.empty');
       const mount = document.getElementById('apexCoverageCompareTableMount');
       if (mount) mount.innerHTML = '';
-      return;
+      return { ok: true, rows: [] };
     }
     const leftL = getCompactOrgLabel(state.leftOrgId);
     const rightL = getCompactOrgLabel(state.rightOrgId);
@@ -435,9 +435,19 @@ async function runLoad() {
     if (status) {
       status.textContent = t('coverageCompare.rowsLoaded', { n: String(lastMerged.length) });
     }
+    return { ok: true, ...getApexCoverageCompareLogiState() };
   } finally {
     dismissSpinnerToast();
   }
+}
+
+export async function compareCoverageForLogi({ canProceed }) {
+  const { leftOrgId, rightOrgId } = state;
+  if (!leftOrgId || !rightOrgId) return { ok: false, reason: 'SELECT_TWO_ORGS' };
+  if (!await canProceed([leftOrgId, rightOrgId]) || leftOrgId !== state.leftOrgId || rightOrgId !== state.rightOrgId) {
+    return { ok: false, reason: 'CONTEXT_CHANGED' };
+  }
+  return runLoad();
 }
 
 export async function refreshApexCoverageComparePanel() {

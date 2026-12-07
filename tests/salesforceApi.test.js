@@ -22,8 +22,50 @@ import {
   fetchSourceListOnly,
   probeApiVersion,
   getSalesforceServerTime,
-  resolveApexLogsInWindowLimit
+  resolveApexLogsInWindowLimit,
+  queryApexLogsInWindow
 } from '../shared/salesforceApi.js';
+
+describe('queryApexLogsInWindow ordering and cursor', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function soqlFor(opts, untilIso = '') {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ done: true, records: [] }), {
+      status: 200, headers: { 'Content-Type': 'application/json' }
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    await queryApexLogsInWindow('https://example.my.salesforce.com', 'sid', '66.0', '2026-12-01T00:00:00.000Z', untilIso, opts);
+    return new URL(String(fetchMock.mock.calls[0][0])).searchParams.get('q') || '';
+  }
+
+  it('keeps ascending order by default for existing callers', async () => {
+    const soql = await soqlFor({ limit: 25 });
+    expect(soql).toContain('ORDER BY StartTime ASC LIMIT 25');
+  });
+
+  it('orders newest first when requested', async () => {
+    const soql = await soqlFor({ limit: 25, newestFirst: true });
+    expect(soql).toContain('ORDER BY StartTime DESC LIMIT 25');
+  });
+
+  it('uses an exclusive upper bound as a page cursor', async () => {
+    const soql = await soqlFor({ limit: 25, newestFirst: true, untilExclusive: true }, '2026-12-03T10:00:00.000Z');
+    expect(soql).toContain('StartTime < 2026-12-03T10:00:00.000+0000');
+    expect(soql).not.toContain('StartTime <=');
+  });
+
+  it('keeps an inclusive upper bound by default', async () => {
+    const soql = await soqlFor({ limit: 25 }, '2026-12-03T10:00:00.000Z');
+    expect(soql).toContain('StartTime <= 2026-12-03T10:00:00.000+0000');
+  });
+
+  it('filters by operation when given', async () => {
+    const soql = await soqlFor({ limit: 25, newestFirst: true, operationEquals: '/aura' });
+    expect(soql).toContain("Operation = '/aura'");
+  });
+});
 
 describe('parseApexTestMethodNames', () => {
   it('detecta @IsTest y testMethod', () => {

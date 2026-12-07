@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
@@ -6,6 +7,7 @@ import {
   resolveDesiredPermissions
 } from '../../shared/permissionAccessCore.js';
 import { guardToolAction } from './featureControlsUi.js';
+import { confirmPanelOperation } from './panelOperationConfirmation.js';
 import { confirmSfocOrgAction } from './sfocModal.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 
@@ -638,27 +640,29 @@ function renderSummary(summary) {
   if (element) element.textContent = summary ? t('permissionAccess.summary', summary) : '';
 }
 
-async function applyOperations(operations, retry = false) {
+async function applyOperations(operations, retry = false, options = {}) {
   if (!state.leftOrgId || !operations.length || guardToolAction('deploy')) return;
+  const orgId = state.leftOrgId;
   if (!retry) {
     const changeCount = lastResults.reduce((total, item) => total + Object.keys(item.changes || {}).length, 0);
     if (!changeCount) { status(t('permissionAccess.noPendingChanges')); return; }
-    const confirmed = await confirmSfocOrgAction({
-      orgId: state.leftOrgId,
+    const queueSnapshot = JSON.stringify([...queue.entries()]);
+    const reason = await confirmPanelOperation({ confirmAction: confirmSfocOrgAction, ...options }, {
+      orgId,
       title: t('permissionAccess.confirmTitle'),
       description: t('permissionAccess.confirmDescription', { count: changeCount }),
       confirmLabel: t('permissionAccess.confirmApply'),
       risk: 'write',
       variant: 'destructive'
-    });
-    if (!confirmed) return;
+    }, () => orgId === state.leftOrgId && queueSnapshot === JSON.stringify([...queue.entries()]));
+    if (reason) return { ok: false, reason };
   }
   const apply = byId('permissionAccessApplyBtn');
   const retryButton = byId('permissionAccessRetryBtn');
   if (apply) apply.disabled = true;
   if (retryButton) retryButton.disabled = true;
   status(t('permissionAccess.applying', { count: operations.length }));
-  const response = await bg({ type: 'permissionAccess:applyBatch', orgId: state.leftOrgId, operations });
+  const response = await bg({ type: 'permissionAccess:applyBatch', orgId, operations });
   if (!response.ok) {
     status(response.error || t(`permissionAccess.error.${response.reason || 'generic'}`), 'error');
   } else {
@@ -671,14 +675,31 @@ async function applyOperations(operations, retry = false) {
     status(failed.length ? t('permissionAccess.completedWithErrors', { count: failed.length }) : '', failed.length ? 'warning' : '');
   }
   if (retryButton) retryButton.disabled = false;
+  return response.ok
+    ? { ok: !response.summary?.failed, status: 'completed', summary: response.summary, results: response.results?.slice(0, 25).map(({ status, changes, error }) => ({ status, changes, error })) }
+    : { ok: false, reason: response.reason || 'PERMISSION_CHANGE_FAILED' };
 }
 
-async function applyQueue() {
+export async function applyPermissionQueueForLogi(options) {
+  const orgId = state.leftOrgId;
+  if (!queue.size) return { ok: false, reason: 'NO_PENDING_CHANGES' };
+  if (!await options.canProceed([orgId])) return { ok: false, reason: 'PERMISSION_OR_CONTEXT_CHANGED' };
+  return await applyQueue(options) || { ok: false, reason: 'PERMISSION_CHANGES_NOT_READY' };
+}
+
+export function getPermissionAccessLogiTarget() {
+  return { orgId: state.leftOrgId, resource: selectedResource, queue: [...queue.values()] };
+}
+
+async function applyQueue(options) {
+  const orgId = state.leftOrgId;
+  const queueSnapshot = JSON.stringify([...queue.entries()]);
   const preview = await previewQueue();
+  if (state.leftOrgId !== orgId || queueSnapshot !== JSON.stringify([...queue.entries()])) return { ok: false, reason: 'CONTEXT_CHANGED' };
   const operations = preview
     .filter((item) => item.status === 'pending')
     .map(({ operationId, target, resource, desired }) => ({ operationId, target, resource, desired }));
-  await applyOperations(operations);
+  return applyOperations(operations, false, options);
 }
 
 async function retryFailed() {
@@ -804,4 +825,13 @@ export function getPermissionAccessLogiState() {
     matrix = { total: matrixRows.length, withAccess: holders.length, holders };
   }
   return { resource: selectedResource ? { ...selectedResource } : null, operations, matrix };
+}
+
+export function loadPermissionAccessForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [state.leftOrgId],
+    run: () => loadMatrix(),
+    read: () => getPermissionAccessLogiState(),
+    revision: () => matrixRows
+  });
 }

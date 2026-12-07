@@ -26,6 +26,7 @@ import { getApexTestsLogiState } from '../apexTestsHubRuns.js';
 import { getOrgLimitsLogiState } from '../orgLimitsPanel.js';
 import { getEnvironmentStatusLogiState } from '../environmentStatusPanel.js';
 import { getDebugLogBrowserLogiState, openDebugLogFromLogi } from '../debugLogBrowserPanel.js';
+import { focusAnonymousApexTabForLogi } from '../anonymousApexPanel.js';
 import {
   buildWave1Context,
   cleanQueryPayload,
@@ -151,6 +152,7 @@ const SPECS = [
     actionIds: ['nl_to_soql', 'explain_query_error', 'interpret_results', 'explain_org_diff'],
     mount: '#queryExplorerPanel .org-limits-head-controls',
     getContext: queryExplorerContext,
+    getScopeOrgIds: () => [state.leftOrgId, state.queryExplorerCompareMode ? state.rightOrgId : null],
     onApply: applyToQueryExplorer,
     getOrgId: leftOrgId
   },
@@ -164,7 +166,12 @@ const SPECS = [
     getContext: ({ actionId }) => context('logi.anonymous-apex', actionId, getAnonymousApexLogiState()),
     onApply: applyToAnonymousApex,
     onUndo: undoAnonymousApexLogiCode,
-    getApplyTarget: () => { const st = getAnonymousApexLogiState(); return { orgId: st.orgId, tabId: st.tabId, editorCode: st.editorCode }; },
+    getScopeOrgIds: () => [state.leftOrgId, state.anonymousApexCompareMode ? state.rightOrgId : null],
+    focusTab: focusAnonymousApexTabForLogi,
+    getApplyTarget: () => {
+      const { orgId, tabId, editorCode, rightOrgId } = getAnonymousApexLogiState();
+      return { orgId, tabId, editorCode, rightOrgId };
+    },
     getOrgId: leftOrgId
   },
   {
@@ -185,6 +192,7 @@ const SPECS = [
     actionIds: ['explain_test_failure', 'group_failures', 'suggest_tests'],
     mount: '#apexTestsPanel .apex-tests-hub-header-actions',
     getContext: apexTestsContext,
+    getScopeOrgIds: () => [state.leftOrgId, state.rightOrgId],
     getOrgId: leftOrgId
   },
   {
@@ -203,6 +211,7 @@ const SPECS = [
       }
       return context('logi.org-limits', actionId, st);
     },
+    getScopeOrgIds: () => [state.leftOrgId, state.orgLimitsCompareMode ? state.rightOrgId : null],
     getOrgId: leftOrgId
   },
   {
@@ -213,6 +222,7 @@ const SPECS = [
     actionIds: ['explain_incident_impact'],
     mount: '#environmentStatusPanel .env-status-head-controls',
     getContext: ({ actionId }) => context('logi.environment-status', actionId, getEnvironmentStatusLogiState()),
+    getScopeOrgIds: () => state.orgsList.map(({ id }) => id),
     // Trust data spans every saved org, so the chat session is not tied to one org.
     getOrgId: () => null
   },
@@ -242,6 +252,8 @@ export function buildWave1SurfaceDefinitions() {
       getContext: spec.getContext,
       ...(spec.onApply ? { onApply: spec.onApply } : {}),
       ...(spec.onUndo ? { onUndo: spec.onUndo } : {}),
+      ...(spec.focusTab ? { focusTab: spec.focusTab } : {}),
+      ...(spec.getScopeOrgIds ? { getScopeOrgIds: spec.getScopeOrgIds } : {}),
       ...(spec.getApplyTarget ? { getApplyTarget: spec.getApplyTarget } : {}),
       getOrgId: spec.getOrgId
     })

@@ -10,7 +10,8 @@ import { MonacoWorkbench, compositeDocumentId } from '../editor/monacoWorkbench.
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import { t } from '../../shared/i18n.js';
 import { showToast } from './toast.js';
-import { confirmSfocOrgAction, confirmSfocToolAction } from './sfocModal.js';
+import { confirmSfocToolAction } from './sfocModal.js';
+import { confirmPanelOperation } from './panelOperationConfirmation.js';
 import { handleToolError, handleToolResponseFailure } from '../../shared/reportToolError.js';
 import { guardToolAction } from './featureControlsUi.js';
 import { getCodeEditorPersistenceEnabled } from '../../shared/extensionSettings.js';
@@ -1273,8 +1274,17 @@ function collectBundleFilesForDeploy() {
   });
 }
 
-async function deployBundle(checkOnly = false) {
+export async function deployLightningForLogi(checkOnly, options) {
+  return await deployBundle(checkOnly, options) || { ok: false, reason: 'DEPLOYMENT_NOT_READY' };
+}
+
+export function getLightningLogiDeployTarget() {
+  return { orgId: getDeployTargetOrgId(), tabId: getActiveTab()?.id, files: bundleState ? collectBundleFilesForDeploy() : [] };
+}
+
+async function deployBundle(checkOnly = false, options = {}) {
   if (guardToolAction(checkOnly ? 'quick_edit_save' : 'deploy')) return;
+  if (isDeploying) return { ok: false, reason: 'ALREADY_RUNNING' };
   if (!bundleState || bundleState.files.size === 0) {
     showToast(t('quickEdit.nothingToDeploy'), 'warn');
     return;
@@ -1290,7 +1300,7 @@ async function deployBundle(checkOnly = false) {
 
   if (!checkOnly && !isOrgSandbox(deployOrgId)) {
     showToast(t('quickEdit.productionBlocked'), 'error');
-    return;
+    return { ok: false, reason: 'PRODUCTION_DEPLOY_DISABLED' };
   }
 
   const files = collectBundleFilesForDeploy();
@@ -1298,13 +1308,21 @@ async function deployBundle(checkOnly = false) {
     showToast(t('lightningQuickEdit.emptyFileWarning'), 'warn');
   }
 
-  if (!checkOnly && !await confirmSfocOrgAction({
+  const selectedTab = getActiveTab();
+  const selectedBundle = bundleState.bundleName;
+  const same = () => !isDeploying && getActiveTab() === selectedTab && bundleState?.bundleName === selectedBundle &&
+    getDeployTargetOrgId() === deployOrgId && JSON.stringify(files) === JSON.stringify(collectBundleFilesForDeploy()) &&
+    (checkOnly || isOrgSandbox(deployOrgId));
+  if (!checkOnly || options.canProceed) {
+    const reason = await confirmPanelOperation(options, {
     orgId: deployOrgId,
     description: t('modal.confirmMetadataDeploy', { component: bundleState.bundleName }),
     confirmLabel: t('modal.action.deploy'),
     risk: 'write',
     variant: 'standard'
-  })) return;
+    }, same);
+    if (reason) return { ok: false, reason };
+  }
 
   persistActiveEditorContent();
   syncActiveTabFromBundleState();
@@ -1338,13 +1356,15 @@ async function deployBundle(checkOnly = false) {
       setDeployStatus(startedMsg, 'success');
       showToast(startedMsg, 'info');
       void logUsage(actionType, true);
-      await navigateToDeployStatus(res.asyncId);
+      if (!options.canProceed) await navigateToDeployStatus(res.asyncId);
+      return { ok: true, status: 'queued', jobId: res.asyncId, orgId: deployOrgId };
     } else {
       let errorMsg = res?.errorMessage || t('quickEdit.deployError');
       if (res?.reason === 'NO_SID') errorMsg = t('toast.noSession');
       setDeployStatus(errorMsg, 'error');
       showToast(errorMsg, 'error');
       void logUsage(actionType, false, errorMsg);
+      return { ok: false, reason: res?.reason || 'DEPLOYMENT_FAILED', detail: errorMsg };
     }
   } catch (e) {
     void handleToolError(e, { artifact_type: 'LightningQuickEdit', phase: checkOnly ? 'validate' : 'deploy' });

@@ -282,7 +282,7 @@ async function loadCompare(leftRecordId, rightRecordId, pushBreadcrumb) {
         ).filter((r) => r.isDiff).length
       })
     );
-    return;
+    return { ok: true, ...getRecordCompareLogiState() };
   }
 
   const toastId = showToastWithSpinner(t('recordCompare.loading'));
@@ -318,7 +318,7 @@ async function loadCompare(leftRecordId, rightRecordId, pushBreadcrumb) {
       } else {
         setStatus(res?.error || t('recordCompare.loadError'), true);
       }
-      return;
+      return { ok: false, reason: res?.reason || 'COMPARISON_FAILED' };
     }
 
     const payload = {
@@ -359,6 +359,7 @@ async function loadCompare(leftRecordId, rightRecordId, pushBreadcrumb) {
         diffCount: rows.filter((r) => r.isDiff).length
       })
     );
+    return { ok: true, ...getRecordCompareLogiState() };
   } catch (e) {
     void handleToolError(e, { artifact_type: 'RecordCompare', phase: 'compare' });
     dismissSpinnerToast(toastId);
@@ -623,4 +624,19 @@ export function getRecordCompareLogiState() {
       /** @type {import('../../shared/recordCompareCore.js').RecordCompareFieldMeta[]} */ (currentCompare.fieldMeta)
     )
   };
+}
+
+export async function compareRecordsForLogi({ canProceed }) {
+  const { leftId, rightId } = getFilterElements();
+  const { leftOrgId, rightOrgId } = getEffectiveOrgIds();
+  const left = leftId?.value?.trim();
+  const right = rightId?.value?.trim();
+  if (!isValidSalesforceRecordId(left) || !isValidSalesforceRecordId(right)) return { ok: false, reason: 'SELECT_RECORDS' };
+  if (!await canProceed([...new Set([leftOrgId, rightOrgId].filter(Boolean))]) ||
+      left !== leftId?.value?.trim() || right !== rightId?.value?.trim() ||
+      JSON.stringify({ leftOrgId, rightOrgId }) !== JSON.stringify(getEffectiveOrgIds())) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  breadcrumbStack = [];
+  compareCache.clear();
+  const result = await loadCompare(left, right, true);
+  return result || { ok: false, reason: 'COMPARISON_FAILED' };
 }

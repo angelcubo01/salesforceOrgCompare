@@ -218,17 +218,18 @@ async function fetchDeployCoverageSource(org, sid, className) {
   };
 }
 
-async function fetchApexSourceForViewer(org, sid, { sourceId, sourceName, sourceType }) {
+async function fetchApexSourceForViewer(org, sid, { sourceId, sourceName, sourceType, uniqueMatch }) {
   if (sourceType !== 'ApexTrigger') {
     const source = await fetchApexClassSource(org, sid, {
       ...(sourceId ? { classId: sourceId } : {}),
-      ...(sourceName ? { className: sourceName } : {})
+      ...(sourceName ? { className: sourceName } : {}),
+      uniqueMatch
     });
     return source ? { ...source, type: 'ApexClass' } : null;
   }
   const field = sourceId ? 'Id' : 'Name';
   const value = escapeSoqlLiteral(sourceId || sourceName);
-  const soql = `SELECT Id, Name, Body, LastModifiedDate FROM ApexTrigger WHERE ${field} = '${value}' LIMIT 1`;
+  const soql = `SELECT Id, Name, Body, LastModifiedDate FROM ApexTrigger WHERE ${field} = '${value}' LIMIT ${!sourceId && uniqueMatch ? 2 : 1}`;
   let rows = [];
   try {
     rows = (await restQuery(org.instanceUrl, sid, org.apiVersion, soql)) || [];
@@ -242,6 +243,7 @@ async function fetchApexSourceForViewer(org, sid, { sourceId, sourceName, source
       rows = [];
     }
   }
+  if (!sourceId && uniqueMatch && rows.length > 1) return { ambiguous: true };
   const row = rows[0];
   if (!String(row?.Body || '').trim()) return null;
   return {
@@ -393,14 +395,18 @@ async function enrichApexLogRowsWithExecutionContext(instanceUrl, sid, apiVersio
       let meta = resolveApexLogExecutionContext('', row);
       const shouldFetchBody = item.index < bodyFetchLimit && !!logId;
       if (shouldFetchBody) {
-        const cacheKey = `${String(instanceUrl)}|${logId}`;
-        const cached = apexLogContextCache.get(cacheKey);
+        // Una lectura parcial (bodyMaxBytes) no debe sustituir a la completa en la caché compartida.
+        const partial = Number(opts.bodyMaxBytes) > 0;
+        const cacheKey = `${String(instanceUrl)}|${logId}${partial ? `|${Number(opts.bodyMaxBytes)}` : ''}`;
+        // Una lectura completa previa también vale para la parcial (es igual o más precisa).
+        const cached = apexLogContextCache.get(cacheKey) ||
+          (partial ? apexLogContextCache.get(`${String(instanceUrl)}|${logId}`) : undefined);
         if (cached) {
           meta = mergeApexLogExecutionContext(cached, meta);
         } else {
           try {
             const body = await fetchApexLogBody(instanceUrl, sid, apiVersion, logId, {
-              maxBytes: 196_608
+              maxBytes: Number(opts.bodyMaxBytes) > 0 ? Number(opts.bodyMaxBytes) : 196_608
             });
             const parsed = resolveApexLogExecutionContext(body, row);
             apexLogContextCache.set(cacheKey, parsed);
@@ -453,6 +459,8 @@ import { featureControlBlockedResponse } from './featureControlsGuard.js';
 import {
   handleLogiAdvisorBootstrap,
   handleLogiAdvisorChat,
+  handleLogiAdvisorChatTitle,
+  handleLogiAdvisorCompactHistory,
   handleLogiAdvisorSummarize,
   handleLogiAdvisorCancel,
   handleLogiAdvisorCheckUsageLimits,
@@ -463,6 +471,8 @@ import {
   handleLogiAdvisorGetModelPricing,
   isReadOnlySalesforceQuery
 } from './logi/apexLogAiAdvisor.js';
+import { cancelAllLogiRequests } from './logi/logiAdvisorRequests.js';
+import { deleteAllLogiConversations } from '../shared/logi/logiAdvisorSession.js';
 import { slimQueryRecords } from '../shared/logi/apexLogAiContext.js';
 import { assertLogiEntitlement } from '../shared/logi/logiEntitlement.js';
 import { replyLogiFailure } from './logi/logiHandlerReply.js';
@@ -1692,7 +1702,15 @@ export function installMessageHandlers() {
             try {
               /** LIKE en servidor: evita paginar miles de ApexClass (Tooling API). */
               await loadExtensionSettings();
-              const nameWhere = buildApexClassNameLikeWhere(getApexTestsClassNameLikePatterns());
+              const exactNames = Array.isArray(message.exactNames) ? [...new Set(message.exactNames)] : null;
+              if (exactNames && (!exactNames.length || exactNames.length > 50 ||
+                  exactNames.some((name) => typeof name !== 'string' || !/^[a-zA-Z_]\w{0,79}$/.test(name)))) {
+                reply({ ok: false, reason: 'INVALID_TEST_CLASS_NAMES' });
+                break;
+              }
+              const nameWhere = exactNames
+                ? `Name IN (${exactNames.map((name) => `'${escapeSoqlLiteral(name)}'`).join(',')})`
+                : buildApexClassNameLikeWhere(getApexTestsClassNameLikePatterns());
               let rows;
               try {
                 rows = await toolingQueryAll(
@@ -1894,6 +1912,7 @@ export function installMessageHandlers() {
             if (!org) throw new Error('Org not saved');
             const sid = await resolveSidForOrg(org);
             if (!sid) return reply({ ok: false, reason: 'NO_SID' });
+            if ((await loadOrgReadOnlyMap())[orgId]) return reply({ ok: false, reason: 'ORG_READ_ONLY' });
             const body = sanitizeRunTestsBodyForApi(
               runBody && typeof runBody === 'object' ? runBody : {}
             );
@@ -2261,7 +2280,8 @@ export function installMessageHandlers() {
               break;
             }
             const httpMethod = String(method || 'GET').toUpperCase();
-            if (isRestWriteMethod(httpMethod)) {
+            const writeOperation = isRestWriteMethod(httpMethod) || message.logiWrite === true;
+            if (writeOperation) {
               const blocked = featureControlBlockedResponse('rest_write');
               if (blocked) {
                 reply(blocked);
@@ -2278,7 +2298,7 @@ export function installMessageHandlers() {
                 headers: headers && typeof headers === 'object' ? headers : {},
                 body: body != null && body !== '' ? String(body) : undefined
               });
-              if (isRestWriteMethod(httpMethod)) {
+              if (writeOperation) {
                 await recordLocalAudit({
                   action: 'rest_request',
                   orgId: String(orgId),
@@ -3771,6 +3791,26 @@ export function installMessageHandlers() {
             }
             break;
           }
+          case 'aiAdvisor:chatTitle': {
+            try { reply(await handleLogiAdvisorChatTitle(message)); }
+            catch (e) { replyLogiHandlerError(reply, e); }
+            break;
+          }
+          case 'aiAdvisor:compactHistory': {
+            try { reply(await handleLogiAdvisorCompactHistory(message)); }
+            catch (e) { replyLogiHandlerError(reply, e); }
+            break;
+          }
+          case 'logi:clearConversations': {
+            try {
+              await deleteAllLogiConversations();
+              cancelAllLogiRequests();
+              reply({ ok: true });
+            } catch {
+              reply({ ok: false, reason: 'HISTORY_DELETE_FAILED' });
+            }
+            break;
+          }
           case 'aiAdvisor:chat': {
             try {
               reply(await handleLogiAdvisorChat(message));
@@ -4216,6 +4256,17 @@ export function installMessageHandlers() {
               reply({ ok: false, reason: 'NO_SID' });
               break;
             }
+            const writeGuard = await assertOrgWriteAllowed(org, sid, { action: 'debug_trace_create' });
+            if (!writeGuard.ok) {
+              reply({ ok: false, reason: writeGuard.reason, error: writeGuard.error });
+              break;
+            }
+            const duration = Date.parse(expirationIso) - Date.parse(startIso);
+            if (![userId, debugLevelId].every((id) => /^[a-zA-Z0-9]{15,18}$/.test(String(id || ''))) ||
+                !Number.isFinite(duration) || duration <= 0 || duration > 24 * 60 * 60 * 1000) {
+              reply({ ok: false, reason: 'TRACE_RANGE_INVALID' });
+              break;
+            }
             try {
               const result = await createUserDebugTraceFlag(org.instanceUrl, sid, org.apiVersion, {
                 userId,
@@ -4527,24 +4578,64 @@ export function installMessageHandlers() {
               ? message.orgIds.map(String)
               : Object.keys(saved);
             const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
-            const requestedLimit = Math.max(10, Math.min(100, Math.floor(Number(message.limit) || 20)));
+            // Tamaño de página fijo: cada página se recorre entera (cuerpos incluidos) para poder
+            // filtrar por clase/entry point sin dejar logs sin clasificar.
+            const pageSize = Math.max(10, Math.min(50, Math.floor(Number(message.pageSize) || 25)));
+            const entryKey = String(message.entryKey || '').trim().toLowerCase();
+            const excludeLogId = String(message.excludeLogId || '').replace(/[^a-zA-Z0-9]/g, '');
+            const cursorIso = typeof message.cursor === 'string' && message.cursor ? message.cursor : '';
             const candidates = [];
-            for (const orgId of requested.slice(0, 12)) {
+            let scanned = 0;
+            let nextCursor = '';
+            // El cursor es un instante de una sola org: la paginación procesa solo la primera org solicitada.
+            // El visor siempre envía una única org (la del log abierto).
+            for (const orgId of requested.slice(0, 1)) {
               const org = saved[orgId];
               if (!org) continue;
               const sid = await resolveSidForOrg(org);
               if (!sid) continue;
               try {
-                const rows = await queryApexLogsInWindow(org.instanceUrl, sid, org.apiVersion, since, '', { limit: requestedLimit });
-                const recentRows = rows.slice().reverse();
-                const enriched = await enrichApexLogRowsWithExecutionContext(org.instanceUrl, sid, org.apiVersion, recentRows, { maxBodyFetches: Math.min(12, recentRows.length), concurrency: 2 });
-                for (const row of enriched) candidates.push({
-                  id: `${orgId}:${row.Id}`, orgId, logId: row.Id, environment: org.label || org.displayName || org.instanceUrl,
-                  meta: { user: row.LogUser?.Name || row.LogUserId || '', type: row.Type || row.Operation || '', name: row.Name || row.Location || '', method: row.Method || '', result: row.Status || '', sizeBytes: row.LogLength || 0, durationMs: row.DurationMilliseconds || 0, date: row.StartTime || '' }
+                // Prefiltro en SOQL: un log de la misma clase/entry point comparte Operation con el abierto
+                // (p. ej. "/aura", "ApexTestHandler"). Sin él, en orgs con mucho tráfico los logs compatibles
+                // quedan enterrados bajo cientos de logs de otras clases.
+                let operationEquals = String(message.operation || '').trim();
+                if (!operationEquals && excludeLogId) {
+                  try {
+                    const own = await toolingQueryAll(org.instanceUrl, sid, org.apiVersion,
+                      `SELECT Operation FROM ApexLog WHERE Id = '${excludeLogId}' LIMIT 1`);
+                    operationEquals = String(own?.[0]?.Operation || '').trim();
+                  } catch { /* sin prefiltro: se recorre por fecha */ }
+                }
+                const rows = await queryApexLogsInWindow(org.instanceUrl, sid, org.apiVersion, since, cursorIso, {
+                  limit: pageSize,
+                  newestFirst: true,
+                  untilExclusive: Boolean(cursorIso),
+                  operationEquals
                 });
+                scanned += rows.length;
+                // Página completa ⇒ puede haber logs más antiguos dentro de la ventana de 14 días.
+                if (rows.length >= pageSize) nextCursor = String(rows[rows.length - 1]?.StartTime || '');
+                const pageRows = rows.filter((row) => String(row?.Id || '') !== excludeLogId);
+                // La clase/entry point está en la cabecera del log (CODE_UNIT_STARTED): 32 KB bastan
+                // y abaratan mucho recorrer varias páginas.
+                const enriched = await enrichApexLogRowsWithExecutionContext(org.instanceUrl, sid, org.apiVersion, pageRows, {
+                  maxBodyFetches: pageRows.length,
+                  concurrency: 4,
+                  bodyMaxBytes: 32_768
+                });
+                for (const row of enriched) {
+                  const name = String(row.Name && row.Name !== 'N/A' ? row.Name : '').trim();
+                  const owner = name.replace(/\([^)]*\)$/, '').split('.')[0].trim().toLowerCase();
+                  // Mismo criterio que getComparisonEntry(): la compatibilidad es por clase/trigger/flow.
+                  if (entryKey && owner !== entryKey) continue;
+                  candidates.push({
+                    id: `${orgId}:${row.Id}`, orgId, logId: row.Id, environment: org.label || org.displayName || org.instanceUrl,
+                    meta: { user: row.LogUser?.Name || row.LogUserId || '', type: row.Type || row.Operation || '', name: name || row.Location || '', method: row.Method || '', result: row.Status || '', sizeBytes: row.LogLength || 0, durationMs: row.DurationMilliseconds || 0, date: row.StartTime || '' }
+                  });
+                }
               } catch { /* una org sin acceso no impide elegir las demás */ }
             }
-            reply({ ok: true, candidates, hasMore: candidates.length >= requestedLimit });
+            reply({ ok: true, candidates, scanned, nextCursor, hasMore: Boolean(nextCursor) });
             break;
           }
           case 'setupAuditTrail:list': {
@@ -5487,8 +5578,13 @@ export function installMessageHandlers() {
               const source = await fetchApexSourceForViewer(org, sid, {
                 sourceId,
                 sourceName,
-                sourceType
+                sourceType,
+                uniqueMatch: message.uniqueMatch === true
               });
+              if (source?.ambiguous) {
+                reply({ ok: false, reason: 'APEX_CLASS_AMBIGUOUS' });
+                break;
+              }
               if (!source) {
                 reply({ ok: false, reason: 'NOT_FOUND' });
                 break;

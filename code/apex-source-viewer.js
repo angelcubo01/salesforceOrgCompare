@@ -8,6 +8,9 @@ import { ApexSourceWorkspace } from './lib/apexSourceWorkspace.js';
 import { renderStandaloneViewerState } from '../shared/standaloneViewerState.js';
 import { findApexSymbolAt, inferApexCallOwner } from '../shared/apexSourceDefinitions.js';
 import { setupStandaloneCommandPalette } from '../shared/commandPaletteBridge.js';
+import { APEX_SOURCE_ACTION_IDS } from '../shared/logi/prompts/apexSource.js';
+import { mountLogiAdvisor, updateLogiAdvisorContext } from './lib/logi/logiAdvisorModal.js';
+import { buildLogiChatContext } from './ui/logiSurfaceRuntime.js';
 
 function sanitizeDownloadFilename(raw) {
   const value = String(raw || 'apex-source').replace(/[/\\?%*:|"<>]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -54,6 +57,7 @@ async function main() {
   const titleEl = document.getElementById('apexSrcViewerTitle'); const orgEl = document.getElementById('apexSrcViewerOrg'); const mount = document.getElementById('apexSrcViewerMount');
   const tabsEl = document.getElementById('apexSrcViewerTabs'); const emptyEl = document.getElementById('apexSrcViewerEmpty'); const liveEl = document.getElementById('apexSrcViewerLive'); const errorEl = document.getElementById('apexSrcViewerError');
   document.querySelectorAll('[data-i18n]').forEach((el) => { const key = el.getAttribute('data-i18n'); if (key) el.textContent = t(key); });
+  const openLogiOnMount = new URLSearchParams(location.search).get('logi') === '1';
   const query = getQueryKeys(); const { sid, k, idb, line, column } = query; let payload = await loadPayload(sid, k, idb); let payloadError = '';
   if (!payload && query.orgId && (query.sourceId || query.sourceName)) {
     try {
@@ -83,6 +87,24 @@ async function main() {
     history.replaceState(null, '', url.href);
   };
   let workspace; let navDecorations = []; let hover = null;
+  let activeLogiTab = null;
+  const sourceSurface = {
+    id: 'logi.apex-source-viewer', toolId: 'ApexSourceViewer', actionIds: APEX_SOURCE_ACTION_IDS,
+    dataClass: 'metadata',
+    getOrgId: () => workspace?.activeTab?.orgId || '',
+    getContext: () => {
+      const tab = workspace?.activeTab;
+      return { className: tab?.className, source: tab?.model?.getValue().slice(0, 12_000) };
+    },
+    focusTab: (name) => {
+      const matches = [...tabsEl.querySelectorAll('button[role="tab"]')].filter((button) =>
+        [button.title, button.title.replace(/\.(cls|trigger)$/i, '')].some((value) => value.toLowerCase() === name.toLowerCase()));
+      if (matches.length !== 1) return false;
+      workspace.activate(matches[0].id.slice('apex-src-tab-'.length));
+      return true;
+    }
+  };
+  const sourceChatContext = () => buildLogiChatContext(sourceSurface, APEX_SOURCE_ACTION_IDS[0], sourceSurface.getContext());
   const render = ({ tabs, activeId }) => {
     tabsEl.replaceChildren(); emptyEl.hidden = tabs.length !== 0; mount.hidden = tabs.length === 0;
     const active = tabs.find((tab) => tab.tabId === activeId);
@@ -110,6 +132,11 @@ async function main() {
     if (activeId) document.getElementById(`apex-src-tab-${activeId}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (active?.state === 'loading') liveEl.textContent = `${sourceFileName(active)}: ${t('apexSourceViewer.loading')}`;
     else if (active?.state === 'error') liveEl.textContent = errorText(active.error); else liveEl.textContent = '';
+    const logiTarget = JSON.stringify([activeId, active?.state]);
+    if (activeLogiTab !== logiTarget) {
+      activeLogiTab = logiTarget;
+      void updateLogiAdvisorContext(sourceChatContext(), { keepTurn: true });
+    }
   };
   const reveal = (tab, nav) => {
     const model = tab.model; if (!model || editor.getModel() !== model) return;
@@ -122,6 +149,7 @@ async function main() {
   workspace = new ApexSourceWorkspace({ monaco, editor, onChange: render, onReveal: reveal });
   const initialContent = String(payload.content || ''); const initialName = payload.resourceName || classNameFrom(initialContent, payload.title);
   workspace.registerInitial({ orgId: payload.orgId || '', orgLabel: payload.orgLabel || '', instanceUrl: payload.instanceUrl || '', classId: payload.resourceId || '', className: initialName, resourceType: payload.resourceType || 'ApexClass', content: initialContent, downloadFileName: payload.downloadFileName || `${initialName}.cls`, pendingNavigation: line ? { lineNumber: line, column } : null });
+  void mountLogiAdvisor({ ...sourceChatContext(), getLiveContext: sourceChatContext, openOnMount: openLogiOnMount });
   const currentLocation = () => { const tab = workspace.activeTab; const pos = editor.getPosition?.() || { lineNumber: 1, column: 1 }; return tab ? { tabId: tab.tabId, lineNumber: pos.lineNumber, column: pos.column, selection: editor.getSelection?.(), scrollTop: editor.getScrollTop?.() || 0 } : null; };
   const openDefinition = (owner, symbol, sourceTab) => {
     const pendingNavigation = symbol.kind === 'class' ? { lineNumber: 1, column: 1, addToHistory: true } : { methodName: symbol.name, lineNumber: 1, column: 1, addToHistory: true };

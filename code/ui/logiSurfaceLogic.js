@@ -140,8 +140,8 @@ export function insightToPlainText(result) {
 }
 
 /**
- * Chat session context for "Ask more". Always carries the orgId so the conversation is
- * isolated per org (the legacy builder falls back to `_` otherwise).
+ * Context for "Ask more" in the shared chat. The orgId identifies the active
+ * organization for permissions and model context.
  * @param {{ surface: { id: string }, actionId: string, orgId?: string | null, title: string, context: object, summaryText?: string, prefill?: string }} input
  */
 export function buildChatSessionPayload(input) {

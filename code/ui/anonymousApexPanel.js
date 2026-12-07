@@ -807,24 +807,25 @@ async function ensureEditor(restoreIfNeeded = true) {
 }
 
 export async function runAnonymousApex(options = {}) {
-  if (guardToolAction('anonymous_apex_execute')) return;
+  if (guardToolAction('anonymous_apex_execute')) return { ok: false, reason: 'FEATURE_DISABLED' };
   const runBtn = document.getElementById('anonymousApexRunBtn');
+  if (runBtn?.disabled && options.canProceed) return { ok: false, reason: 'ALREADY_RUNNING' };
   if (!state.leftOrgId) {
     showToast(t('anonymousApex.selectOrg'), 'warn');
-    return;
+    return { ok: false, reason: 'NO_ORG' };
   }
   const ed = await ensureEditor();
   const script = String(ed?.getValue() || '');
   if (!script.trim()) {
     showToast(t('anonymousApex.emptyBody'), 'warn');
-    return;
+    return { ok: false, reason: 'EMPTY_EDITOR' };
   }
   const targetOrgIds = state.anonymousApexCompareMode
     ? [state.leftOrgId, state.rightOrgId].filter(Boolean)
     : [state.leftOrgId].filter(Boolean);
   if (state.anonymousApexCompareMode && !state.rightOrgId) {
     setExecStatus(t('anonymousApex.selectRightOrg'), 'error');
-    return;
+    return { ok: false, reason: 'NO_RIGHT_ORG' };
   }
   const autoApproved = typeof options.canSkipConfirmation === 'function' &&
     await options.canSkipConfirmation(targetOrgIds) &&
@@ -842,6 +843,9 @@ export async function runAnonymousApex(options = {}) {
   if (typeof options.canProceed === 'function' && !(await options.canProceed(targetOrgIds))) {
     return { ok: false, reason: 'PERMISSION_CHANGED' };
   }
+  if (options.expectedTarget && !options.expectedTarget(getAnonymousApexLogiState())) {
+    return { ok: false, reason: 'CONTEXT_CHANGED' };
+  }
   if (state.leftOrgId !== targetOrgIds[0] ||
       (state.anonymousApexCompareMode ? state.rightOrgId : null) !== (targetOrgIds[1] || null) ||
       String(ed?.getValue() || '') !== script) {
@@ -850,6 +854,7 @@ export async function runAnonymousApex(options = {}) {
   if (autoApproved && (!(await options.canSkipConfirmation(targetOrgIds)) || state.leftOrgId !== targetOrgIds[0] ||
       (state.anonymousApexCompareMode ? state.rightOrgId : null) !== (targetOrgIds[1] || null) ||
       String(ed?.getValue() || '') !== script ||
+      (options.expectedTarget && !options.expectedTarget(getAnonymousApexLogiState())) ||
       !isSandboxAutoActionAllowed({ orgIds: targetOrgIds, org: state.orgsList.find((item) => item.id === targetOrgIds[0]), allowed: true }))) return { ok: false, reason: 'PERMISSION_CHANGED' };
   if (runBtn) runBtn.disabled = true;
   syncLogButtons({ visible: false, enabled: false });
@@ -880,7 +885,7 @@ export async function runAnonymousApex(options = {}) {
             ? t('toast.noSession')
             : String(res?.error || t('anonymousApex.runError'));
         requestErrors.push(`[${getOrgLabelById(orgId)}] ${errMsg}`);
-        resultsByOrg[orgId] = { requestError: errMsg };
+        resultsByOrg[orgId] = { requestError: errMsg, reason: res?.reason || 'SALESFORCE_REQUEST_FAILED' };
         continue;
       }
       const result = res.result || {};
@@ -904,6 +909,7 @@ export async function runAnonymousApex(options = {}) {
         orgId,
         orgLabel: getOrgLabelById(orgId),
         requestError: r?.requestError || '',
+        ...(r?.reason ? { reason: r.reason } : {}),
         compiled: r?.compiled,
         success: r?.success,
         compileProblem: r?.compileProblem || '',
@@ -915,7 +921,11 @@ export async function runAnonymousApex(options = {}) {
     };
     renderResult(resultsByOrg);
     void logAnonymousApexUsage(usageBase);
-    return { ok: !requestErrors.length && !hasCompileErrorOrRuntime, results: lastAnonRun.results };
+    return {
+      ok: !requestErrors.length && !hasCompileErrorOrRuntime,
+      results: lastAnonRun.results,
+      ...(options.canProceed ? { logSources: [...lastAnonLogs] } : {})
+    };
   } catch (e) {
     lastAnonRun = {
       script,
@@ -1264,9 +1274,28 @@ export function getAnonymousApexLogiState() {
     orgId: String(state.leftOrgId || ''),
     tabId: String(tab?.id || ''),
     compareMode: !!state.anonymousApexCompareMode,
+    rightOrgId: state.anonymousApexCompareMode ? String(state.rightOrgId || '') : '',
     editorCode: String(editorCode || ''),
     lastRun: lastAnonRun ? { ...lastAnonRun, results: lastAnonRun.results.map((r) => ({ ...r })) } : null
   };
+}
+
+export async function focusAnonymousApexTabForLogi(label) {
+  const candidates = editorSession.tabs.filter((tab) =>
+    String(tab.name || tab.label || tab.title || '').trim().toLowerCase() === String(label || '').trim().toLowerCase());
+  if (candidates.length !== 1) return false;
+  await switchToTab(candidates[0].id);
+  return getActiveTab()?.id === candidates[0].id;
+}
+
+/** Match logs to this execution only. Never return the entire log to chat. */
+export async function readAnonymousApexLogiOutput(source) {
+  const { inlineLogs } = source;
+  // The persisted fallback is a time-window lookup. It can name another run
+  // by the same Salesforce user, so only use the log captured by this request.
+  if (!inlineLogs) return null;
+  const lines = inlineLogs.split(/\r?\n/).filter((line) => /\|(?:USER_DEBUG|FATAL_ERROR|EXCEPTION_THROWN)\|/.test(line));
+  return { lines: lines.slice(0, 25).map((line) => line.slice(0, 500)), truncated: lines.length > 25 || lines.some((line) => line.length > 500) };
 }
 
 /**

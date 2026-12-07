@@ -1,4 +1,5 @@
 import { APEX_LOG_TAB_ICONS } from './tabIcons.js';
+import { pairValidationResults } from './validationsView.js';
 
 /** @typedef {'summary'|'errors'|'timeline'|'text'|'database'|'analysis'|'network'|'platform'|'comparison'} ApexLogTabId */
 
@@ -34,13 +35,14 @@ export const APEX_LOG_TABS = [
 
 export const APEX_LOG_TAB_GROUPS = [
 
+  // 1) ¿Qué pasó? Resumen, comparación y errores.
   { labelKey: 'apexLogViewer.tabGroup.overview', tabs: ['summary', 'comparison', 'errors'] },
 
-  { labelKey: 'apexLogViewer.tabGroup.navigation', tabs: ['timeline', 'text'] },
+  // 2) ¿Cómo se ejecutó? Orden temporal, árbol de llamadas y texto original.
+  { labelKey: 'apexLogViewer.tabGroup.navigation', tabs: ['timeline', 'analysis', 'text'] },
 
-  { labelKey: 'apexLogViewer.tabGroup.data', tabs: ['database', 'analysis', 'network'] },
-
-  { labelKey: 'apexLogViewer.tabGroup.platform', tabs: ['platform'] }
+  // 3) ¿Qué datos y servicios tocó? Base de datos, red/debug y automatizaciones.
+  { labelKey: 'apexLogViewer.tabGroup.data', tabs: ['database', 'network', 'platform'] }
 
 ];
 
@@ -231,7 +233,8 @@ export function updateApexLogTabBadges(parsed) {
     errors: (parsed?.issues || []).filter((item) => item.type === 'error').length,
     database: (parsed?.soql || []).length + (parsed?.dml || []).length,
     network: (parsed?.callouts || []).length + (parsed?.userDebug || []).length,
-    platform: (parsed?.validations || []).length + (parsed?.workflows || []).length
+    // Reglas evaluadas (regla + resultado = 1), no líneas del log: igual que muestra la tabla.
+    platform: pairValidationResults(parsed?.validations || []).length + (parsed?.workflows || []).length
   };
   for (const [tabId, count] of Object.entries(counts)) {
     const tab = document.getElementById(`apexLogTab-${tabId}`);
@@ -242,7 +245,8 @@ export function updateApexLogTabBadges(parsed) {
     if (!count) continue;
     const badge = document.createElement('span');
     badge.className = `apex-log-tab-badge${tabId === 'errors' ? ' apex-log-tab-badge--danger' : ''}`;
-    badge.textContent = count > 99 ? '99+' : String(count);
+    // Formato compacto (1,2k) para no tapar la etiqueta; el número exacto queda en aria-label.
+    badge.textContent = count >= 10000 ? `${Math.floor(count / 1000)}k` : count >= 1000 ? `${(count / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(count);
     badge.setAttribute('aria-hidden', 'true');
     tab.appendChild(badge);
   }

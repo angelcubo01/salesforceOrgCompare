@@ -8,6 +8,7 @@ import { mountSfocOverlay, unmountSfocOverlay } from './sfocModal.js';
 import { createDateTimePicker } from './dateTimeRangePicker.js';
 import { getSalesforceNow } from './salesforceServerClock.js';
 import { toLocalDateTimeValue, toUtcIsoFromLocalDateTime } from '../../shared/salesforceTime.js';
+import { confirmPanelOperation } from './panelOperationConfirmation.js';
 
 const SEARCH_DEBOUNCE_MS = 280;
 const MIN_SUGGEST_LEN = 2;
@@ -21,6 +22,7 @@ let selectedUser = null;
 let onTraceCreated = null;
 let traceStartPicker = null;
 let traceEndPicker = null;
+let traceFormOrg = '';
 
 function els() {
   return {
@@ -246,6 +248,7 @@ export function openDebugLogTraceModal() {
   }
   const { modal, userInput, submitBtn } = els();
   if (!modal) return;
+  traceFormOrg = state.leftOrgId;
   if (userInput) userInput.value = '';
   clearSelectedUser();
   void setDefaultDates();
@@ -268,6 +271,88 @@ export function validateTraceForm({ userId, debugLevelId, startIso, expirationIs
     return t('debugLogs.traceMaxWindow');
   }
   return null;
+}
+
+function currentTraceForm() {
+  const { userIdHidden, levelSelect, startInput, endInput } = els();
+  return {
+    userId: userIdHidden?.value || selectedUser?.id || '',
+    debugLevelId: levelSelect?.value || '',
+    startIso: toUtcIsoFromLocalDateTime(startInput?.value),
+    expirationIso: toUtcIsoFromLocalDateTime(endInput?.value)
+  };
+}
+
+export function getTraceLogiTarget() {
+  const orgId = state.leftOrgId;
+  return { orgId, form: traceFormOrg === orgId ? currentTraceForm() : null };
+}
+
+export async function createTraceForLogi(options) {
+  const orgId = state.leftOrgId;
+  if (!orgId || !await options.canProceed([orgId])) return { ok: false, reason: 'PERMISSION_OR_CONTEXT_CHANGED' };
+  const prepared = traceFormOrg === orgId ? currentTraceForm() : {};
+  const untouched = () => state.leftOrgId === orgId &&
+    (traceFormOrg !== orgId || JSON.stringify(currentTraceForm()) === JSON.stringify(prepared));
+  const userText = String(options.userText || '');
+  const namedUser = userText.match(/\b(?:para|for)\s+(.+?)(?=\s+(?:por|durante|con|usando|for|using|with)\s+|[;\n]|$)/i)?.[1]?.trim();
+  const selected = /^(?:el usuario seleccionado|the selected user)$/i.test(namedUser || '');
+  const inferred = namedUser && !selected && !/^\d+\s*(?:min\w*|h\w*)\b/i.test(namedUser) ? namedUser : '';
+  const requested = String(options.targetName || inferred).trim().slice(0, 180);
+  if (requested && !userText.toLowerCase().includes(requested.toLowerCase())) {
+    return { ok: false, reason: 'TRACE_USER_REQUIRED' };
+  }
+  let user = traceFormOrg === orgId && selectedUser?.id === prepared.userId ? selectedUser : null;
+  if (requested) {
+    const response = await bg({ type: 'debugLogs:searchUsers', orgId, queryText: requested });
+    if (!response?.ok) return { ok: false, reason: response?.reason || 'TRACE_USER_LOOKUP_FAILED' };
+    const exact = (response.items || []).filter((item) => [item.id, item.name, item.username]
+      .some((value) => String(value || '').toLowerCase() === requested.toLowerCase()));
+    if (exact.length !== 1) return { ok: false, reason: exact.length ? 'TRACE_USER_AMBIGUOUS' : 'TRACE_USER_REQUIRED' };
+    user = exact[0];
+  }
+  if (!/^[a-zA-Z0-9]{15,18}$/.test(user?.id || '')) return { ok: false, reason: 'TRACE_USER_REQUIRED' };
+  const levels = await bg({ type: 'debugLogs:listDebugLevels', orgId });
+  if (!levels?.ok) return { ok: false, reason: levels?.reason || 'TRACE_LEVEL_REQUIRED' };
+  const namedLevel = (levels.levels || []).filter((item) => {
+    const name = String(item.developerName || '');
+    return name && new RegExp(`(?:^|[^a-z0-9_])${name.replace(/[^a-zA-Z0-9_]/g, '')}(?:$|[^a-z0-9_])`, 'i').test(userText);
+  });
+  if (namedLevel.length > 1) return { ok: false, reason: 'TRACE_LEVEL_REQUIRED' };
+  const level = namedLevel[0] || levels.levels?.find((item) => item.id === prepared.debugLevelId) ||
+    levels.levels?.find((item) => item.developerName === getApexTestsTraceDebugLevel()) ||
+    (levels.levels?.length === 1 ? levels.levels[0] : null);
+  if (!level) return { ok: false, reason: 'TRACE_LEVEL_REQUIRED' };
+  const clock = await getSalesforceNow(orgId, { refresh: true }).catch(() => null);
+  const now = clock?.nowMs || Date.now();
+  const duration = userText.match(/\b(\d{1,4})\s*(min(?:utos?|utes?)?|h(?:oras?|ours?)?)\b/i);
+  const durationMs = duration ? Number(duration[1]) * (/^h/i.test(duration[2]) ? 60 : 1) * 60_000 : 0;
+  if (duration && (!durationMs || durationMs > MAX_TRACE_WINDOW_MS)) return { ok: false, reason: 'TRACE_RANGE_INVALID' };
+  const usePreparedDates = !duration && Date.parse(prepared.expirationIso) > now;
+  const trace = {
+    userId: user.id,
+    debugLevelId: level.id,
+    startIso: usePreparedDates ? prepared.startIso : new Date(now).toISOString(),
+    expirationIso: usePreparedDates ? prepared.expirationIso : new Date(now + (durationMs || 30 * 60_000)).toISOString()
+  };
+  if (validateTraceForm(trace)) return { ok: false, reason: 'TRACE_RANGE_INVALID' };
+  const reason = await confirmPanelOperation(options, {
+    orgId,
+    description: t('logi.framework.trace.confirm', {
+      user: formatUserLabel(user), level: level.developerName || level.label, expiration: trace.expirationIso
+    }),
+    confirmLabel: t('logi.framework.trace.create'),
+    risk: 'write'
+  }, untouched);
+  if (reason) return { ok: false, reason };
+  const response = await bg({ type: 'debugLogs:createTrace', orgId, ...trace });
+  if (!response?.ok) return { ok: false, reason: response?.reason || 'TRACE_FAILED' };
+  if (options.isCurrent()) onTraceCreated?.({
+    id: response.traceFlagId, tracedEntityId: user.id, userName: user.name, username: user.username,
+    userLabel: user.name || user.id, debugLevelId: level.id, debugLevelLabel: level.label,
+    debugLevelDeveloperName: level.developerName, startIso: trace.startIso, expirationIso: trace.expirationIso, logType: 'USER_DEBUG'
+  });
+  return { ok: true, traceId: response.traceFlagId, startIso: trace.startIso, expirationIso: trace.expirationIso };
 }
 
 async function submitTrace() {

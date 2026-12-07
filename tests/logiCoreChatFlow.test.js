@@ -21,8 +21,8 @@ function sseResponse(events) {
   return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
 }
 
-const OPENAI_OK = () => sseResponse([
-  { type: 'response.output_text.delta', delta: 'Respuesta' },
+const OPENAI_OK = (content = 'Respuesta') => sseResponse([
+  { type: 'response.output_text.delta', delta: content },
   { type: 'response.completed', response: { usage: { input_tokens: 100, output_tokens: 20 } } }
 ]);
 
@@ -96,14 +96,38 @@ afterEach(() => {
 });
 
 describe('common usage policy', () => {
-  it.each([
-    ['Free', false],
-    ['BYOK', true]
-  ])('blocks %s before selecting a transport when the shared limit is exhausted', async (_label, byok) => {
-    const { handleLogiAdvisorChat } = await setup({ byok, maxChatsPerDay: 0 });
+  it('compacts earlier history without tools or a turn charge and passes the summary to the next request', async () => {
+    const { handleLogiAdvisorChat, handleLogiAdvisorCompactHistory, handleLogiAdvisorCheckUsageLimits } = await setup();
+    const before = await handleLogiAdvisorCheckUsageLimits();
+    providerResponses.push(OPENAI_OK('Investigate the failed test.'));
+    const compacted = await handleLogiAdvisorCompactHistory({
+      generation: 0, requestId: 'compact', previousSummary: 'Apex test investigation',
+      turns: [[{ role: 'user', text: 'Previous test evidence' }]]
+    });
+    expect(compacted).toEqual({ ok: true, summary: 'Investigate the failed test.' });
+    expect(providerCalls[0].body.tools ?? []).toEqual([]);
+    expect(JSON.stringify(providerCalls[0].body)).toContain('Previous test evidence');
+    expect((await handleLogiAdvisorCheckUsageLimits()).usage.chatsTotal).toBe(before.usage.chatsTotal);
+    providerResponses.push(OPENAI_OK('Understood'));
+    expect(await handleLogiAdvisorChat(chatMessage({ generation: 0, historySummary: compacted.summary }))).toMatchObject({ ok: true });
+    expect(JSON.stringify(providerCalls[1].body)).toContain('Investigate the failed test.');
+    expect(JSON.stringify(providerCalls[1].body)).not.toContain('Previous test evidence');
+  });
+
+  it('blocks an effective Free fallback when the Free quota is exhausted', async () => {
+    const { handleLogiAdvisorChat } = await setup({ byok: false, maxChatsPerDay: 0 });
     const res = await handleLogiAdvisorChat(chatMessage());
     expect(res).toMatchObject({ ok: false, reason: 'MAX_CHATS_DAY' });
     expect(providerCalls).toHaveLength(0);
+  });
+  it('continues past both Free quotas when the resolved provider uses the user key', async () => {
+    const { handleLogiAdvisorChat, handleLogiAdvisorCheckUsageLimits } = await setup({ maxChatsPerDay: 0 });
+    await chrome.storage.local.set({ sfocLogiSessionIterations: { 'paid-conversation': 50 } });
+    providerResponses.push(OPENAI_OK());
+    const res = await handleLogiAdvisorChat(chatMessage({ sessionKey: 'paid-conversation' }));
+    expect(res).toMatchObject({ ok: true, limited: false, iterationsRemaining: null });
+    expect(await handleLogiAdvisorCheckUsageLimits()).toMatchObject({ ok: true, limited: false, usage: { chatsToday: 0 } });
+    expect(providerCalls).toHaveLength(1);
   });
 });
 

@@ -206,7 +206,11 @@ function renderCards(leftOrgId, leftLimits, rightOrgId, rightLimits) {
   }
 }
 
-async function runLoad() {
+export async function loadOrgLimitsForLogi({ canProceed }) {
+  return await runLoad({ canProceed }) || { ok: false, reason: 'LIMITS_NOT_READY' };
+}
+
+async function runLoad({ canProceed } = {}) {
   const status = document.getElementById('orgLimitsStatus');
   if (!state.leftOrgId) {
     if (status) status.textContent = t('orgLimits.selectOrg');
@@ -219,12 +223,14 @@ async function runLoad() {
     if (status) status.textContent = t('orgLimits.selectRightOrg');
     return;
   }
+  if (canProceed && !await canProceed(targetOrgIds)) return { ok: false, reason: 'CONTEXT_CHANGED' };
   showToastWithSpinner(t('orgLimits.loading'));
   if (status) status.textContent = t('orgLimits.loading');
   try {
     const rows = await Promise.all(
       targetOrgIds.map(async (orgId) => ({ orgId, res: await bg({ type: 'orgLimits:get', orgId }) }))
     );
+    if (canProceed && !await canProceed(targetOrgIds)) return { ok: false, reason: 'CONTEXT_CHANGED' };
     const leftRes = rows.find((x) => x.orgId === state.leftOrgId)?.res;
     const rightRes = rows.find((x) => x.orgId === state.rightOrgId)?.res;
     if (!leftRes?.ok) throw new Error(leftRes?.error || t('orgLimits.fetchError'));
@@ -240,6 +246,7 @@ async function runLoad() {
     };
     renderCards(state.leftOrgId, leftRes.limits || {}, state.rightOrgId, rightRes?.limits || null);
     if (status) status.textContent = '';
+    return { ok: true, ...lastLogiLimits };
   } catch (e) {
     void handleToolError(e, { artifact_type: 'OrgLimits', phase: 'fetch' });
     if (status) status.textContent = t('orgLimits.fetchError');

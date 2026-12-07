@@ -343,6 +343,15 @@ async function logComparison(config, typeApiName, rowCount, diffCount) {
 /**
  * @param {SetupRecordsCompareConfig} config
  */
+export async function runSetupRecordsComparisonForLogi(config, { canProceed }) {
+  const orgIds = [state.leftOrgId, state.rightOrgId];
+  const type = document.getElementById(config.typeSelectId)?.value;
+  if (!type || orgIds.some((id) => !id)) return { ok: false, reason: 'SELECT_ORGS_AND_METADATA_TYPE' };
+  if (!await canProceed(orgIds) || orgIds[0] !== state.leftOrgId || orgIds[1] !== state.rightOrgId ||
+      type !== document.getElementById(config.typeSelectId)?.value) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  return await runLoad(config) || { ok: false, reason: 'COMPARISON_FAILED' };
+}
+
 async function runLoad(config) {
   const status = document.getElementById(config.statusId);
   const typeSel = document.getElementById(config.typeSelectId);
@@ -377,7 +386,7 @@ async function runLoad(config) {
       void handleToolResponseFailure(leftRes, { artifact_type: config.artifactType, phase: 'fetch_records' });
       if (status) status.textContent = msg;
       showToast(msg, 'error');
-      return;
+      return { ok: false, reason: leftRes?.reason || 'COMPARISON_FAILED' };
     }
     if (!rightRes?.ok) {
       const msg =
@@ -385,7 +394,7 @@ async function runLoad(config) {
       void handleToolResponseFailure(rightRes, { artifact_type: config.artifactType, phase: 'fetch_records' });
       if (status) status.textContent = msg;
       showToast(msg, 'error');
-      return;
+      return { ok: false, reason: rightRes?.reason || 'COMPARISON_FAILED' };
     }
 
     const fieldNames = leftRes.fieldNames?.length ? leftRes.fieldNames : rightRes.fieldNames || [];
@@ -412,7 +421,7 @@ async function runLoad(config) {
       if (mount) mount.innerHTML = '';
       setResultsChromeVisible(config, false);
       if (status) status.textContent = t(i18nKey(config, 'noRecords'));
-      return;
+      return { ok: true, rows: [], total: 0, differences: 0 };
     }
 
     const leftL = getCompactOrgLabel(state.leftOrgId);
@@ -424,6 +433,7 @@ async function runLoad(config) {
         diff: String(diffCount)
       });
     }
+    return { ok: true, ...getSetupRecordsCompareLogiState(config), total: merged.length, differences: diffCount };
   } catch (e) {
     void handleToolError(e, { artifact_type: config.artifactType, phase: 'fetch_records' });
     if (status) status.textContent = String(e?.message || e);

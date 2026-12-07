@@ -14,6 +14,7 @@ import { t } from '../../shared/i18n.js';
 import { createIcon, LOGI_ICON } from '../workbench/iconRegistry.js';
 import { getLogiPrompt } from '../../shared/logi/logiPromptRegistry.js';
 import { budgetLogiContext, LOGI_RECORD_ROW_CAP } from '../../shared/logi/logiContextBudget.js';
+import { logiOrgScope } from '../../shared/logi/logiTranscript.js';
 import { showToast } from './toast.js';
 import { renderLogiError, renderLogiInsight, renderLogiLoading } from './logiInsightCard.js';
 import {
@@ -47,6 +48,10 @@ export function orgIdFor(surface) {
   try { return String(surface.getOrgId?.() || '').trim() || null; } catch { return null; }
 }
 
+function surfaceScope(surface) {
+  return surface.getScopeOrgIds?.() || [orgIdFor(surface)];
+}
+
 function surfaceTitle(surface) {
   if (surface.id === 'logi.home') return 'Logi';
   const key = `logi.framework.title.${surface.id}`;
@@ -54,7 +59,7 @@ function surfaceTitle(surface) {
 }
 
 /**
- * Opens the existing chat modal with this surface's context (session isolated per org).
+ * Opens the shared chat with this surface's context and organization scope.
  * The chat sends `getComparisonContext()` to the provider, so the context goes through the
  * SAME budget as `logi:runAction`: record rows are only included when the user confirmed
  * record data for this surface and org in this session, and always masked and capped.
@@ -64,19 +69,39 @@ function surfaceTitle(surface) {
  */
 export async function openChatFor(surface, actionId, context) {
   const { openLogiAdvisor } = await import('../lib/logi/logiAdvisorModal.js');
+  await openLogiAdvisor(buildLogiChatContext(surface, actionId, context));
+}
+
+export function buildLogiChatContext(surface, actionId, context) {
+  const orgId = orgIdFor(surface);
+  const getScopeOrgIds = () => surfaceScope(surface);
   const prompt = getLogiPrompt(surface.id, actionId);
   const dataClass = prompt?.dataClass || surface.dataClass || 'metadata';
-  const confirmed = dataClass === 'record-data' && consent.has(surface.id, orgIdFor(surface));
+  const confirmed = dataClass === 'record-data' && consent.has(surface.id, orgId);
   const safe = budgetLogiContext(context, { dataClass, confirmedRecordData: confirmed }).context;
-  await openLogiAdvisor({
+  return {
     getParsed: () => ({}),
     getRawContent: () => '',
     getComparisonContext: () => ({ surface: { id: surface.id, actionId }, context: safe }),
+    getScopeOrgIds,
+    getLiveSurfaceContext: async (sessionKey, requestedActionId) => {
+      const currentActionId = requestedActionId || actionId || surface.actionIds[0];
+      const active = { id: surface.id, toolId: surface.toolId, actionId: currentActionId };
+      if (!currentActionId) return { surface: active, context: {} };
+      try {
+        const { context: live, meta } = await readSurfaceContextForChat(surface, currentActionId, { sessionKey });
+        return { surface: active, context: live, contextMeta: meta };
+      } catch (error) {
+        const hintKey = String(error?.hintKey || '');
+        const guidance = hintKey && t(hintKey);
+        return { surface: active, context: { available: false, ...(guidance ? { guidance } : {}) } };
+      }
+    },
     surface,
     payload: buildChatSessionPayload({
-      surface, actionId, orgId: orgIdFor(surface), title: surfaceTitle(surface), context: safe
+      surface, actionId, orgId, title: surfaceTitle(surface), context: safe
     })
-  });
+  };
 }
 
 /**
@@ -88,13 +113,16 @@ export async function readSurfaceContextForChat(surface, actionId, opts = {}) {
   if (!surface || !prompt || !surface.actionIds.includes(actionId)) {
     throw new Error('LOGI_ACTION_UNKNOWN');
   }
+  const activeScope = logiOrgScope(surfaceScope(surface));
+  const scope = opts.scopeOrgId ? logiOrgScope([opts.scopeOrgId]) : activeScope;
   const raw = await surface.getContext({ actionId, ...(opts.scopeOrgId ? { scopeOrgId: opts.scopeOrgId } : {}) });
+  if (activeScope !== logiOrgScope(surfaceScope(surface))) throw new Error('LOGI_CONTEXT_CHANGED');
   const consentSession = String(opts.sessionKey || 'page');
-  let confirmed = prompt.dataClass === 'record-data' && consent.has(surface.id, orgIdFor(surface), consentSession);
+  let confirmed = prompt.dataClass === 'record-data' && consent.has(surface.id, scope, consentSession);
   if (prompt.dataClass === 'record-data' && !confirmed && opts.requestRecordData === true) {
     const accepted = window.confirm(t('logi.privacy.recordData.body', { max: LOGI_RECORD_ROW_CAP }));
     if (accepted) {
-      consent.grant(surface.id, orgIdFor(surface), consentSession);
+      consent.grant(surface.id, scope, consentSession);
       confirmed = true;
     }
   }
@@ -111,6 +139,18 @@ export async function readSurfaceContextForChat(surface, actionId, opts = {}) {
       droppedRecordData: budgeted.droppedRecordData
     }
   };
+}
+
+/** Result evidence uses the same per-tool, per-org, per-chat disclosure as inspection. */
+export function prepareLogiOperationEvidence(surface, raw, { sessionKey, dataClass = 'metadata' } = {}) {
+  const scope = logiOrgScope(surfaceScope(surface));
+  let confirmed = dataClass === 'record-data' && consent.has(surface.id, scope, sessionKey);
+  if (dataClass === 'record-data' && !confirmed) {
+    confirmed = window.confirm(t('logi.privacy.recordData.body', { max: LOGI_RECORD_ROW_CAP }));
+    if (confirmed) consent.grant(surface.id, scope, sessionKey);
+  }
+  const result = budgetLogiContext(raw, { dataClass, confirmedRecordData: confirmed });
+  return { evidence: result.context, truncated: result.truncated, dataOmitted: result.droppedRecordData };
 }
 
 /**

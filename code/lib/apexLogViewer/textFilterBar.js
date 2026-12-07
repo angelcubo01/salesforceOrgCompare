@@ -64,14 +64,17 @@ export function mountTextFilterBar(monaco, editor, lineEvents, t) {
       </label>
     </div>
     <div class="apex-log-text-filters">
+      <span class="apex-log-text-filters-label">${escapeHtml(t('apexLogViewer.textFilter.showLabel'))}</span>
       ${FILTER_KEYS.map(
-        (key) => `<label class="apex-log-text-filter-label">
+        (key) => `<label class="apex-log-text-filter-label" title="${escapeHtml(t(`apexLogViewer.textFilter.hint.${key}`))}">
         <input type="checkbox" data-filter="${key}" ${enabled.has(key) ? 'checked' : ''} />
         ${escapeHtml(t(`apexLogViewer.textFilter.${key}`))}
       </label>`
       ).join('')}
-      <button type="button" class="apex-log-gantt-action" id="apexLogTextRelevant">${escapeHtml(t('apexLogViewer.textFilter.relevantOnly'))}</button>
-      <button type="button" class="apex-log-gantt-action" id="apexLogTextShowAll">${escapeHtml(t('apexLogViewer.textFilter.showAll'))}</button>
+      <span class="apex-log-text-filters-actions">
+        <button type="button" class="apex-log-gantt-action" id="apexLogTextRelevant">${escapeHtml(t('apexLogViewer.textFilter.relevantOnly'))}</button>
+        <button type="button" class="apex-log-gantt-action" id="apexLogTextShowAll">${escapeHtml(t('apexLogViewer.textFilter.showAll'))}</button>
+      </span>
     </div>`;
 
   const stripToggle = toolbar.querySelector('#apexLogTextStripMode');
@@ -96,6 +99,7 @@ export function mountTextFilterBar(monaco, editor, lineEvents, t) {
     const currentModel = editor.getModel();
     if (!currentModel) return;
     const total = sourceLines.length;
+    let visibleCount = total;
 
     if (stripHiddenLines) {
       hiddenDecoIds = editor.deltaDecorations(hiddenDecoIds, []);
@@ -108,6 +112,7 @@ export function mountTextFilterBar(monaco, editor, lineEvents, t) {
       }
 
       const visible = lineMap.length;
+      visibleCount = visible;
       if (countEl) {
         countEl.textContent = t('apexLogViewer.textFilter.countStripped', {
           visible,
@@ -139,8 +144,23 @@ export function mountTextFilterBar(monaco, editor, lineEvents, t) {
       hiddenDecoIds = editor.deltaDecorations(hiddenDecoIds, hidden);
       editor[decoStoreKey] = hiddenDecoIds;
       const visible = total - hidden.length;
+      visibleCount = visible;
       if (countEl) {
         countEl.textContent = t('apexLogViewer.textFilter.count', { visible, total });
+      }
+    }
+
+    // Explica por qué faltan líneas y ofrece verlas: si no, parece que el log está incompleto.
+    if (countEl) {
+      const hiddenCount = Math.max(0, total - visibleCount);
+      countEl.classList.toggle('apex-log-text-filter-count--filtered', hiddenCount > 0);
+      if (hiddenCount > 0) {
+        const showAll = document.createElement('button');
+        showAll.type = 'button';
+        showAll.className = 'apex-log-text-filter-showall';
+        showAll.textContent = t('apexLogViewer.textFilter.hiddenShowAll', { hidden: hiddenCount });
+        showAll.addEventListener('click', () => toolbar.querySelector('#apexLogTextShowAll')?.click());
+        countEl.append(' · ', showAll);
       }
     }
 

@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
@@ -730,4 +731,13 @@ export function getFieldHistoryLogiState() {
     trackedFields: Array.isArray(historyContext?.trackedFields) ? historyContext.trackedFields : [],
     rows: applyClientFilters(lastRows)
   };
+}
+
+export function loadFieldHistoryForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [state.leftOrgId],
+    run: () => loadFieldHistory(),
+    read: () => getFieldHistoryLogiState(),
+    revision: () => lastRows
+  });
 }

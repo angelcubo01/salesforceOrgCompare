@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
@@ -207,4 +208,13 @@ export async function fetchBulkFailedResultsForLogi(opts = {}) {
     if (res?.ok && res.text) out.push({ batchId: String(batch.id || ''), text: String(res.text) });
   }
   return out;
+}
+
+export function loadBulkJobForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [getOrgId()],
+    run: () => loadJob(),
+    read: () => getBulkJobMonitorLogiState(),
+    revision: () => lastJob
+  });
 }

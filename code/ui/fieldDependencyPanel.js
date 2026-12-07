@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 /**
  * Field Dependency: lista CustomObject (org izquierda), retrieve en ambas orgs,
  * tabla de picklists dependientes parseando el .object de la izquierda.
@@ -885,4 +886,13 @@ export function getFieldDependencyLogiState() {
     left: collect(fieldDepCache.leftXml),
     right: collect(fieldDepCache.rightXml)
   };
+}
+
+export function compareFieldDependenciesForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [state.leftOrgId, state.rightOrgId],
+    run: () => runRetrieveBoth(),
+    read: () => getFieldDependencyLogiState(),
+    revision: () => fieldDepCache
+  });
 }

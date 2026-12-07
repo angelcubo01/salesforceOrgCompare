@@ -1286,11 +1286,12 @@ async function openTestRunLogTab(orgId, job, displayJobId, opts = {}) {
     });
     if (!res.ok) {
       showToast(apexTestRunLogErrorMessage(res), 'warn');
-      return;
+      return { ok: false, reason: res?.reason || 'LOG_NOT_AVAILABLE' };
     }
+    if (opts.canOpen && !await opts.canOpen()) return { ok: false, reason: 'CONTEXT_CHANGED' };
     if (res.pick && Array.isArray(res.logs) && res.logs.length) {
       openViewLogRecordsModal(orgId, job, displayJobId, res.logs);
-      return;
+      return { ok: true, opened: false, selectionRequired: true, jobId: displayJobId };
     }
     const lid =
       res.logId != null && String(res.logId).trim() ? String(res.logId).trim() : '';
@@ -1305,12 +1306,35 @@ async function openTestRunLogTab(orgId, job, displayJobId, opts = {}) {
       ...(lid ? { logId: lid } : {}),
       orgId,
       orgLabel: org?.label || '',
-      instanceUrl: org?.instanceUrl || ''
+      instanceUrl: org?.instanceUrl || '',
+      openInTab: opts.openInTab,
+      canOpen: opts.canOpen
     });
     if (!ok) showToast(t('apexTests.logOpenError'), 'warn');
+    return { ok, opened: ok, jobId: displayJobId, logId: lid };
   } finally {
     dismissSpinnerToast();
   }
+}
+
+export async function openApexTestViewForLogi(orgId, target, showLog, canProceed) {
+  const rows = [...document.querySelectorAll('tr[data-org-id][data-job-id]')]
+    .filter((row) => row.dataset.orgId === orgId && row.getClientRects().length > 0);
+  const selected = rows.filter((row) => target ? row.dataset.jobId === target : row.getAttribute('aria-expanded') === 'true');
+  const row = selected[0] || (!target && rows.length === 1 ? rows[0] : null);
+  if (!row || selected.length > 1) return { ok: false, reason: 'SELECT_TEST_RUN' };
+  const jobId = row.dataset.jobId;
+  if (!await canProceed()) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  const response = await bg({ type: 'apexTests:pollRuns', orgId, jobIds: [jobId] });
+  const job = pickRunForStoredJob(response, jobId)?.job;
+  if (!job) return { ok: false, reason: response?.reason || 'TEST_RUN_NOT_FOUND' };
+  if (!await canProceed() || !row.isConnected) return { ok: false, reason: 'CONTEXT_CHANGED' };
+  if (showLog) return openTestRunLogTab(orgId, job, jobId, { openInTab: true, canOpen: canProceed });
+  if (row.getAttribute('aria-expanded') !== 'true') {
+    await toggleHubRunExpand(runExpandKey(orgId, jobId), { orgId, jobId, anchorTr: row, colSpan: 6,
+      terminal: ['Completed', 'Failed', 'Aborted', 'Error'].includes(job.Status) });
+  }
+  return { ok: true, opened: true, jobId, salesforceStatus: job.Status };
 }
 
 /**

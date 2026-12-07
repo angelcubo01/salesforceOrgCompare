@@ -17,6 +17,8 @@ import { WAVE1_PROMPTS } from './prompts/wave1.js';
 import { WAVE2_PROMPTS } from './prompts/wave2.js';
 import { WAVE3_PROMPTS } from './prompts/wave3.js';
 import { FRAMEWORK_PROMPTS } from './prompts/framework.js';
+import { APEX_LOG_PROMPTS } from './prompts/apexLog.js';
+import { APEX_SOURCE_PROMPTS } from './prompts/apexSource.js';
 
 /** @typedef {import('./logiContract.js').LogiPromptDefinition} LogiPromptDefinition */
 
@@ -31,7 +33,7 @@ let overrideForTests = null;
 /** @returns {LogiPromptDefinition[]} */
 function allPrompts() {
   if (overrideForTests) return overrideForTests;
-  return [...FRAMEWORK_PROMPTS, ...WAVE1_PROMPTS, ...WAVE2_PROMPTS, ...WAVE3_PROMPTS];
+  return [...FRAMEWORK_PROMPTS, ...APEX_LOG_PROMPTS, ...APEX_SOURCE_PROMPTS, ...WAVE1_PROMPTS, ...WAVE2_PROMPTS, ...WAVE3_PROMPTS];
 }
 
 /** For tests: replace (array) or restore (null) the prompt list. */

@@ -1,7 +1,7 @@
 import { escapeHtml } from '../../../shared/htmlEscape.js';
 import { formatMs, formatLogSize } from '../../../shared/apexLogParser.js';
 import { APEX_LOG_PREVIEW, createPreviewController, mountShowMoreFooter } from './analysisTableUtils.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { wirePanelHelpButtons } from './panelSectionHeading.js';
 
 const LIMIT_KEYS = ['SOQL', 'SOQL_ROWS', 'DML', 'DML_ROWS', 'CPU', 'HEAP', 'CALLOUT'];
 
@@ -21,6 +21,11 @@ function recordUrl(instanceUrl, id, prefix) {
   };
   const path = paths[prefix] || `/${id}`;
   return `${base}${path}`;
+}
+
+/** @param {string} label */
+function isGenericExecutionLabel(label) {
+  return /^\s*(EXECUTION_STARTED|Ejecución|Execution)\s*$/i.test(String(label || ''));
 }
 
 /**
@@ -46,10 +51,33 @@ function buildSummaryContext(parsed) {
   const errors = (parsed.issues || []).filter((i) => i.type === 'error');
   const warnings = (parsed.issues || []).filter((i) => i.type === 'warning');
   const truncated = warnings.some((i) => i.summary === 'Log truncado');
-  const slowest = [...(parsed.timeline || [])]
-    .filter((ev) => ev.durationMs > 0)
-    .sort((a, b) => b.durationMs - a.durationMs)
-    .slice(0, 3);
+  // Puntos lentos con nombre útil: se descartan los nodos genéricos de ejecución
+  // (EXECUTION_STARTED) porque solo repiten la duración total sin decir qué se ejecutó.
+  const logTotalMs = parsed.meta?.durationMs || 0;
+  const candidates = [...(parsed.timeline || [])]
+    .filter((ev) => ev.durationMs > 0 && !isGenericExecutionLabel(ev.label))
+    // Lo que dura prácticamente todo el log es la propia entrada (ya está en la cabecera).
+    // depth 1 = ejecución, depth 2 = su unidad de entrada (la raíz no se aplana).
+    .filter((ev) => !(logTotalMs > 0 && ev.durationMs >= logTotalMs * 0.97 && ev.depth <= 2))
+    .sort((a, b) => b.durationMs - a.durationMs);
+  // 1) Quitar el mismo trabajo visto un nivel más abajo (insertListDML → DML Op:Insert).
+  const distinct = [];
+  for (const ev of candidates) {
+    const nestedDuplicate = distinct.some((kept) =>
+      Number(ev.startNs) >= Number(kept.startNs) && Number(ev.endNs) <= Number(kept.endNs) &&
+      ev.durationMs >= kept.durationMs * 0.9);
+    if (!nestedDuplicate) distinct.push(ev);
+  }
+  // 2) Agrupar llamadas repetidas al mismo método: "insertDML · 4 llamadas" dice más que
+  //    cuatro filas iguales. La línea de salto es la de la llamada más lenta.
+  const groups = new Map();
+  for (const ev of distinct) {
+    const g = groups.get(ev.label);
+    if (g) { g.durationMs += ev.durationMs; g.calls += 1; }
+    else groups.set(ev.label, { ...ev, calls: 1 });
+  }
+  const slowest = [...groups.values()].sort((a, b) => b.durationMs - a.durationMs).slice(0, 5);
+  const totalMs = parsed.meta?.durationMs || 0;
   const limitPeak = parsed.limitPeak || {};
   const allLimits = LIMIT_KEYS.map((key) => {
     const p = limitPeak[key];
@@ -71,6 +99,7 @@ function buildSummaryContext(parsed) {
     warnings,
     truncated,
     slowest,
+    totalMs,
     allLimits,
     limitsAtRisk,
     recordCounts,
@@ -87,68 +116,116 @@ function buildSummaryContext(parsed) {
 function renderHeroBanner(ctx, t) {
   let tone = 'ok';
   let title = t('apexLogViewer.summary.heroOk');
+  let detail = ctx.entry ? t('apexLogViewer.summary.heroOkDetail', { entry: ctx.entry }) : '';
   let cta = '';
   if (ctx.errors.length) {
     tone = 'error';
+    const first = ctx.errors[0];
     title = t('apexLogViewer.summary.heroErrors', { count: ctx.errors.length });
-    cta = `<button type="button" class="apex-log-summary-hero-cta" data-line="${ctx.errors[0].line || 0}">${escapeHtml(t('apexLogViewer.summary.viewFirstError'))}</button>`;
+    // El mensaje de la excepción es lo primero que necesita quien abre el log.
+    // Se quita el prefijo crudo del evento ("[12]|"), que es ruido para quien lo lee.
+    detail = String(first.description || first.summary || '')
+      .split('\n')[0]
+      .replace(/^\s*\[\d+\]\|\s*/, '')
+      .slice(0, 220);
+    cta = `<button type="button" class="apex-log-summary-hero-cta" data-line="${first.line || 0}">${escapeHtml(t('apexLogViewer.summary.viewFirstError'))}</button>
+      <button type="button" class="apex-log-summary-hero-cta apex-log-summary-hero-cta--secondary" data-tab="errors">${escapeHtml(t('apexLogViewer.summary.viewAllErrors'))}</button>`;
   } else if (ctx.truncated) {
     tone = 'warn';
     title = t('apexLogViewer.summary.statusTruncated');
+    detail = t('apexLogViewer.summary.heroTruncatedDetail');
   } else if (ctx.warnings.length) {
     tone = 'warn';
     title = t('apexLogViewer.summary.statusWarnings', { count: ctx.warnings.length });
   }
-  return `<div class="apex-log-summary-hero apex-log-summary-hero--${tone}">
+  const statusText = tone === 'error' ? t('apexLogViewer.summary.verdictError') : tone === 'warn' ? t('apexLogViewer.summary.verdictWarn') : t('apexLogViewer.summary.verdictOk');
+  return `<section class="apex-log-summary-hero apex-log-summary-hero--${tone}" aria-live="polite">
     <span class="apex-log-summary-hero-icon" aria-hidden="true">${tone === 'error' ? '✕' : tone === 'warn' ? '!' : '✓'}</span>
     <div class="apex-log-summary-hero-body">
+      <span class="apex-log-summary-hero-kicker">${escapeHtml(statusText)}</span>
       <strong>${escapeHtml(title)}</strong>
-      ${cta}
+      ${detail ? `<p class="apex-log-summary-hero-detail">${escapeHtml(detail)}</p>` : ''}
+      ${cta ? `<div class="apex-log-summary-hero-actions">${cta}</div>` : ''}
     </div>
-  </div>`;
+    <button type="button" class="apex-log-panel-help apex-log-summary-hero-help" data-tab-help="summary" title="${escapeHtml(t('apexLogViewer.help.panelButton'))}" aria-label="${escapeHtml(t('apexLogViewer.help.panelButton'))}">?</button>
+  </section>`;
 }
 
 /**
  * @param {ReturnType<typeof buildSummaryContext>} ctx
  * @param {(key: string) => string} t
  */
+/** Etiqueta legible de cada gobernador (la clave técnica va en el tooltip). */
+const LIMIT_LABEL_KEYS = {
+  SOQL: 'apexLogViewer.limit.SOQL',
+  SOQL_ROWS: 'apexLogViewer.limit.SOQL_ROWS',
+  DML: 'apexLogViewer.limit.DML',
+  DML_ROWS: 'apexLogViewer.limit.DML_ROWS',
+  CPU: 'apexLogViewer.limit.CPU',
+  HEAP: 'apexLogViewer.limit.HEAP',
+  CALLOUT: 'apexLogViewer.limit.CALLOUT'
+};
+
+function limitStatusLabel(pct, t) {
+  if (pct >= 80) return t('apexLogViewer.limit.statusCritical');
+  if (pct >= 50) return t('apexLogViewer.limit.statusWarn');
+  return t('apexLogViewer.limit.statusOk');
+}
+
+/**
+ * Medidores ordenados por riesgo: el que está más cerca de su límite va primero.
+ * El estado nunca se transmite solo con color: cada fila lleva un texto de estado.
+ */
 function renderLimitsPanel(ctx, t) {
-  const limits = ctx.allLimits.filter((l) => l.max > 0);
+  const limits = ctx.allLimits.filter((l) => l.max > 0).sort((a, b) => b.pct - a.pct);
   if (!limits.length) {
     return `<p class="apex-log-summary-muted">${escapeHtml(t('apexLogViewer.summary.noLimitsData'))}</p>`;
   }
   return limits
     .map((l) => {
-      const rowTone =
-        l.pct >= 80 ? ' apex-log-summary-limit-row--warn' : l.pct >= 50 ? ' apex-log-summary-limit-row--caution' : '';
-      return `<div class="apex-log-summary-limit-row${rowTone}"${l.line ? ` data-line="${l.line}" tabindex="0" role="button"` : ''}>
-        <span class="apex-log-summary-limit-key">${escapeHtml(l.key)}</span>
-        <div class="apex-log-summary-limit-bar"><div class="apex-log-summary-limit-fill apex-log-summary-limit-fill--${limitTone(l.pct)}" style="width:${Math.min(100, l.pct)}%"></div></div>
-        <span class="apex-log-summary-limit-val">${l.used} / ${l.max}</span>
+      const tone = limitTone(l.pct);
+      const label = LIMIT_LABEL_KEYS[l.key] ? t(LIMIT_LABEL_KEYS[l.key]) : l.key;
+      return `<div class="apex-log-summary-limit-row apex-log-summary-limit-row--${tone}"${l.line ? ` data-line="${l.line}" tabindex="0" role="button"` : ''} title="${escapeHtml(l.key)}">
+        <span class="apex-log-summary-limit-key">${escapeHtml(label)}</span>
+        <div class="apex-log-summary-limit-bar" role="meter" aria-valuemin="0" aria-valuemax="${l.max}" aria-valuenow="${l.used}" aria-label="${escapeHtml(label)}"><div class="apex-log-summary-limit-fill apex-log-summary-limit-fill--${tone}" style="width:${Math.max(2, Math.min(100, l.pct))}%"></div></div>
+        <span class="apex-log-summary-limit-val">${l.used.toLocaleString()} / ${l.max.toLocaleString()}</span>
+        <span class="apex-log-summary-limit-pct apex-log-summary-limit-pct--${tone}">${l.pct}% · ${escapeHtml(limitStatusLabel(l.pct, t))}</span>
       </div>`;
     })
     .join('');
 }
 
 /** Da prioridad a los eventos lentos y a patrones repetidos que se pueden investigar. */
+/**
+ * Ranking de lo más lento con barra relativa a la duración total del log.
+ * Las consultas repetidas aparecen como recomendación aparte, con enlace a Base de datos.
+ */
 function renderHighlightsPanel(ctx, t) {
-  const items = [];
-  for (const event of ctx.slowest.filter((row) => row.line).slice(0, 3)) {
+  const rows = ctx.slowest.filter((row) => row.line);
+  const items = rows.map((event, index) => {
     const label = event.label || event.name || event.kind || t('apexLogViewer.summary.slowestOp');
-    items.push(`<button type="button" class="apex-log-summary-highlight" data-line="${event.line}">
-      <span class="apex-log-summary-highlight-kicker">${escapeHtml(t('apexLogViewer.summary.topSlow'))}</span>
-      <span class="apex-log-summary-highlight-body">${escapeHtml(label)} · ${escapeHtml(formatMs(event.durationMs || 0))}</span>
-    </button>`);
-  }
+    const pct = ctx.totalMs > 0 ? Math.min(100, Math.round((event.durationMs / ctx.totalMs) * 100)) : 0;
+    return `<button type="button" class="apex-log-summary-rank" data-line="${event.line}" title="${escapeHtml(label)}">
+      <span class="apex-log-summary-rank-pos" aria-hidden="true">${index + 1}</span>
+      <span class="apex-log-summary-rank-body">
+        <span class="apex-log-summary-rank-label">${escapeHtml(label)}${event.calls > 1 ? `<em class="apex-log-summary-rank-calls">${escapeHtml(t('apexLogViewer.summary.calls', { count: event.calls }))}</em>` : ''}</span>
+        <span class="apex-log-summary-rank-bar" aria-hidden="true"><span style="width:${Math.max(2, pct)}%"></span></span>
+      </span>
+      <span class="apex-log-summary-rank-val">${escapeHtml(formatMs(event.durationMs || 0))}<small>${escapeHtml(t('apexLogViewer.summary.pctOfTotal', { pct }))}</small></span>
+    </button>`;
+  });
+  const tips = [];
   if (ctx.duplicateGroups) {
-    items.push(`<button type="button" class="apex-log-summary-highlight" data-tab="database">
-      <span class="apex-log-summary-highlight-kicker">${escapeHtml(t('apexLogViewer.summary.soqlDuplicates'))}</span>
-      <span class="apex-log-summary-highlight-body">${escapeHtml(t('apexLogViewer.summary.soqlDuplicatesDetail', { count: ctx.duplicateGroups }))}</span>
+    tips.push(`<button type="button" class="apex-log-summary-tip" data-tab="database">
+      <span class="apex-log-summary-tip-icon" aria-hidden="true">!</span>
+      <span><strong>${escapeHtml(t('apexLogViewer.summary.soqlDuplicates'))}</strong>
+      ${escapeHtml(t('apexLogViewer.summary.soqlDuplicatesHint', { count: ctx.duplicateGroups }))}</span>
     </button>`);
   }
-  return items.length
-    ? `<div class="apex-log-summary-highlights">${items.join('')}</div>`
-    : `<p class="apex-log-summary-muted">${escapeHtml(t('apexLogViewer.summary.noHighlights'))}</p>`;
+  if (!items.length && !tips.length) {
+    return `<p class="apex-log-summary-muted">${escapeHtml(t('apexLogViewer.summary.noHighlights'))}</p>`;
+  }
+  return `${items.length ? `<div class="apex-log-summary-ranking">${items.join('')}</div>` : ''}${tips.join('')}`;
 }
 
 /**
@@ -170,10 +247,16 @@ function renderLeadContext(parsed, ctx, t, recordPillsHtml) {
     );
   }
   if (!rows.length && !recordPillsHtml) return '';
-  return `<section class="apex-log-summary-lead">
-    <div class="apex-log-summary-lead-rows">${rows.join('')}</div>
-    ${recordPillsHtml ? `<div class="apex-log-summary-lead-records">${recordPillsHtml}</div>` : ''}
-  </section>`;
+  // Los chips de registros llevan su propia etiqueta: sin ella no se entiende qué representan.
+  const records = recordPillsHtml
+    ? `<div class="apex-log-summary-lead-row apex-log-summary-lead-row--records">
+        <span class="apex-log-summary-lead-k" title="${escapeHtml(t('apexLogViewer.summary.recordsHint'))}">${escapeHtml(t('apexLogViewer.summary.recordsTouched'))}</span>
+        <div class="apex-log-summary-lead-records">${recordPillsHtml}</div>
+      </div>`
+    : '';
+  return `<div class="apex-log-summary-lead">
+    <div class="apex-log-summary-lead-rows">${rows.join('')}${records}</div>
+  </div>`;
 }
 
 /**
@@ -288,67 +371,68 @@ export function renderSummaryView(mount, parsed, onJump, t, opts = {}) {
   const recordPillsHtml = recordPills.join('');
   const leadContext = renderLeadContext(parsed, ctx, t, recordPillsHtml);
 
+  const soqlRows = soqlGovernor.counted ?? (parsed.soql || []).length;
+  const dmlCount = (parsed.dml || []).length;
+  const calloutCount = (parsed.callouts || []).length;
+  const kpi = (id, labelKey, value, hint, tone = '', tab = '') => `
+      <${tab ? `button type="button" data-tab="${tab}"` : 'div'} class="apex-log-summary-card${tone ? ` apex-log-summary-card--${tone}` : ''}" data-kpi="${id}">
+        <span class="apex-log-summary-card-label">${escapeHtml(t(labelKey))}</span>
+        <strong>${value}</strong>
+        ${hint ? `<span class="apex-log-summary-card-hint">${escapeHtml(hint)}</span>` : ''}
+      </${tab ? 'button' : 'div'}>`;
+
   mount.innerHTML = `
-    ${panelSectionHeading('summary', t('apexLogViewer.tab.summary'), t)}
+    <div class="apex-log-summary-layout">
     ${renderHeroBanner(ctx, t)}
-    ${leadContext}
     <div class="apex-log-summary-grid">
-      <div class="apex-log-summary-card">
-        <span class="apex-log-summary-card-label">${escapeHtml(t('apexLogViewer.meta.duration'))}</span>
-        <strong>${escapeHtml(formatMs(parsed.meta?.durationMs || 0))}</strong>
-      </div>
-      <div class="apex-log-summary-card">
-        <span class="apex-log-summary-card-label">${escapeHtml(t('apexLogViewer.meta.size'))}</span>
-        <strong>${escapeHtml(formatLogSize(parsed.meta?.sizeBytes || 0))}</strong>
-      </div>
-      <div class="apex-log-summary-card">
-        <span class="apex-log-summary-card-label">${escapeHtml(t('apexLogViewer.summary.soqlCount'))}</span>
-        <strong>${soqlLimitDisplay}${soqlPeak ? ` / ${soqlPeak.max}` : ''}</strong>
-      </div>
-      <div class="apex-log-summary-card">
-        <span class="apex-log-summary-card-label">${escapeHtml(t('apexLogViewer.summary.dmlCount'))}</span>
-        <strong>${(parsed.dml || []).length}</strong>
-      </div>
-      <div class="apex-log-summary-card">
-        <span class="apex-log-summary-card-label">${escapeHtml(t('apexLogViewer.summary.calloutCount'))}</span>
-        <strong>${(parsed.callouts || []).length}${calloutPeak ? ` / ${calloutPeak.max}` : ''}</strong>
-      </div>
-      <div class="apex-log-summary-card">
-        <span class="apex-log-summary-card-label">${escapeHtml(t('apexLogViewer.summary.errors'))}</span>
-        <strong class="${ctx.errors.length ? 'apex-log-text--error' : ''}">${ctx.errors.length}</strong>
-      </div>
-      ${
-        ctx.debugCount
-          ? `<div class="apex-log-summary-card">
-        <span class="apex-log-summary-card-label">${escapeHtml(t('apexLogViewer.summary.debugCount'))}</span>
-        <strong>${ctx.debugCount}</strong>
-      </div>`
-          : ''
-      }
+      ${kpi('duration', 'apexLogViewer.meta.duration', escapeHtml(formatMs(parsed.meta?.durationMs || 0)), formatLogSize(parsed.meta?.sizeBytes || 0), '', 'timeline')}
+      ${kpi('errors', 'apexLogViewer.summary.errors', String(ctx.errors.length), ctx.errors.length ? t('apexLogViewer.summary.kpiErrorsHint') : t('apexLogViewer.summary.kpiNoErrors'), ctx.errors.length ? 'error' : 'ok', ctx.errors.length ? 'errors' : '')}
+      ${kpi('soql', 'apexLogViewer.summary.soqlCount',
+        // Valor principal = pico por transacción frente al límite (lo que Salesforce aplica).
+        soqlPeak ? `${soqlLimitDisplay}<small> / ${soqlPeak.max}</small>` : String(soqlRows),
+        soqlPeak && soqlRows !== soqlLimitDisplay ? t('apexLogViewer.summary.kpiSoqlLogTotal', { count: soqlRows }) : '',
+        soqlPeak ? limitTone(Math.round((soqlLimitDisplay / soqlPeak.max) * 100)) : '',
+        'database')}
+      ${kpi('dml', 'apexLogViewer.summary.dmlCount', String(dmlCount), '', '', dmlCount ? 'database' : '')}
+      ${kpi('callouts', 'apexLogViewer.summary.calloutCount', String(calloutCount), calloutPeak ? t('apexLogViewer.summary.kpiLimitHint', { max: calloutPeak.max }) : '', '', calloutCount ? 'network' : '')}
+      ${ctx.debugCount ? kpi('debug', 'apexLogViewer.summary.debugCount', String(ctx.debugCount), t('apexLogViewer.summary.kpiDebugHint'), '', 'network') : ''}
     </div>
     <div class="apex-log-summary-panels">
-      <section class="apex-log-summary-panel" id="apexLogSummaryStatusPanel">
-        <h3>${escapeHtml(t('apexLogViewer.summary.panelStatus'))}</h3>
-      </section>
       <section class="apex-log-summary-panel" id="apexLogSummaryLimitsPanel">
-        <h3>${escapeHtml(t('apexLogViewer.summary.panelLimits'))}</h3>
+        <header class="apex-log-summary-panel-head">
+          <h3>${escapeHtml(t('apexLogViewer.summary.panelLimits'))}</h3>
+          <span class="apex-log-summary-panel-sub">${escapeHtml(t('apexLogViewer.summary.panelLimitsSub'))}</span>
+        </header>
         <div id="apexLogSummaryLimitsBody">${renderLimitsPanel(ctx, t)}</div>
       </section>
       <section class="apex-log-summary-panel" id="apexLogSummaryHighlightsPanel">
-        <h3>${escapeHtml(t('apexLogViewer.summary.panelHighlights'))}</h3>
+        <header class="apex-log-summary-panel-head">
+          <h3>${escapeHtml(t('apexLogViewer.summary.panelHighlights'))}</h3>
+          <span class="apex-log-summary-panel-sub">${escapeHtml(t('apexLogViewer.summary.panelHighlightsSub'))}</span>
+        </header>
         ${renderHighlightsPanel(ctx, t)}
       </section>
     </div>
+    <div class="apex-log-summary-panels apex-log-summary-panels--secondary">
+      <section class="apex-log-summary-panel" id="apexLogSummaryStatusPanel">
+        <h3>${escapeHtml(t('apexLogViewer.summary.panelStatus'))}</h3>
+      </section>
+      ${leadContext ? `<section class="apex-log-summary-panel apex-log-summary-panel--context">
+        <h3>${escapeHtml(t('apexLogViewer.summary.panelContext'))}</h3>
+        ${leadContext}
+      </section>` : ''}
+    </div>
     ${
       quickNav.length
-        ? `<div class="apex-log-summary-quicknav">
+        ? `<nav class="apex-log-summary-quicknav" aria-label="${escapeHtml(t('apexLogViewer.summary.quickNav'))}">
         <span class="apex-log-summary-quicknav-label">${escapeHtml(t('apexLogViewer.summary.quickNav'))}</span>
         <div class="apex-log-summary-quicknav-btns">
-          ${quickNav.map((tab) => `<button type="button" class="apex-log-summary-quicknav-btn" data-tab="${escapeHtml(tab.id)}">${escapeHtml(tab.label)}</button>`).join('')}
+          ${quickNav.map((tab) => `<button type="button" class="apex-log-summary-quicknav-btn" data-tab="${escapeHtml(tab.id)}">${escapeHtml(tab.label)} →</button>`).join('')}
         </div>
-      </div>`
+      </nav>`
         : ''
-    }`;
+    }
+    </div>`;
 
   const statusPanel = mount.querySelector('#apexLogSummaryStatusPanel');
 

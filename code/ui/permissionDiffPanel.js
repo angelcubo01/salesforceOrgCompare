@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
@@ -1458,4 +1459,13 @@ export function getPermissionDiffLogiState() {
   const data = compare ? lastCompare : lastSingle;
   if (!data || !committedContainer) return null;
   return { mode: 'container', compare, container: { containerType: committedContainer.containerType, name: committedContainer.name }, data };
+}
+
+export function loadPermissionsForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [state.leftOrgId, ...(state.permissionDiffCompareMode ? [state.rightOrgId] : [])],
+    run: () => runLoad(),
+    read: () => getPermissionDiffLogiState(),
+    revision: () => getPermissionDiffLogiState()?.data
+  });
 }

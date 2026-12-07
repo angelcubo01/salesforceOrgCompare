@@ -1,6 +1,6 @@
 import { expect, openExtensionPage, test, waitForCodeBoot } from './extension.fixture.js';
 
-test('keeps separate conversations, restores their context and isolates tools and orgs', async ({ extensionContext, extensionId }) => {
+test('shares the active conversation across tools and isolates organization data in model requests', async ({ extensionContext, extensionId }) => {
   const page = await openExtensionPage(extensionContext, extensionId, 'code/code.html');
   await waitForCodeBoot(page);
   const setup = async () => {
@@ -11,6 +11,7 @@ test('keeps separate conversations, restores their context and isolates tools an
       if (message?.type === 'aiAdvisor:getConfig') return { ok: true, config: { enabled: true, operational: true, showButton: true } };
       if (message?.type === 'aiAdvisor:getSessionIteration') return { ok: true, iteration: 0 };
       if (message?.type === 'aiAdvisor:checkUsageLimits') return { ok: true };
+      if (message?.type === 'aiAdvisor:chatTitle') return message.text === 'First question' ? { ok: true, title: 'Generated first' } : { ok: false };
       if (message?.type === 'aiAdvisor:chat') {
         window.historyCalls.push(structuredClone(message));
         return { ok: true, content: 'Answer saved.', iteration: 1, toolsSupported: true, localToolCalls: [] };
@@ -21,7 +22,7 @@ test('keeps separate conversations, restores their context and isolates tools an
     window.openHistoryTest = (orgId = 'history-org', surfaceId = 'logi.anonymous-apex', artifactId = 'tab-a') => openLogiAdvisor({
       getParsed: () => ({}), getRawContent: () => '', getComparisonContext: () => null,
       surface: { id: surfaceId, toolId: 'AnonymousApex', actionIds: [], getOrgId: () => orgId, getContext: () => ({}) },
-      surfaceContext: { editor: 'Original editor context' },
+      surfaceContext: { editor: `Editor context for ${orgId}` },
       payload: { orgId, surfaceId, artifactId, title: artifactId, toolId: 'AnonymousApex' }
     });
     await window.openHistoryTest();
@@ -43,32 +44,42 @@ test('keeps separate conversations, restores their context and isolates tools an
   const history = modal.locator('#logiAdvisorHistory');
   await expect(history.locator('.logi-history-item')).toHaveCount(2);
   await expect(history.locator('input')).toHaveCount(0);
-  await history.getByRole('button', { name: /First question/ }).click();
+  await expect(history.locator('.logi-history-item').first()).toContainText('Second question');
+  const firstRow = history.locator('.logi-history-row').filter({ hasText: 'Generated first' });
+  await expect(firstRow).toBeVisible();
+  await firstRow.getByRole('button', { name: /pin chat|fijar chat/i }).click();
+  await expect(history.locator('.logi-history-item').first()).toContainText('Generated first');
+  page.once('dialog', (dialog) => dialog.accept('My renamed chat'));
+  await history.locator('.logi-history-row').filter({ hasText: 'Generated first' }).getByRole('button', { name: /rename chat|renombrar chat/i }).click();
+  await expect(history.locator('.logi-history-item').first()).toContainText('My renamed chat');
+  await history.getByRole('button', { name: /My renamed chat/ }).click();
   await expect(modal.locator('#logiAdvisorMessages')).toContainText('First question');
   await expect(modal.locator('#logiAdvisorMessages')).not.toContainText('Second question');
   await send('Continue first');
   const call = await page.evaluate(() => window.historyCalls.at(-1));
-  expect(JSON.stringify(call)).toContain('Original editor context');
+  expect(JSON.stringify(call)).toContain('Editor context for history-org');
   expect(JSON.stringify(call)).toContain('First question');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForCodeBoot(page);
   await page.evaluate(setup);
   await expect(modal.locator('#logiAdvisorMessages')).toContainText('Continue first');
-  await page.evaluate(() => window.openHistoryTest('history-org', 'logi.anonymous-apex', 'tab-b'));
+  await page.evaluate(() => window.openHistoryTest('history-org', 'logi.query-explorer', 'tab-b'));
+  await expect(modal.locator('#logiAdvisorMessages')).toContainText('Continue first');
+  await expect(modal.locator('#logiAdvisorSurfaceBadge')).toHaveCount(0);
+  await send('Same organization in another tool');
+  const acrossTools = await page.evaluate(() => window.historyCalls.at(-1));
+  expect(acrossTools).toMatchObject({ surfaceId: 'logi.query-explorer', sessionKey: call.sessionKey });
+  expect(JSON.stringify(acrossTools.messages)).toContain('First question');
+  await page.evaluate(() => window.openHistoryTest('other-org', 'logi.query-explorer'));
+  await expect(modal.locator('#logiAdvisorMessages')).toContainText('First question');
+  await send('Current organization only');
+  const scoped = await page.evaluate(() => window.historyCalls.at(-1));
+  expect(scoped).toMatchObject({ orgId: 'other-org', sessionKey: call.sessionKey });
+  expect(JSON.stringify(scoped)).not.toContain('Editor context for history-org');
+  expect(JSON.stringify(scoped.messages)).not.toContain('First question');
   await modal.locator('#logiAdvisorHistoryBtn').click();
-  await history.getByRole('button', { name: /First question/ }).click();
-  await expect(modal.locator('#logiAdvisorHistoryNotice')).toBeVisible();
-  await send('Explain the saved context');
-  const archivedCall = await page.evaluate(() => window.historyCalls.at(-1));
-  expect(archivedCall.historyReadOnly).toBe(true);
-  expect(archivedCall.surfaceCanApply).toBe(false);
-  expect(archivedCall.surfaceAccess.execute).toBe(false);
-  await page.evaluate(() => window.openHistoryTest('history-org', 'logi.query-explorer'));
-  await modal.locator('#logiAdvisorHistoryBtn').click();
-  await expect(history.locator('.logi-history-item')).toHaveCount(0);
-  await page.evaluate(() => window.openHistoryTest('other-org'));
-  await modal.locator('#logiAdvisorHistoryBtn').click();
-  await expect(history.locator('.logi-history-item')).toHaveCount(0);
+  await expect(history.locator('.logi-history-item')).toHaveCount(2);
+  await page.close();
 });
 
 test('archives more than 40 conversations without dropping unexpired history', async ({ extensionContext, extensionId }) => {
@@ -91,4 +102,59 @@ test('archives more than 40 conversations without dropping unexpired history', a
     return { count: (await lib.listLogiSessions(payload)).length, first: (await lib.readLogiSession(keys[0]))?.messages[0]?.content, hidden, removed: await archive.readLogiHistory(expiredKey) === null };
   });
   expect(result).toEqual({ count: 45, first: 'Question 0', hidden: true, removed: true });
+});
+
+test('settings clear a shared conversation in two tabs and reject a late response', async ({ extensionContext, extensionId }) => {
+  test.setTimeout(120_000);
+  const first = await openExtensionPage(extensionContext, extensionId, 'code/code.html');
+  const second = await openExtensionPage(extensionContext, extensionId, 'code/code.html');
+  await Promise.all([waitForCodeBoot(first), waitForCodeBoot(second)]);
+  const setup = async (seed) => {
+    const history = await import('../shared/logi/logiAdvisorSession.js');
+    if (seed) {
+      const { generation } = await history.readGlobalLogiChat();
+      const key = history.createLogiSessionKey('global');
+      await history.selectGlobalLogiChat({ key, generation });
+      await history.writeLogiSession(key, {
+        generation, meta: { chatTitle: 'To be cleared', pinned: true },
+        messages: [{ role: 'user', content: 'Shared conversation', orgScope: '[]', turnId: 'original' }]
+      });
+    }
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    chrome.runtime.connect = () => { throw new Error('test fallback'); };
+    chrome.runtime.sendMessage = async (message, ...rest) => {
+      if (message?.type === 'aiAdvisor:getConfig') return { ok: true, config: { enabled: true, operational: true, showButton: true } };
+      if (message?.type === 'aiAdvisor:getSessionIteration') return { ok: true, iteration: 0 };
+      if (message?.type === 'aiAdvisor:checkUsageLimits') return { ok: true };
+      if (message?.type === 'aiAdvisor:chat') {
+        await new Promise((resolve) => { window.completeLateChat = resolve; });
+        return { ok: true, content: 'Late answer', localToolCalls: [] };
+      }
+      return original(message, ...rest);
+    };
+    const { openLogiAdvisor } = await import('./lib/logi/logiAdvisorModal.js');
+    await openLogiAdvisor({ getParsed: () => ({}), getRawContent: () => '', payload: {} });
+  };
+  await first.evaluate(setup, true);
+  await second.evaluate(setup, false);
+  for (const page of [first, second]) await expect(page.locator('#logiAdvisorMessages')).toContainText('Shared conversation');
+  await first.locator('#logiAdvisorInput').fill('Keep this reply pending');
+  await first.locator('#logiAdvisorSend').click();
+  await expect.poll(() => first.evaluate(() => typeof window.completeLateChat)).toBe('function');
+  await expect(second.locator('#logiAdvisorMessages')).toContainText('Keep this reply pending');
+
+  const settings = await openExtensionPage(extensionContext, extensionId, 'popup/settings.html#settingsLogi');
+  await settings.waitForFunction(() => typeof window.__settingsT === 'function');
+  await settings.evaluate(() => { document.getElementById('settingsLogi').hidden = false; });
+  await settings.locator('#settingsLogiClearHistory').click();
+  await settings.locator('#settingsLogiClearHistoryAccept').click();
+  await expect(settings.locator('#settingsLogiHistoryStatus')).toContainText(/history cleared|historial de chats borrado/i);
+
+  await first.evaluate(() => window.completeLateChat());
+  for (const page of [first, second]) {
+    await expect(page.locator('#logiAdvisorMessages')).not.toContainText(/Shared conversation|Keep this reply pending|Late answer/);
+  }
+  await expect.poll(() => second.evaluate(async () =>
+    (await (await import('../shared/logi/logiAdvisorSession.js')).listLogiSessions()).length)).toBe(0);
+  await Promise.all([first.close(), second.close(), settings.close()]);
 });

@@ -21,7 +21,8 @@ import {
 import { buildRecordEditorRows, buildUpdatePayloadFromRows } from '../../shared/recordEditorModel.js';
 import { buildRecordViewUrl } from '../../shared/idActionsApi.js';
 import { logToolUsage } from './toolUsageLog.js';
-import { confirmSfocOrgAction, confirmSfocToolAction } from './sfocModal.js';
+import { confirmSfocToolAction } from './sfocModal.js';
+import { confirmPanelOperation } from './panelOperationConfirmation.js';
 
 /** @type {'import'} */
 let activeTab = 'import';
@@ -414,7 +415,7 @@ function cancelEdit() {
   renderRecordEditorTable();
 }
 
-async function saveRecord() {
+async function saveRecord(options = {}) {
   if (guardToolAction('dml_execute')) return;
   const orgId = getOrgId();
   const objectApiName = document.getElementById('dataWorkbenchObjectSelect')?.value || '';
@@ -435,7 +436,9 @@ async function saveRecord() {
     return;
   }
 
-  if (!await confirmSfocOrgAction({
+  const recordId = document.getElementById('dataWorkbenchRecordIdInput')?.value?.trim() || '';
+  const snapshot = JSON.stringify([editorMode, [...editingFields], values]);
+  const reason = await confirmPanelOperation(options, {
     orgId,
     description: t('modal.confirmRecordSave', {
       operation: editorMode === 'create' ? t('dataWorkbench.insert') : t('dataWorkbench.update'),
@@ -444,14 +447,16 @@ async function saveRecord() {
     confirmLabel: editorMode === 'create' ? t('modal.action.createRecord') : t('modal.action.updateRecord'),
     risk: 'write',
     variant: 'standard'
-  })) return;
+  }, () => orgId === getOrgId() && objectApiName === document.getElementById('dataWorkbenchObjectSelect')?.value &&
+    recordId === (document.getElementById('dataWorkbenchRecordIdInput')?.value?.trim() || '') &&
+    snapshot === JSON.stringify([editorMode, [...editingFields], collectEditorValues()]));
+  if (reason) return { ok: false, reason };
 
   if (editorMode !== 'create') {
     if (!lastRecord) {
       showToast(t('recordEditor.loadFirst'), 'warn');
       return;
     }
-    const recordId = document.getElementById('dataWorkbenchRecordIdInput')?.value?.trim() || '';
     if (!recordId) {
       showToast(t('dataWorkbench.idRequired'), 'warn');
       return;
@@ -466,6 +471,9 @@ async function saveRecord() {
         objectApiName,
         records: [payload]
       });
+      if (options.canProceed && (!res?.ok || res.results?.[0]?.success === false)) {
+        return { ok: false, reason: res?.reason || 'DML_FAILED' };
+      }
       if (!res?.ok) throw new Error(res?.error || t('dataWorkbench.dmlFailed'));
       showToast(t('dataWorkbench.dmlSuccess'), 'success');
       editorMode = 'view';
@@ -473,6 +481,7 @@ async function saveRecord() {
       updateEditorActionButtons();
       await loadRecord();
       void logToolUsage('DataWorkbench', 'update', { ok: true });
+      return { ok: true, rows: [{ id: recordId }] };
     } catch (e) {
       void handleToolError(e, { artifact_type: 'DataWorkbench', phase: 'save' });
       showToast(String(e?.message || e), 'error');
@@ -492,6 +501,9 @@ async function saveRecord() {
         objectApiName,
         records: [payload]
       });
+      if (options.canProceed && (!res?.ok || res.results?.[0]?.success === false)) {
+        return { ok: false, reason: res?.reason || 'DML_FAILED' };
+      }
       if (!res?.ok) throw new Error(res?.error || t('dataWorkbench.dmlFailed'));
       const newId = res.results?.[0]?.id || res.results?.[0]?.Id;
       if (newId) {
@@ -503,6 +515,7 @@ async function saveRecord() {
       updateEditorActionButtons();
       if (newId) await loadRecord();
       void logToolUsage('DataWorkbench', 'insert', { ok: true });
+      return { ok: true, rows: [{ id: newId }] };
     } catch (e) {
       void handleToolError(e, { artifact_type: 'DataWorkbench', phase: 'create' });
       showToast(String(e?.message || e), 'error');
@@ -512,7 +525,7 @@ async function saveRecord() {
   }
 }
 
-async function runRecordDml(operation) {
+async function runRecordDml(operation, options = {}) {
   if (guardToolAction('dml_execute')) return;
   const orgId = getOrgId();
   const objectApiName = document.getElementById('dataWorkbenchObjectSelect')?.value || '';
@@ -521,7 +534,7 @@ async function runRecordDml(operation) {
     showToast(t('dataWorkbench.idRequired'), 'warn');
     return;
   }
-  if (!await confirmSfocOrgAction({
+  const reason = await confirmPanelOperation(options, {
     orgId,
     description: operation === 'purge'
       ? t('dataWorkbench.purgeConfirm')
@@ -533,7 +546,9 @@ async function runRecordDml(operation) {
         : t('modal.action.undeleteRecord'),
     risk: operation === 'undelete' ? 'write' : 'destructive',
     variant: operation === 'undelete' ? 'standard' : 'destructive'
-  })) return;
+  }, () => orgId === getOrgId() && objectApiName === document.getElementById('dataWorkbenchObjectSelect')?.value &&
+    recordId === document.getElementById('dataWorkbenchRecordIdInput')?.value?.trim());
+  if (reason) return { ok: false, reason };
   showToastWithSpinner(t('dataWorkbench.runningDml'));
   try {
     const res = await bg({
@@ -543,6 +558,9 @@ async function runRecordDml(operation) {
       objectApiName,
       records: operation === 'undelete' || operation === 'purge' ? [recordId] : [{ Id: recordId }]
     });
+    if (options.canProceed && (!res?.ok || res.results?.[0]?.success === false)) {
+      return { ok: false, reason: res?.reason || 'DML_FAILED' };
+    }
     if (!res?.ok) throw new Error(res?.error || t('dataWorkbench.dmlFailed'));
     showToast(t('dataWorkbench.dmlSuccess'), 'success');
     if (operation === 'delete' || operation === 'purge') {
@@ -553,6 +571,7 @@ async function runRecordDml(operation) {
       await loadRecord();
     }
     void logToolUsage('DataWorkbench', operation, { ok: true });
+    return { ok: true, rows: [{ id: recordId }] };
   } catch (e) {
     void handleToolError(e, { artifact_type: 'DataWorkbench', phase: operation });
     showToast(String(e?.message || e), 'error');
@@ -1460,17 +1479,17 @@ function onImportFileSelected(file) {
   reader.readAsText(file, 'UTF-8');
 }
 
-async function runImport() {
+async function runImport(options = {}) {
   if (importRunInFlight || importRunStartPending) return;
   importRunStartPending = true;
   try {
-    await runImportOnce();
+    return await runImportOnce(options);
   } finally {
     importRunStartPending = false;
   }
 }
 
-async function runImportOnce() {
+async function runImportOnce(options) {
   if (guardToolAction('bulk_import') || guardToolAction('dml_execute')) return;
   const orgId = getOrgId();
   const objectApiName = document.getElementById('dataWorkbenchImportObjectSelect')?.value || '';
@@ -1553,7 +1572,13 @@ async function runImportOnce() {
   )) return;
   const sourceImport = parsedImport;
 
-  if (!await confirmSfocOrgAction({
+  const isSameSelection = () => sourceImport === parsedImport && getOrgId() === orgId &&
+    objectApiName === document.getElementById('dataWorkbenchImportObjectSelect')?.value &&
+    operation === document.getElementById('dataWorkbenchImportOperation')?.value &&
+    (operation !== 'upsert' || externalIdField === document.getElementById('dataWorkbenchImportExternalId')?.value) &&
+    JSON.stringify(columnMap) === JSON.stringify(collectCsvColumnMap()) &&
+    JSON.stringify({ records, rowIndexes }) === JSON.stringify(buildImportRecordsFromParsed(columnMap, activeImportRowIndexes()));
+  const reason = await confirmPanelOperation(options, {
     orgId,
     description: t('modal.confirmDataImport', {
       operation,
@@ -1563,7 +1588,8 @@ async function runImportOnce() {
     confirmLabel: t('modal.action.importRecords'),
     risk: operation === 'delete' || operation === 'hardDelete' ? 'destructive' : 'write',
     variant: operation === 'delete' || operation === 'hardDelete' ? 'destructive' : 'standard'
-  })) return;
+  }, isSameSelection);
+  if (reason) return { ok: false, reason };
 
   importRunComplete = true;
   importRowStatuses = new Array(parsedImport.rows.length).fill(null);
@@ -1590,6 +1616,7 @@ async function runImportOnce() {
       batchSize,
       threads
     });
+    if (options.canProceed && !res?.ok) return { ok: false, reason: res?.reason || 'IMPORT_FAILED' };
     if (!res?.ok) throw new Error(res?.error || t('dataWorkbench.dmlFailed'));
     const results = Array.isArray(res.results) ? res.results : [];
     if (parsedImport === sourceImport) {
@@ -1613,6 +1640,10 @@ async function runImportOnce() {
       ok === records.length ? 'success' : (ok ? 'warn' : 'error')
     );
     void logToolUsage('DataWorkbench', 'import', { ok: ok === records.length, rowCount: records.length });
+    return {
+      ok: ok === records.length, status: 'completed', total: records.length, succeeded: ok, failed: records.length - ok,
+      rows: results.slice(0, 50).map(({ id, success, errors }, index) => ({ id, row: rowIndexes[index] + 1, success, errors }))
+    };
   } catch (e) {
     const detail = String(e?.message || e);
     if (parsedImport === sourceImport) {
@@ -1628,6 +1659,27 @@ async function runImportOnce() {
     setImportRunBusy(false);
     dismissSpinnerToast();
   }
+}
+
+export async function runDataWorkbenchOperationForLogi(operation, options) {
+  const recordActions = { delete_record: 'delete', restore_record: 'undelete', purge_record: 'purge' };
+  const result = operation === 'import_records'
+    ? await runImport(options)
+    : operation === 'save_record' ? await saveRecord(options) : await runRecordDml(recordActions[operation], options);
+  return result || { ok: false, reason: 'DATA_OPERATION_NOT_READY' };
+}
+
+export function getDataWorkbenchLogiTarget() {
+  return {
+    orgId: getOrgId(), editorMode, editing: [...editingFields], values: collectEditorValues(),
+    object: document.getElementById('dataWorkbenchObjectSelect')?.value,
+    recordId: document.getElementById('dataWorkbenchRecordIdInput')?.value,
+    importObject: document.getElementById('dataWorkbenchImportObjectSelect')?.value,
+    importOperation: document.getElementById('dataWorkbenchImportOperation')?.value,
+    externalId: document.getElementById('dataWorkbenchImportExternalId')?.value,
+    mapping: collectCsvColumnMap(),
+    importRecords: parsedImport ? buildImportRecordsFromParsed(collectCsvColumnMap(), activeImportRowIndexes()) : null
+  };
 }
 
 function onRecordIdInput() {

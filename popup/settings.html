@@ -160,6 +160,15 @@
             <button type="button" id="settingsLogiSave" class="settings-secondary settings-primary-action" data-i18n="settings.logi.saveLanguage"></button>
           </div>
           <p id="settingsLogiStatus" class="settings-status" role="status"></p>
+          <div class="settings-actions">
+            <button type="button" class="settings-secondary settings-logi-danger" id="settingsLogiClearHistory" data-i18n="settings.logi.clearHistory" aria-controls="settingsLogiClearHistoryConfirm" aria-expanded="false"></button>
+          </div>
+          <div id="settingsLogiClearHistoryConfirm" hidden>
+            <p class="settings-hint" data-i18n="settings.logi.clearHistoryPrompt"></p>
+            <button type="button" id="settingsLogiClearHistoryAccept" class="settings-secondary settings-logi-danger" data-i18n="settings.logi.clearHistory"></button>
+            <button type="button" id="settingsLogiClearHistoryCancel" class="settings-secondary" data-i18n="common.cancel"></button>
+          </div>
+          <p id="settingsLogiHistoryStatus" class="settings-status" role="status"></p>
         </section>
 
         <section class="settings-card" aria-labelledby="settings-orgs-heading" data-settings-tab-content="general">

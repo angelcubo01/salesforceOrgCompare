@@ -57,6 +57,18 @@ export function revealTimelineLogLine(line) {
  * @param {number} depth
  * @returns {TimelineNode[]}
  */
+/**
+ * El nodo de ejecución raíz se llama `EXECUTION_STARTED` en el log: no dice qué se ejecutó.
+ * Se muestra el nombre de su unidad de entrada (clase.método, trigger, flow…) si existe.
+ * @param {object} node
+ */
+export function timelineLabel(node) {
+  const raw = String(node?.label || '');
+  if (node?.kind !== 'execution' && !/^EXECUTION_STARTED$/i.test(raw.trim())) return raw;
+  const entry = (node.children || []).find((ch) => ch?.kind === 'codeUnit' && ch.label);
+  return entry ? String(entry.label) : raw;
+}
+
 function buildTimelineForest(node, depth = 0) {
   if (!node) return [];
   if (node.kind === 'root') {
@@ -67,7 +79,7 @@ function buildTimelineForest(node, depth = 0) {
   return [
     {
       id: node.id,
-      label: node.label,
+      label: timelineLabel(node),
       type: node.kind,
       depth,
       startNs: node.timestampNs,
@@ -300,9 +312,20 @@ function renderTimelineRow(ev, idx, isExpanded, viewStartNs, viewSpanNs, t) {
  * @param {number} minStart
  * @param {number} span
  */
-function renderTickHtml(viewStartNs, viewEndNs, minStart, span) {
+/**
+ * Cuántas marcas caben sin pisarse: cada etiqueta necesita ~64 px. Con el ancho real de la regla
+ * (que cambia al redimensionar) se elige entre 2 y 12 divisiones.
+ * @param {number} widthPx
+ */
+export function tickCountForWidth(widthPx) {
+  const w = Number(widthPx);
+  if (!Number.isFinite(w) || w <= 0) return 12;
+  return Math.max(2, Math.min(12, Math.floor(w / 64)));
+}
+
+function renderTickHtml(viewStartNs, viewEndNs, minStart, span, count = 12) {
   const viewSpan = Math.max(viewEndNs - viewStartNs, 1);
-  return buildTicksForView(viewStartNs, viewSpan, minStart)
+  return buildTicksForView(viewStartNs, viewSpan, minStart, count)
     .map(
       (tk) =>
         `<span class="apex-log-gantt-tick" style="left:${(tk.pct * 100).toFixed(3)}%">${escapeHtml(formatMsPrecise(tk.ms))}</span>`
@@ -436,7 +459,8 @@ export function renderTimelineView(mount, parsed, onJump, t, toolbarEl) {
   }
 
   function updateRulers() {
-    const tickHtml = renderTickHtml(viewStartNs, viewEndNs, minStart, span);
+    const count = tickCountForWidth(rulerMain?.clientWidth || rulerOverlay?.clientWidth);
+    const tickHtml = renderTickHtml(viewStartNs, viewEndNs, minStart, span, count);
     if (rulerMain) rulerMain.innerHTML = tickHtml;
     if (rulerOverlay) rulerOverlay.innerHTML = tickHtml;
   }
@@ -692,7 +716,10 @@ export function renderTimelineView(mount, parsed, onJump, t, toolbarEl) {
     }
   };
 
-  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => paintOverviewCanvas()) : null;
+  // Al cambiar el ancho se repinta el canvas y se recalculan las marcas del eje.
+  const ro = typeof ResizeObserver !== 'undefined'
+    ? new ResizeObserver(() => { paintOverviewCanvas(); updateRulers(); })
+    : null;
   ro?.observe(mount);
 
   toolbarEl?.querySelector('#apexLogTimelineFilter')?.addEventListener('input', (e) => {

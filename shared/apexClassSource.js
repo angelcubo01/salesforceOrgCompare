@@ -17,12 +17,13 @@ export async function fetchApexClassSource(org, sid, lookup) {
   if (!classId && !className) return null;
   const soql = classId
     ? `SELECT Id, Name, Body, LastModifiedDate FROM ApexClass WHERE Id = '${escapeSoql(classId)}' LIMIT 1`
-    : `SELECT Id, Name, Body, LastModifiedDate FROM ApexClass WHERE Name = '${escapeSoql(className)}' LIMIT 1`;
+    : `SELECT Id, Name, Body, LastModifiedDate FROM ApexClass WHERE Name = '${escapeSoql(className)}' LIMIT ${lookup.uniqueMatch ? 2 : 1}`;
   let rows = [];
   try { rows = (await restQuery(org.instanceUrl, sid, org.apiVersion, soql)) || []; } catch { /* Tooling fallback */ }
   if (!rows.length) {
     try { rows = (await toolingQuery(org.instanceUrl, sid, org.apiVersion, soql)) || []; } catch { /* not found */ }
   }
+  if (!classId && lookup.uniqueMatch && rows.length > 1) return { ambiguous: true };
   const row = rows[0];
   const body = row?.Body != null ? String(row.Body) : '';
   if (!body) return null;

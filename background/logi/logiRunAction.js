@@ -28,7 +28,7 @@ import {
 } from '../../shared/logi/logiAiMetrics.js';
 import { classifyLogiErrorSource, isLogiExpectedError, toLogiFailureReason } from '../../shared/logi/logiErrors.js';
 import { getOrCreateTelemetryInstallId } from '../../shared/telemetryInstallId.js';
-import { resolveLogiExecution, runLogiCompletion } from './logiExecution.js';
+import { resolveLogiExecution, runLogiCompletion, isFreeLogiExecution } from './logiExecution.js';
 import { checkLogiUsageLimits, recordLogiUsage } from './logiAdvisorUsage.js';
 import { beginLogiRequest, finishLogiRequest } from './logiAdvisorRequests.js';
 import { captureLogiUsage } from './posthogLogiTelemetry.js';
@@ -143,8 +143,6 @@ export async function handleLogiRunAction(message = {}) {
     if (!hasContext(message.context)) throw new LogiRunActionError('LOGI_NO_CONTEXT');
 
     // 4. Usage limits (a one-shot action counts like a new conversation; charged only on success).
-    const limit = await checkLogiUsageLimits({ isNewChat: true });
-    if (!limit.ok) throw new LogiRunActionError(limit.reason);
 
     // 5. Context budget. Record rows are only ever kept with explicit, per-session confirmation.
     const isRecordData = prompt.dataClass === 'record-data';
@@ -157,6 +155,11 @@ export async function handleLogiRunAction(message = {}) {
     const userSettings = await loadLogiUserSettings();
     // One-shot actions have no per-chat model picker: the legacy chain / provider default applies.
     exec = await resolveLogiExecution(config, userSettings, { ignoreLegacySelection: true });
+    const free = isFreeLogiExecution(exec);
+    if (free) {
+      const limit = await checkLogiUsageLimits({ isNewChat: true });
+      if (!limit.ok) throw new LogiRunActionError(limit.reason);
+    }
     const lang = normalizeLogiLanguage(message.logiLanguage || userSettings.logiLanguage);
     const systemPrompt = composeLogiSystemPrompt(prompt, {
       lang, persona: config.personaName || 'Logi', hasOrg: Boolean(orgId)
@@ -183,7 +186,7 @@ export async function handleLogiRunAction(message = {}) {
     const parsed = resolveLogiActionResult(content, prompt.outputFormat);
 
     // 9. Usage counting (success only).
-    await recordLogiUsage({ isNewChat: true, llmCalls: 1 });
+    await recordLogiUsage({ isNewChat: free, llmCalls: 1 });
 
     // 10. Telemetry (additive, content-free).
     const modelUsed = String(result.model || exec.model || '');

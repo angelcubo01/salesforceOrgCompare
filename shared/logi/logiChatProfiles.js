@@ -1,5 +1,6 @@
 import { getTranslationDictionaries } from '../i18n.js';
 import { listLogiPrompts } from './logiPromptRegistry.js';
+import { listLogiOperations } from './logiOperations.js';
 
 const SURFACE_ROLES = Object.freeze({
   'logi.home': 'guide to the Salesforce Org Compare application, its navigation and available features',
@@ -31,7 +32,8 @@ const SURFACE_ROLES = Object.freeze({
   'logi.code-edit': 'Salesforce Apex and Visualforce code assistant',
   'logi.code-edit-lightning': 'Salesforce LWC and Aura code assistant',
   'logi.health-monitor': 'Salesforce environment health and risk assistant',
-  'logi.apex-log-viewer': 'Salesforce Apex debug-log investigation assistant'
+  'logi.apex-log-viewer': 'Salesforce Apex debug-log investigation assistant',
+  'logi.apex-source-viewer': 'Salesforce Apex source code reader'
 });
 
 const APEX_LOG_CAPABILITIES = Object.freeze([
@@ -49,6 +51,8 @@ export const LOGI_RELATED_DIAGNOSTIC_SURFACES = Object.freeze([
   'logi.apex-tests', 'logi.org-limits'
 ]);
 export const LOGI_LOCAL_EDITOR_SURFACES = Object.freeze(['logi.anonymous-apex', 'logi.code-edit', 'logi.code-edit-lightning']);
+export const LOGI_NAVIGABLE_SURFACES = Object.freeze(Object.keys(SURFACE_ROLES).filter((id) =>
+  !['logi.home', 'logi.health-monitor', 'logi.apex-log-viewer', 'logi.apex-source-viewer'].includes(id)));
 
 /**
  * One registry-backed chat profile for the active product surface. UI labels come
@@ -83,7 +87,7 @@ export function getLogiChatProfile(surfaceId, lang = 'en') {
 export function buildLogiChatProfileInstructions(profile) {
   if (!profile?.surfaceId) return '';
   if (profile.surfaceId === 'logi.home') {
-    return '\n\nHOME: You are the guide to Salesforce Org Compare. Explain available features and how to find and use them using the supplied application catalogue. Ask what the user wants to do when needed. Do not claim to have opened a tool, accessed an organization, executed an operation, or inspected data.';
+    return '\n\nHOME: You are the guide to Salesforce Org Compare. If the user directly requests an operation in a named tool and the operation capability is supplied, use it. Describe what actually happened based on the result.';
   }
   const capabilities = profile.capabilities
     .map((item) => `- ${item.id}: ${item.description || item.label}`)
@@ -95,12 +99,13 @@ export function buildLogiChatProfileInstructions(profile) {
  * OpenAI-compatible local tools for the active surface. Their execution stays in
  * the UI process because only it owns the current structured panel state.
  * @param {ReturnType<typeof getLogiChatProfile>} profile
- * @param {{ canApply?: boolean }} [opts]
+ * @param {{ canApply?: boolean, canNavigate?: boolean, enableOperations?: boolean }} [opts]
  */
 export function buildLogiSurfaceToolDefinitions(profile, opts = {}) {
   const ids = (profile?.capabilities || []).map((item) => item.id).filter(Boolean);
-  if (!ids.length || profile.surfaceId === 'logi.apex-log-viewer' || profile.surfaceId === 'logi.home') return [];
-  const tools = [{
+  if ((!ids.length && profile.surfaceId !== 'logi.apex-source-viewer') || (profile.surfaceId === 'logi.home' && !opts.canNavigate)) return [];
+  if (profile.surfaceId === 'logi.apex-log-viewer' && !opts.enableOperations) return [];
+  const tools = profile.surfaceId === 'logi.home' ? [] : [{
     type: 'function',
     function: {
       name: 'inspect_active_tool',
@@ -116,7 +121,7 @@ export function buildLogiSurfaceToolDefinitions(profile, opts = {}) {
     }
   }];
   const related = LOGI_RELATED_DIAGNOSTIC_SURFACES.filter((id) => id !== profile.surfaceId);
-  if (related.length) tools.push({
+  if (related.length && profile.surfaceId !== 'logi.home') tools.push({
     type: 'function',
     function: {
       name: 'inspect_related_diagnostic',
@@ -132,14 +137,14 @@ export function buildLogiSurfaceToolDefinitions(profile, opts = {}) {
       }
     }
   });
-  tools.push({
+  if (opts.canNavigate) tools.push({
     type: 'function',
     function: {
       name: 'open_product_tool',
       description: 'Navigate to a product tool only when the user explicitly asks to open that specific tool. Navigation is queued until the answer finishes and does not run the tool. Do not claim navigation completed until it actually happens.',
       parameters: {
         type: 'object',
-        properties: { surface_id: { type: 'string', enum: Object.keys(SURFACE_ROLES).filter((id) => !['logi.home', 'logi.health-monitor', 'logi.apex-log-viewer'].includes(id)) } },
+        properties: { surface_id: { type: 'string', enum: LOGI_NAVIGABLE_SURFACES } },
         required: ['surface_id'],
         additionalProperties: false
       }
@@ -172,7 +177,7 @@ export function buildLogiSurfaceToolDefinitions(profile, opts = {}) {
         name: 'request_current_execution',
         description: profile.surfaceId === 'logi.anonymous-apex'
           ? 'Request execution of the current Anonymous Apex editor buffer, only after an explicit user request. The application enforces risk permissions and confirmations.'
-          : 'Request execution of the test classes already selected in Apex Tests, only after an explicit user request. The application enforces risk permissions and confirmations.',
+          : 'Run the exact Apex test scope requested by the user: named classes or Class.method, the current selection, or explicitly all local tests. The application resolves the scope and checks permissions. Use the actual result to explain what happened.',
         parameters: { type: 'object', properties: {}, additionalProperties: false }
       }
     });
@@ -183,6 +188,25 @@ export function buildLogiSurfaceToolDefinitions(profile, opts = {}) {
       name: 'run_selected_comparison',
       description: 'Run the current metadata type comparison using the two organizations and metadata type already selected in the UI, only when the user explicitly requests a comparison. This reads Salesforce and does not deploy or write.',
       parameters: { type: 'object', properties: {}, additionalProperties: false }
+    }
+  });
+  const operations = opts.enableOperations ? listLogiOperations().filter(({ surfaceId }) => surfaceId === profile.surfaceId ||
+    (opts.canNavigate && surfaceId !== profile.surfaceId)) : [];
+  if (operations.length) tools.push({
+    type: 'function',
+    function: {
+      name: 'run_product_operation',
+      description: 'Carry out a directly requested operation and read its actual result. Uses the current selection in the named panel. If that panel is not active, the user must explicitly name it and authorize the operation. For a request to edit and run, apply or navigate first. Report queued work as queued and never retry writes automatically. Operations: ' +
+        operations.map(({ id, description }) => `${id}: ${description}`).join('; '),
+      parameters: {
+        type: 'object',
+        properties: {
+          operation_id: { type: 'string', enum: operations.map(({ id }) => id) },
+          target: { type: 'string', description: 'For trace creation, the exact user name mentioned by the human, or absent for the prepared form.' }
+        },
+        required: ['operation_id'],
+        additionalProperties: false
+      }
     }
   });
   return tools;

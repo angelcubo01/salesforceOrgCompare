@@ -1446,7 +1446,8 @@ function toSoqlUtcDateTimeLiteral(isoOrDate) {
 /**
  * Logs de depuración en una ventana temporal (p. ej. ejecución de tests).
  * Incluye campos para elegir el log asociado al job (usuario, duración, operación).
- * @param {{ logUserId?: string, limit?: number, operationEquals?: string, locationLikeContains?: string }} [opts]
+ * @param {{ logUserId?: string, limit?: number, operationEquals?: string, locationLikeContains?: string, newestFirst?: boolean, untilExclusive?: boolean }} [opts]
+ *   `newestFirst` ordena por StartTime DESC (por defecto ASC). `untilExclusive` usa `<` en el límite superior.
  *   `operationEquals` p. ej. `ApexTestHandler` para acotar a logs de ejecución de tests.
  *   `locationLikeContains` texto literal a buscar en `Location` (se escapan `%`, `_` y `\\` para LIKE).
  */
@@ -1483,8 +1484,11 @@ export async function queryApexLogsInWindow(instanceUrl, sid, apiVersion, sinceI
   }
   const baseFields =
     'Id, StartTime, Operation, LogLength, LogUserId, LogUser.Name, DurationMilliseconds, Location, Status';
-  const whereCore = `StartTime >= ${a}${b ? ' AND StartTime <= ' + b : ''}${userClause}${opClause}`;
-  const orderLimit = ` ORDER BY StartTime ASC LIMIT ${limit}`;
+  // `newestFirst` + `untilIso` permite paginar hacia atrás: la siguiente página usa como `untilIso`
+  // un instante anterior al StartTime más antiguo devuelto.
+  const untilOp = opts.untilExclusive === true ? '<' : '<=';
+  const whereCore = `StartTime >= ${a}${b ? ` AND StartTime ${untilOp} ` + b : ''}${userClause}${opClause}`;
+  const orderLimit = ` ORDER BY StartTime ${opts.newestFirst === true ? 'DESC' : 'ASC'} LIMIT ${limit}`;
   const soqlLocNoLike = `SELECT ${baseFields} FROM ApexLog WHERE ${whereCore}${orderLimit}`;
   const soqlWithLoc = `SELECT ${baseFields} FROM ApexLog WHERE ${whereCore}${likeClause}${orderLimit}`;
   const soqlNoLoc =

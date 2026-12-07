@@ -1,3 +1,4 @@
+import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
@@ -23,6 +24,7 @@ import {
 const CONTEXT_PLACEHOLDER = '—';
 
 let lastRows = [];
+let lastRowsOrgId = '';
 let currentPage = 1;
 let lastLoadSignature = '';
 let enrichSeq = 0;
@@ -755,12 +757,13 @@ function renderRowsAndEnrich() {
 
 async function loadLogs() {
   const { status } = getFilterElements();
-  if (!state.leftOrgId) {
+  const orgId = state.leftOrgId;
+  if (!orgId) {
     if (status) status.textContent = t('debugLogs.selectOrg');
     return;
   }
   const range = await resolveQueryRange();
-  if (!range.ok) {
+  if (!range.ok || state.leftOrgId !== orgId) {
     if (status) status.textContent = t('debugLogs.invalidRange');
     return;
   }
@@ -769,10 +772,11 @@ async function loadLogs() {
   try {
     const res = await bg({
       type: 'debugLogs:list',
-      orgId: state.leftOrgId,
+      orgId,
       sinceIso: range.sinceIso,
       untilIso: range.untilIso
     });
+    if (orgId !== state.leftOrgId) return;
     if (!res?.ok) {
       const msg = res?.reason === 'NO_SID' ? t('toast.noSession') : res?.error || t('debugLogs.loadError');
       void handleToolResponseFailure(res, { artifact_type: 'DebugLogs', phase: 'list' });
@@ -785,7 +789,10 @@ async function loadLogs() {
     }
     const rawRows = Array.isArray(res.logs) ? res.logs : [];
     tableState = rawRows.length ? 'loaded' : 'empty';
-    lastRows = (await resolveUserNamesForLogs(rawRows)).map(normalizeLogRow);
+    const resolved = await resolveUserNamesForLogs(rawRows);
+    if (orgId !== state.leftOrgId) return;
+    lastRows = resolved.map(normalizeLogRow);
+    lastRowsOrgId = orgId;
     currentPage = 1;
     cancelPageEnrichment();
     bodyEnrichedIds.clear();
@@ -1049,28 +1056,55 @@ export function getDebugLogBrowserLogiState() {
  * @param {string} logId
  * @returns {Promise<{ ok: boolean, reason?: string }>}
  */
-export async function openDebugLogFromLogi(logId) {
-  const wanted = normalizeSfId(logId);
-  const row = wanted ? lastRows.find((r) => normalizeSfId(r?.Id) === wanted) : null;
-  if (!row?.Id || !state.leftOrgId) return { ok: false, reason: 'NOT_IN_LIST' };
+export async function openDebugLogFromLogi(logId, { canProceed = async () => true, openInTab = false } = {}) {
+  const wanted = logId === 'latest' ? '' : normalizeSfId(logId);
+  const orgId = state.leftOrgId;
+  if (lastRowsOrgId !== orgId) return { ok: false, reason: 'LOAD_DEBUG_LOGS_FIRST' };
+  const visibleRows = applyClientFilters(lastRows);
+  let row;
+  if (wanted) {
+    row = visibleRows.find((item) => normalizeSfId(item.Id) === wanted);
+  } else if (logId === 'latest') {
+    const [latest, previous] = visibleRows.filter((item) => Number.isFinite(Date.parse(item.StartTime)))
+      .sort((a, b) => Date.parse(b.StartTime) - Date.parse(a.StartTime));
+    if (latest && (!previous || Date.parse(latest.StartTime) !== Date.parse(previous.StartTime))) row = latest;
+  } else {
+    const selected = visibleRows.filter((item) => selectedLogIds.has(String(item.Id)));
+    if (selected.length === 1) row = selected[0];
+    else if (visibleRows.length === 1) row = visibleRows[0];
+  }
+  if (!row?.Id || !orgId) return { ok: false, reason: 'NOT_IN_LIST_OR_AMBIGUOUS' };
+  if (!await canProceed() || state.leftOrgId !== orgId) return { ok: false, reason: 'CONTEXT_CHANGED' };
   const realId = String(row.Id);
   showToastWithSpinner(t('debugLogs.openingLog'));
   try {
-    const bodyRes = await bg({ type: 'debugLogs:getBody', orgId: state.leftOrgId, logId: realId });
+    const bodyRes = await bg({ type: 'debugLogs:getBody', orgId, logId: realId });
     if (!bodyRes?.ok) return { ok: false, reason: bodyRes?.reason === 'NO_SID' ? 'NO_SID' : 'LOAD_FAILED' };
+    if (!await canProceed() || state.leftOrgId !== orgId) return { ok: false, reason: 'CONTEXT_CHANGED' };
     const ok = await openApexLogViewerWithPayload(
       `${t('docTitle.apexLog')} · ${realId}`,
       String(bodyRes.body || ''),
       {
         downloadFileName: `${sanitizeApexViewerDownloadFileName(realId)}.log`,
         defaultTab: 'summary',
-        orgId: state.leftOrgId || '',
-        instanceUrl: getOrgInstanceUrl(state.leftOrgId),
-        logId: realId
+        orgId,
+        instanceUrl: getOrgInstanceUrl(orgId),
+        logId: realId,
+        openInTab,
+        canOpen: canProceed
       }
     );
-    return ok ? { ok: true } : { ok: false, reason: 'OPEN_FAILED' };
+    return ok ? { ok: true, logId: realId, opened: true } : { ok: false, reason: 'OPEN_FAILED' };
   } finally {
     dismissSpinnerToast();
   }
+}
+
+export function refreshDebugLogsForLogi(options) {
+  return runPanelRead(options, {
+    selectedOrgs: () => [state.leftOrgId],
+    run: () => refreshLogsNow(),
+    read: () => getDebugLogBrowserLogiState(),
+    revision: () => lastRows
+  });
 }

@@ -1,3 +1,5 @@
+import { listLogiOperations } from '../../../shared/logi/logiOperations.js';
+
 /** Local to this browser profile; execution settings are isolated by org. */
 export const LOGI_ACCESS_SETTINGS_KEY = 'sfoc_logi_access_settings_v1';
 const ORG_FIELDS = ['compare', 'warning', 'red', 'autoWarning', 'autoRed'];
@@ -109,8 +111,9 @@ export async function getLogiTurnAccess({ surfaceId = '', orgId = '', canApply =
   if (!ok) return { known: false, edit: false, navigate: false, execute: false, compare: false };
   const org = settings.orgs[orgId] || {};
   const risk = surfaceId === 'logi.anonymous-apex' ? 'red' : surfaceId === 'logi.apex-tests' ? 'warning' : '';
+  const operations = surfaceId ? listLogiOperations(surfaceId) : [];
   let writable = false;
-  if (orgId && risk) {
+  if (orgId && (risk || operations.some(({ permission }) => permission !== 'compare'))) {
     try {
       const stored = await chrome.storage.local.get('sfocOrgReadOnlyById');
       writable = !!stored && stored.sfocOrgReadOnlyById?.[orgId] !== true;
@@ -121,6 +124,8 @@ export async function getLogiTurnAccess({ surfaceId = '', orgId = '', canApply =
     edit: Boolean(canApply && settings.ui.edit),
     navigate: settings.ui.navigate === true,
     execute: Boolean(risk && orgId && org[risk] === true && writable),
-    compare: Boolean(surfaceId === 'logi.metadata-type-compare' && orgId && org.compare === true)
+    compare: Boolean(surfaceId && orgId && org.compare === true),
+    operations: operations.filter(({ permission }) => org[permission] === true && (permission === 'compare' || writable))
+      .map(({ id }) => id)
   };
 }
