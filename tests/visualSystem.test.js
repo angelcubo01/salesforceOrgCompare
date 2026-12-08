@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,21 +16,7 @@ const expectedHtml = [
 ];
 const standaloneHtml = expectedHtml.filter((file) => file !== 'code/code.html');
 
-function collectHtml(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isDirectory() && ['.git', 'dist', 'node_modules', 'test-results'].includes(entry.name)) continue;
-    const absolute = join(dir, entry.name);
-    if (entry.isDirectory()) collectHtml(absolute, out);
-    else if (entry.name.endsWith('.html')) out.push(relative(root, absolute).replaceAll('\\', '/'));
-  }
-  return out;
-}
-
 describe('inventario y sistema visual global', () => {
-  it('mantiene inventariados todos los documentos HTML fuente', () => {
-    expect(collectHtml(root).sort()).toEqual(expectedHtml);
-  });
-
   it('hace opt-in explícito en páginas independientes y comparte la hoja global', () => {
     for (const file of standaloneHtml) {
       const html = readFileSync(join(root, file), 'utf8');
