@@ -30,10 +30,11 @@ describe('sfoc modal safety', () => {
   it('implementa dialog accesible, focus trap, Escape y restauración', async () => {
     const source = await readFile(new URL('../code/ui/sfocModal.js', import.meta.url), 'utf8');
     const focusSource = await readFile(new URL('../shared/dialogFocus.js', import.meta.url), 'utf8');
+    const overlaySource = await readFile(new URL('../shared/overlayStack.js', import.meta.url), 'utf8');
     expect(source).toContain("setAttribute('aria-modal', 'true')");
-    expect(source).toContain('activateDialogFocus(dialog');
+    expect(overlaySource).toContain('activateDialogFocus(dialog');
     expect(focusSource).toContain("event.key !== 'Tab'");
-    expect(source).toContain("event.key === 'Escape' && entry.escapeSafe");
+    expect(overlaySource).toContain("event.key === 'Escape' && entry.escapeSafe");
     expect(source).toContain('focusTarget.focus()');
     expect(source).toContain('void ensureWorkbenchIconSprite();');
   });

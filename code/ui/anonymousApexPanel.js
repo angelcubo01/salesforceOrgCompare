@@ -745,9 +745,14 @@ export function anonymousApexLogFromExecution(orgId, response, label = '') {
   return { orgId, label: label || String(orgId || 'Org'), inlineLogs, logId };
 }
 
+let sessionRestorePromise = null;
+
 async function ensureEditor(restoreIfNeeded = true) {
-  if (restoreIfNeeded && !sessionRestored) {
-    await restoreSessionFromStorage();
+  if (restoreIfNeeded && (!sessionRestored || sessionRestorePromise)) {
+    if (!sessionRestorePromise) {
+      sessionRestorePromise = restoreSessionFromStorage().finally(() => { sessionRestorePromise = null; });
+    }
+    await sessionRestorePromise;
   }
 
   const mount = document.getElementById('anonymousApexEditorMount');
@@ -804,6 +809,11 @@ async function ensureEditor(restoreIfNeeded = true) {
   }
 
   return editor;
+}
+
+/** Prepare the editor before Logi snapshots the target it is allowed to change. */
+export async function prepareAnonymousApexLogiTarget() {
+  return Boolean(await ensureEditor());
 }
 
 export async function runAnonymousApex(options = {}) {

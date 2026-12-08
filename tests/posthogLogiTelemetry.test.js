@@ -116,16 +116,16 @@ describe('captureLogiUsage', () => {
       const { captureLogiUsage } = await import('../background/logi/posthogLogiTelemetry.js');
       send.mockResolvedValueOnce(false);
       expect(await captureLogiUsage({ action: 'tool_call' })).toBe(false);
-      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(18);
+      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(LOGI_FEEDBACK_MIN_EVENTS - 2);
 
       await Promise.all(['tool_call', 'new_chat'].map((action) => captureLogiUsage({ action })));
-      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(20);
+      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(LOGI_FEEDBACK_MIN_EVENTS);
       await captureLogiUsage({ action: 'tool_call' });
-      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(20);
+      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(LOGI_FEEDBACK_MIN_EVENTS);
 
-      await chrome.storage.local.set({ soc_extension_config: { telemetryEnabled: false }, [countKey]: 19 });
+      await chrome.storage.local.set({ soc_extension_config: { telemetryEnabled: false }, [countKey]: LOGI_FEEDBACK_MIN_EVENTS - 1 });
       expect(await captureLogiUsage({ action: 'tool_call' })).toBe(false);
-      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(19);
+      expect((await chrome.storage.local.get(countKey))[countKey]).toBe(LOGI_FEEDBACK_MIN_EVENTS - 1);
       expect(send).toHaveBeenCalledTimes(4);
     } finally {
       vi.doUnmock('../background/posthogTelemetry.js');

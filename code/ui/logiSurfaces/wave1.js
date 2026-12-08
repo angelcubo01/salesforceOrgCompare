@@ -20,7 +20,7 @@ import {
   getQueryExplorerLogiSchema,
   getQueryExplorerLogiState
 } from '../queryExplorerPanel.js';
-import { applyAnonymousApexLogiCode, getAnonymousApexLogiState, undoAnonymousApexLogiCode } from '../anonymousApexPanel.js';
+import { applyAnonymousApexLogiCode, getAnonymousApexLogiState, prepareAnonymousApexLogiTarget, undoAnonymousApexLogiCode } from '../anonymousApexPanel.js';
 import { getDeployStatusLogiState } from '../deployStatusPanel.js';
 import { getApexTestsLogiState } from '../apexTestsHubRuns.js';
 import { getOrgLimitsLogiState } from '../orgLimitsPanel.js';
@@ -165,6 +165,7 @@ const SPECS = [
     mount: '#anonymousApexPanel .anonymous-apex-head-trailing',
     getContext: ({ actionId }) => context('logi.anonymous-apex', actionId, getAnonymousApexLogiState()),
     onApply: applyToAnonymousApex,
+    prepareApplyTarget: prepareAnonymousApexLogiTarget,
     onUndo: undoAnonymousApexLogiCode,
     getScopeOrgIds: () => [state.leftOrgId, state.anonymousApexCompareMode ? state.rightOrgId : null],
     focusTab: focusAnonymousApexTabForLogi,
@@ -251,6 +252,7 @@ export function buildWave1SurfaceDefinitions() {
       getMount: () => ensureSlot(spec.id, spec.mount),
       getContext: spec.getContext,
       ...(spec.onApply ? { onApply: spec.onApply } : {}),
+      ...(spec.prepareApplyTarget ? { prepareApplyTarget: spec.prepareApplyTarget } : {}),
       ...(spec.onUndo ? { onUndo: spec.onUndo } : {}),
       ...(spec.focusTab ? { focusTab: spec.focusTab } : {}),
       ...(spec.getScopeOrgIds ? { getScopeOrgIds: spec.getScopeOrgIds } : {}),

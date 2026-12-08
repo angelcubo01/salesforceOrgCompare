@@ -46,7 +46,7 @@ export const logiWave2Es = {
 
   // Comparar registros
   'logi.wave2.recordCompare.meaningful_differences.label': 'Diferencias relevantes',
-  'logi.wave2.recordCompare.meaningful_differences.description': 'Separa las diferencias con significado de negocio del ruido de campos de sistema (fechas de modificación, Id, propietario). Envía valores de registros: pide confirmación y enmascara emails, teléfonos e IBAN.'
+  'logi.wave2.recordCompare.meaningful_differences.description': 'Separa las diferencias con significado de negocio del ruido de campos de sistema (fechas de modificación, Id, propietario). Usa valores con emails, teléfonos e IBAN enmascarados.'
 };
 
 export const logiWave2En = {
@@ -92,5 +92,5 @@ export const logiWave2En = {
 
   // Record compare
   'logi.wave2.recordCompare.meaningful_differences.label': 'Meaningful differences',
-  'logi.wave2.recordCompare.meaningful_differences.description': 'Separates differences with business meaning from system-field noise (modified dates, Id, owner). Sends record values: asks for confirmation and masks emails, phones and IBANs.'
+  'logi.wave2.recordCompare.meaningful_differences.description': 'Separates differences with business meaning from system-field noise (modified dates, Id, owner). Uses record values with emails, phone numbers and IBANs masked.'
 };

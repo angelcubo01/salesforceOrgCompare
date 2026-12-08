@@ -28,6 +28,13 @@ describe('local Logi editor requests', () => {
     expect(isLogiEditRequested('Genera un gráfico de errores')).toBe(false);
     expect(isLogiEditRequested('Genera el código para el editor')).toBe(true);
   });
+  it('resolves a load-and-run request to a single script in the previous answer', () => {
+    const user = { role: 'user', content: 'cargalo y lanzalo' };
+    const assistant = { role: 'assistant', content: '```apex\nSystem.debug(42);\n```' };
+    expect(resolvePreviousApexEdit([assistant, user])).toBe('System.debug(42);');
+    expect(resolvePreviousApexEdit([user])).toBe('');
+    expect(resolvePreviousApexEdit([{ ...assistant, content: `${assistant.content}\n\n${assistant.content}` }, user])).toBe('');
+  });
   it('removes only obsolete claims about local edits after success, preserving code and execution warnings', () => {
     const result = reconcileAppliedEditorMessage('No puedo ejecutarlo en la organización. Además no se ha podido insertar el borrador en el editor.\n\n```apex\nSystem.debug("No puedo aplicarlo.");\n```');
     expect(result).toContain('No puedo ejecutarlo');

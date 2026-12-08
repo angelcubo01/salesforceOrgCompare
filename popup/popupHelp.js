@@ -1,5 +1,6 @@
 import { t } from '../shared/i18n.js';
-import { activateDialogFocus, deactivateDialogFocus } from '../shared/dialogFocus.js';
+import { mountSfocOverlay, unmountSfocOverlay } from '../shared/overlayStack.js';
+import { mountSupportAccess } from '../shared/supportUi.js';
 
 const POPUP_HELP_BODY_KEYS = [
   'popup.help.body1',
@@ -30,22 +31,26 @@ export function openPopupHelpModal() {
   const modal = document.getElementById('popupHelpModal');
   if (!modal) return;
   refreshPopupHelpModalContent();
-  modal.classList.remove('hidden');
-  modal.setAttribute('aria-hidden', 'false');
-  activateDialogFocus(modal, { initialFocus: document.getElementById('popupHelpModalCloseBtn') });
+  mountSfocOverlay(modal, {
+    initialFocus: document.getElementById('popupHelpModalCloseBtn'),
+    onEscape: closePopupHelpModal
+  });
 }
 
 export function closePopupHelpModal() {
   const modal = document.getElementById('popupHelpModal');
   if (!modal) return;
-  modal.classList.add('hidden');
-  modal.setAttribute('aria-hidden', 'true');
-  deactivateDialogFocus(modal);
+  unmountSfocOverlay(modal);
 }
 
 export function setupPopupHelp() {
   const helpBtn = document.getElementById('openPopupHelpBtn');
   const modal = document.getElementById('popupHelpModal');
+  const footer = document.createElement('footer');
+  footer.className = 'sfoc-support-help-footer';
+  footer.id = 'popupHelpSupportFooter';
+  modal?.querySelector('[role="dialog"]')?.appendChild(footer);
+  mountSupportAccess({ footer, tool: 'Popup', onStateChange: (available) => { footer.hidden = !available; } });
   const closeBtn = document.getElementById('popupHelpModalCloseBtn');
   const backdrop = modal?.querySelector('[data-popup-help-backdrop]');
 

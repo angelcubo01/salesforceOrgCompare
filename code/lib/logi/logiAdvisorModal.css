@@ -1748,6 +1748,25 @@ html[data-ui-theme='light'] .logi-advisor-options-menu {
   overflow: auto;
   padding: 8px 14px;
 }
+
+/* Give questions the available conversation space before shrinking the card. */
+.logi-advisor-messages:has(+ .logi-advisor-approval-mount > .logi-clarification) {
+  flex-basis: 0;
+}
+
+.logi-advisor-approval-mount:has(> .logi-clarification) {
+  max-height: none;
+}
+
+.logi-advisor-approval-mount:has(> .sfoc-feedback-panel--inline) {
+  flex: 1 1 400px;
+  max-height: min(65%, 500px);
+}
+
+.logi-advisor-approval-mount > .sfoc-feedback-panel--inline {
+  height: 100%;
+  max-height: none;
+}
 .logi-clarification { padding: 14px 15px 12px; border: 1px solid var(--sfoc-color-border, #334155); border-radius: 12px; color: var(--sfoc-color-text, #e2e8f0); background: var(--sfoc-color-panel, #1e293b); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
 .logi-clarification-head, .logi-clarification-nav, .logi-clarification-footer { display: flex; align-items: center; gap: 8px; }
 .logi-clarification-head { justify-content: space-between; gap: 10px; margin-bottom: 10px; }
@@ -2794,4 +2813,5 @@ html[data-ui-theme='light'] .logi-advisor-msg-body--md .logi-md-quote { color: v
 .logi-history-action { display: grid; place-items: center; flex: 0 0 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--sfoc-color-text-secondary, #94a3b8); cursor: pointer; }
 .logi-history-action:hover, .logi-history-action[aria-pressed='true'] { background: var(--sfoc-color-hover); color: var(--sfoc-color-text); }
 .logi-history-action[aria-pressed='true'] { border-color: var(--sfoc-color-border); }
+.logi-history-action--delete, .logi-history-action--delete:hover { color: var(--sfoc-color-danger, #f87171); }
 .logi-history-action:focus-visible, .logi-history-heading button:focus-visible { outline: 2px solid var(--sfoc-color-focus, #38bdf8); outline-offset: -2px; }

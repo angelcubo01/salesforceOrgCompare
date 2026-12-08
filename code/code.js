@@ -44,7 +44,6 @@ import {
 } from './ui/appModeNav.js';
 import { applyArtifactTypeUi, getSelectedArtifactType } from './ui/artifactTypeUi.js';
 import { setupAppHelp, maybeShowToolOnboarding, refreshHelpModalIfOpen } from './ui/appHelp.js';
-import { setupAppSupport, refreshAppSupportUi } from './ui/appSupport.js';
 import { setupProductFeedbackSurvey } from './ui/productFeedbackSurvey.js';
 import { setupAppThemeToggle, syncAppThemeToggleUi } from './ui/appThemeToggle.js';
 import { setupFeatureControlsUi, applyFeatureControlsUi } from './ui/featureControlsUi.js';
@@ -287,7 +286,6 @@ async function init() {
         }
         refreshQuickEditPersistenceUi();
         refreshLightningQuickEditPersistenceUi();
-        await refreshAppSupportUi();
       })();
     }
     if (area === 'sync' && changes.savedOrgs) {
@@ -322,7 +320,6 @@ async function init() {
   setupAppModeTabHandlers();
   setupAppHelp();
   setupAppThemeToggle();
-  setupAppSupport();
   setupGeneratePackageXmlPanel();
   setupMetadataTypeComparePanel();
   setupApexTestsPanel();

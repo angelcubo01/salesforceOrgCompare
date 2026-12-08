@@ -1,4 +1,5 @@
 import { POSTHOG_DEBUG } from './telemetryConfig.js';
+import { SUPPORT_AVAILABILITY_KEY, SUPPORT_FLAG, supportFlagEnabled } from './supportContract.js';
 
 /** La evaluación remota se renueva solo desde el popup. */
 export const FEATURE_FLAG_RELOAD_TTL_MS = 6 * 60 * 60 * 1000;
@@ -11,7 +12,7 @@ export const MANAGED_POSTHOG_FEATURE_FLAGS = Object.freeze([
   'sfoc_popup_controls',
   'sfoc_apex_log_ai_advisor',
   'sfoc_session_replay',
-  'sfoc_support'
+  SUPPORT_FLAG
 ]);
 
 let lastReloadAt = 0;
@@ -78,7 +79,11 @@ export async function cacheManagedFeatureFlagsSnapshot(ph) {
   featureFlagsSnapshot = { fetchedAt: Date.now(), flags };
   snapshotLoaded = true;
   try {
-    await chrome.storage.local.set({ [FEATURE_FLAGS_SNAPSHOT_STORAGE_KEY]: featureFlagsSnapshot });
+    await chrome.storage.local.set({
+      [FEATURE_FLAGS_SNAPSHOT_STORAGE_KEY]: featureFlagsSnapshot,
+      // Support remains available when the usage-consent cache is invalidated.
+      [SUPPORT_AVAILABILITY_KEY]: flags[SUPPORT_FLAG]
+    });
   } catch {
     /* Sin storage se conserva la caché de memoria. */
   }
@@ -158,6 +163,32 @@ export function waitForFeatureFlags(ph, timeoutMs = 10000) {
   return waitPromise;
 }
 
+/** Subscribe before reloading: onFeatureFlags may immediately replay cached values. */
+function reloadAndWaitForFreshFlags(ph, timeoutMs) {
+  return new Promise((resolve) => {
+    let requested = false;
+    let settled = false;
+    let unsubscribe;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (typeof unsubscribe === 'function') unsubscribe();
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    try {
+      const subscribe = ph.onFeatureFlags || ph.onFeatureFlagsReady;
+      if (typeof subscribe !== 'function') { finish(false); return; }
+      unsubscribe = subscribe.call(ph, (_flags, _variants, context) => {
+        if (requested) finish(context?.errorsLoading !== true);
+      });
+      requested = true;
+      ph.reloadFeatureFlags();
+    } catch { finish(false); }
+  });
+}
+
 /**
  * Único punto que puede abrir una ventana de red para flags. Debe invocarse al abrir el popup.
  * @param {import('./posthogClient.js').posthog} ph
@@ -170,7 +201,10 @@ export async function refreshFeatureFlagsIfStale(ph, opts = {}) {
   const force = opts.force === true;
   refreshPromise = (async () => {
     try {
-      if (!force && !(await areFeatureFlagsStale())) {
+      // Re-check hidden Support on the next popup opening so a rollout becoming
+      // enabled does not leave its entry hidden for the full six-hour TTL.
+      const supportNeedsRefresh = !supportFlagEnabled(await getCachedManagedFeatureFlag(SUPPORT_FLAG));
+      if (!force && !supportNeedsRefresh && !(await areFeatureFlagsStale())) {
         if (POSTHOG_DEBUG) console.log('[posthog] feature flags cache persistente vigente');
         return false;
       }
@@ -178,8 +212,10 @@ export async function refreshFeatureFlagsIfStale(ph, opts = {}) {
       waitPromise = null;
       setSdkReloadingPaused(ph, false);
       try {
-        ph.reloadFeatureFlags();
-        const loaded = await waitForFeatureFlags(ph, opts.timeoutMs ?? 8000);
+        waitPromise = reloadAndWaitForFreshFlags(ph, opts.timeoutMs ?? 8000);
+        const loaded = await waitPromise;
+        flagsReady = loaded;
+        if (!loaded) waitPromise = null;
         if (loaded) {
           await Promise.all([markSuccessfulFetch(), cacheManagedFeatureFlagsSnapshot(ph)]);
         }

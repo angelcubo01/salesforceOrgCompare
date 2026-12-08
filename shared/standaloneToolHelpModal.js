@@ -1,5 +1,9 @@
 import { helpToolTitleKey, helpToolBodyKeys } from './helpToolIds.js';
-import { activateDialogFocus, deactivateDialogFocus } from './dialogFocus.js';
+import { mountSfocOverlay, unmountSfocOverlay } from './overlayStack.js';
+import { initSupportUi, mountSupportAccess } from './supportUi.js';
+
+if (typeof document !== 'undefined') initSupportUi();
+let supportTool = 'Home';
 
 let modalEl = null;
 
@@ -18,6 +22,10 @@ function ensureModal() {
       <div class="apex-log-help-body" id="apexLogHelpBody"></div>
     </div>`;
   document.body.appendChild(modalEl);
+  const footer = document.createElement('footer');
+  footer.className = 'sfoc-support-help-footer';
+  modalEl.querySelector('[role="dialog"]').appendChild(footer);
+  mountSupportAccess({ footer, tool: () => supportTool, onStateChange: (available) => { footer.hidden = !available; } });
   modalEl.querySelectorAll('[data-close]').forEach((el) => {
     el.addEventListener('click', () => closeStandaloneToolHelpModal());
   });
@@ -30,7 +38,7 @@ function ensureModal() {
 export function closeStandaloneToolHelpModal() {
   if (modalEl) {
     modalEl.hidden = true;
-    deactivateDialogFocus(modalEl);
+    unmountSfocOverlay(modalEl);
   }
 }
 
@@ -39,6 +47,7 @@ export function closeStandaloneToolHelpModal() {
  * @param {string} toolId
  */
 export function openStandaloneToolHelpModal(t, toolId) {
+  supportTool = toolId;
   const modal = ensureModal();
   const titleEl = modal.querySelector('#apexLogHelpTitle');
   const bodyEl = modal.querySelector('#apexLogHelpBody');
@@ -62,5 +71,5 @@ export function openStandaloneToolHelpModal(t, toolId) {
 
   modal.hidden = false;
   bodyEl.scrollTop = 0;
-  activateDialogFocus(modal, { initialFocus: closeBtn });
+  mountSfocOverlay(modal, { initialFocus: closeBtn, onEscape: closeStandaloneToolHelpModal });
 }

@@ -10,3 +10,6 @@ export const POSTHOG_DEBUG = false;
 
 /** ID encuesta CSAT en PostHog EU (opcional en tests). */
 export const POSTHOG_CSAT_SURVEY_ID = '';
+
+/** Public token from PostHog > Support > Settings. Never use a personal API key. */
+export const POSTHOG_SUPPORT_TOKEN = '';

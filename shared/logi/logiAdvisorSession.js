@@ -205,22 +205,26 @@ export async function writeLogiSession(key, session) {
  * @param {string} key
  */
 export async function clearLogiSession(key) {
-  if (!key) return;
-  try { await deleteLogiHistory(key); } catch { /* local cache */ }
+  if (!key) return false;
   try {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      await withStorageLock(async () => {
-      const bag = await chrome.storage.local.get(LOGI_SESSION_STORAGE_KEY);
-      const store = bag[LOGI_SESSION_STORAGE_KEY];
-      if (!store || typeof store !== 'object' || !store[key]) return;
-      const next = { ...store };
-      delete next[key];
-      await chrome.storage.local.set({ [LOGI_SESSION_STORAGE_KEY]: next });
+      return await withStorageLock(async () => {
+        const bag = await chrome.storage.local.get([LOGI_SESSION_STORAGE_KEY, LOGI_GLOBAL_CHAT_KEY, LOGI_ACTIVE_CHAT_STORAGE_KEY]);
+        const next = { ...(bag[LOGI_SESSION_STORAGE_KEY] || {}) };
+        const active = { ...(bag[LOGI_ACTIVE_CHAT_STORAGE_KEY] || {}) };
+        delete next[key];
+        for (const [scope, entry] of Object.entries(active)) if (entry?.key === key) delete active[scope];
+        if (typeof indexedDB !== 'undefined') await deleteLogiHistory(key);
+        await chrome.storage.local.set({
+          [LOGI_SESSION_STORAGE_KEY]: next,
+          [LOGI_ACTIVE_CHAT_STORAGE_KEY]: active,
+          ...(bag[LOGI_GLOBAL_CHAT_KEY]?.key === key ? { [LOGI_GLOBAL_CHAT_KEY]: null } : {})
+        });
+        return true;
       });
     }
-  } catch {
-    /* ignore */
-  }
+  } catch { return false; }
+  return false;
 }
 
 /**

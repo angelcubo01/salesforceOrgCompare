@@ -94,6 +94,19 @@ test('shares the active conversation across tools and isolates organization data
   expect(JSON.stringify(scoped.messages)).not.toContain('First question');
   await modal.locator('#logiAdvisorHistoryBtn').click();
   await expect(history.locator('.logi-history-item')).toHaveCount(2);
+  const secondRow = history.locator('.logi-history-row').filter({ hasText: 'Second question' });
+  await expect(secondRow.locator('[data-logi-history-action="delete"] svg use')).toHaveAttribute('href', '#icon-trash');
+  await secondRow.getByRole('button', { name: /delete chat|eliminar chat/i }).click();
+  await expect(history.locator('.logi-history-item')).toHaveCount(1);
+  await expect(history).not.toContainText('Second question');
+  await history.locator('[data-logi-history-action="delete"]').click();
+  await expect(history.locator('.logi-history-item')).toHaveCount(0);
+  await expect(modal.locator('#logiAdvisorMessages')).not.toContainText('First question');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.evaluate(setup);
+  await expect(modal.locator('#logiAdvisorMessages')).not.toContainText('First question');
+  await modal.locator('#logiAdvisorHistoryBtn').click();
+  await expect(history.locator('.logi-history-item')).toHaveCount(0);
   await page.close();
 });
 

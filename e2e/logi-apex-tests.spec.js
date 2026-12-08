@@ -9,7 +9,7 @@ test('Logi runs an unselected Apex test by name and reports the actual result', 
   await page.evaluate(async (id) => {
     await chrome.storage.local.set({
       sfocUiMode: 'v2',
-      sfocOnboardingSeen: { tools: { Comparator: true, ApexTests: true }, helpOpened: true, telemetryNoticeDismissed: true, firstInstallWelcomeDismissed: true }
+      sfocOnboardingSeen: { tools: { Comparator: true, ApexTests: true, AnonymousApex: true }, helpOpened: true, telemetryNoticeDismissed: true, firstInstallWelcomeDismissed: true }
     });
     await chrome.storage.sync.set({
       savedOrgs: { [id]: { id, label: 'Apex tests sandbox', instanceUrl: 'https://test.example.my.salesforce.com', apiVersion: '63.0', isSandbox: true } },
@@ -30,6 +30,9 @@ test('Logi runs an unselected Apex test by name and reports the actual result', 
         case 'aiAdvisor:getSessionIteration': return { ok: true, iteration: 0 };
         case 'aiAdvisor:checkUsageLimits': return { ok: true };
         case 'aiAdvisor:chatTitle': return { ok: false };
+        case 'anonymousApex:execute':
+          window.executedApex = { orgId: message.orgId, script: message.anonymousBody };
+          return { ok: true, result: { compiled: true, success: true } };
         case 'apexTests:listClasses':
           return { ok: true, classes: ['CBK_Log_Test', 'InvoiceServiceTest'].filter((name) => message.exactNames?.includes(name.toLowerCase())).map((name) => ({ id: classId, name })) };
         case 'apexTests:listTestMethods':
@@ -48,7 +51,7 @@ test('Logi runs an unselected Apex test by name and reports the actual result', 
           if (evidence) {
             const parsed = JSON.parse(evidence);
             window.testResults.push(parsed);
-            return { ok: true, toolsSupported: true, content: parsed.failures?.[0]?.message || parsed.reason };
+            return { ok: true, toolsSupported: true, content: parsed.failures?.[0]?.message || parsed.reason || parsed.status };
           }
           const userText = message.messages[index]?.content || '';
           if (userText === 'ejecuta el CBK_Log_Test') {
@@ -107,7 +110,7 @@ test('Logi runs an unselected Apex test by name and reports the actual result', 
     body: { testLevel: 'RunSpecifiedTests', tests: [{ classId, className: 'CBK_Log_Test' }], skipCodeCoverage: expect.any(Boolean) }
   }]);
 
-  await send('¿Logi, puedes lanzar los tests de InvoiceServiceTest.createsInvoice y dime si pasa?', 3);
+  await send('¿Logi, puedes lanzar los tests de InvoiceServiceTest.createsInvoice y explícame los fallos?', 3);
   await expect(page.locator('#logiAdvisorMessages')).toContainText('Expected one invoice');
   await expect(page.locator('#logiAdvisorMessages')).not.toContainText('Please run the tests yourself.');
   expect(await page.evaluate(() => window.testResults[2])).toMatchObject({ ok: false, status: 'failed' });
@@ -128,5 +131,10 @@ test('Logi runs an unselected Apex test by name and reports the actual result', 
   await send('Run all local Apex tests', 8);
   expect(await page.evaluate(() => window.testResults[7])).toMatchObject({ ok: false, reason: 'ORG_READ_ONLY' });
   expect(await page.evaluate(() => window.testRuns)).toHaveLength(3);
+  await page.evaluate(() => chrome.storage.local.set({ sfocOrgReadOnlyById: {} }));
+  await send('Ejecuta el script actual de Anonymous Apex y resume el resultado', 9);
+  await expect(page.locator('#typeSelect')).toHaveValue('AnonymousApex');
+  expect(await page.evaluate(() => window.executedApex)).toMatchObject({ orgId, script: expect.stringContaining('System.debug') });
+  expect(await page.evaluate(() => window.testResults[8])).toMatchObject({ ok: true, status: 'completed', debugOutput: { status: 'unavailable' } });
   await page.close();
 });

@@ -7,11 +7,13 @@ import { logiWave2Es, logiWave2En } from './i18n/logiWave2.js';
 import { logiWave3Es, logiWave3En } from './i18n/logiWave3.js';
 import { logiUiEs, logiUiEn } from './i18n/logiUi.js';
 import { logiSettingsEs, logiSettingsEn } from './i18n/logiSettings.js';
+import { supportEs, supportEn } from './i18n/support.js';
 
 import { saveBootPresentationPrefs } from './bootPresentationPrefs.js';
 
 const translations = {
   es: {
+    ...supportEs,
     // ── Nomenclatura oficial (locale es) ──
     // UI comercial en español; términos Salesforce en inglés: permission set, retrieve,
     // deploy, Validate, diff, test/tests, Debug Log, Setup, package.xml, sandbox, etc.
@@ -1011,19 +1013,9 @@ const translations = {
     // ── Ayuda in-app (modal por modo) ──
     'toolbar.supportMe': 'Apóyame',
     'toolbar.supportMeTitle': 'Apoya el desarrollo en Buy Me a Coffee (se abre en una pestaña nueva)',
-    'toolbar.support': 'Soporte',
     'toolbar.themeToggleLabel': 'Tema de la interfaz',
     'toolbar.themeToggleLight': 'Modo claro activo; cambiar a oscuro',
     'toolbar.themeToggleDark': 'Modo oscuro activo; cambiar a claro',
-    'toolbar.supportTitle': 'Contactar con soporte (chat de incidencias)',
-    'toolbar.supportUnavailable':
-      'El chat de soporte no está disponible.',
-    'toolbar.supportNotReady':
-      'Support aún no ha cargado. Espera unos segundos y vuelve a intentarlo.',
-    'toolbar.supportDomainMismatch':
-      'Dominio no permitido en Support.',
-    'toolbar.supportFlagOff':
-      'El chat de soporte aún no está disponible para tu instalación (activación gradual).',
     ...helpOnboardingEs,
 
     // ── Generate package.xml panel ──
@@ -3530,6 +3522,7 @@ const translations = {
   },
 
   en: {
+    ...supportEn,
     // ── Official nomenclature (locale en) ──
     // Commercial UI in English; Salesforce terms in English: permission set, profile, retrieve,
     // deploy, Validate, diff, test/tests, Debug Log, Setup, package.xml, sandbox, etc.
@@ -4545,19 +4538,9 @@ const translations = {
     // ── In-app help (modal per mode) ──
     'toolbar.supportMe': 'Support me',
     'toolbar.supportMeTitle': 'Support development on Buy Me a Coffee (opens in a new tab)',
-    'toolbar.support': 'Support',
     'toolbar.themeToggleLabel': 'Interface theme',
     'toolbar.themeToggleLight': 'Light mode on; switch to dark',
     'toolbar.themeToggleDark': 'Dark mode on; switch to light',
-    'toolbar.supportTitle': 'Contact support (issue chat)',
-    'toolbar.supportUnavailable':
-      'Support chat is unavailable.',
-    'toolbar.supportNotReady':
-      'Support has not loaded yet. Wait a few seconds and try again.',
-    'toolbar.supportDomainMismatch':
-      'Support domain not allowed.',
-    'toolbar.supportFlagOff':
-      'Support chat is not available for your install yet (gradual rollout).',
     ...helpOnboardingEn,
 
     // ── Generate package.xml panel ──

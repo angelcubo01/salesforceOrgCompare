@@ -1,4 +1,5 @@
-import { activateDialogFocus, deactivateDialogFocus } from '../../../shared/dialogFocus.js';
+import { mountSfocOverlay, unmountSfocOverlay } from '../../../shared/overlayStack.js';
+import { initSupportUi, mountSupportAccess } from '../../../shared/supportUi.js';
 import { APEX_LOG_TABS } from './tabs.js';
 import { APEX_LOG_TAB_ICONS } from './tabIcons.js';
 import {
@@ -10,6 +11,9 @@ import {
 /** @typedef {import('./tabs.js').ApexLogTabId} ApexLogTabId */
 
 const LIST_DELIM = '||';
+
+if (typeof document !== 'undefined') initSupportUi();
+let supportTool = 'ApexLogViewer';
 
 let modalEl = null;
 
@@ -28,6 +32,10 @@ function ensureModal() {
       <div class="apex-log-help-body" id="apexLogHelpBody"></div>
     </div>`;
   document.body.appendChild(modalEl);
+  const footer = document.createElement('footer');
+  footer.className = 'sfoc-support-help-footer';
+  modalEl.querySelector('[role="dialog"]').appendChild(footer);
+  mountSupportAccess({ footer, tool: () => supportTool, onStateChange: (available) => { footer.hidden = !available; } });
   modalEl.querySelectorAll('[data-close]').forEach((el) => {
     el.addEventListener('click', () => closeTabHelpModal());
   });
@@ -40,7 +48,7 @@ function ensureModal() {
 export function closeTabHelpModal() {
   if (modalEl) {
     modalEl.hidden = true;
-    deactivateDialogFocus(modalEl);
+    unmountSfocOverlay(modalEl);
   }
 }
 
@@ -111,6 +119,7 @@ function appendHelpSections(article, t, tabId) {
 
 /** @param {(key: string) => string} t @param {ApexLogTabId} [focusTabId] */
 export function openTabHelpModal(t, focusTabId) {
+  supportTool = focusTabId ? `ApexLogViewer.${focusTabId}` : 'ApexLogViewer';
   const modal = ensureModal();
   const titleEl = modal.querySelector('#apexLogHelpTitle');
   const bodyEl = modal.querySelector('#apexLogHelpBody');
@@ -125,7 +134,7 @@ export function openTabHelpModal(t, focusTabId) {
     bodyEl.replaceChildren(...(detail ? [detail] : []));
     modal.hidden = false;
     bodyEl.scrollTop = 0;
-    activateDialogFocus(modal, { initialFocus: closeBtn });
+    mountSfocOverlay(modal, { initialFocus: closeBtn, onEscape: closeTabHelpModal });
     return;
   }
 
@@ -143,11 +152,12 @@ export function openTabHelpModal(t, focusTabId) {
   });
   bodyEl.replaceChildren(...articles);
   modal.hidden = false;
-  activateDialogFocus(modal, { initialFocus: closeBtn });
+  mountSfocOverlay(modal, { initialFocus: closeBtn, onEscape: closeTabHelpModal });
 }
 
 /** @param {(key: string) => string} t @param {string} tabId @param {string} titleKey */
 export function openCustomTabHelp(t, tabId, titleKey) {
+  supportTool = `ApexLogViewer.${tabId}`;
   const modal = ensureModal();
   const titleEl = modal.querySelector('#apexLogHelpTitle');
   const bodyEl = modal.querySelector('#apexLogHelpBody');
@@ -162,7 +172,7 @@ export function openCustomTabHelp(t, tabId, titleKey) {
   bodyEl.replaceChildren(article);
   modal.hidden = false;
   bodyEl.scrollTop = 0;
-  activateDialogFocus(modal, { initialFocus: closeBtn });
+  mountSfocOverlay(modal, { initialFocus: closeBtn, onEscape: closeTabHelpModal });
 }
 
 /** @param {(key: string) => string} t @param {ApexLogTabId} tabId */

@@ -1,5 +1,8 @@
 /** Detect an explicit request to change or generate editor content. */
+import { isLogiApexLoadAndRunRequested, readLogiDraftExecution } from './logiExecutionPolicy.js';
+
 export function isLogiEditRequested(text) {
+  if (readLogiDraftExecution({ role: 'user', content: text })) return true;
   const value = String(text || '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (/\b(?:como|how to|how do i|how can i)\s+(?:(?:puedo|se|i)\s+)?(?:aplic\w*|peg\w*|edit\w*|modific\w*|gener\w*|cre\w*|escrib\w*|apply|paste|edit|modify|generate|create|write)\b/.test(value)) return false;
   if (/\b(?:no|never|don't|do not|sin)\s+(?:lo\s+|me\s+)?(?:apliqu\w*|peg\w*|insert\w*|edit\w*|modifi\w*|reempl\w*|cambi\w*|gener\w*|cre\w*|escrib\w*|apply|paste|insert|edit|modify|replace|change|generate|create|write)\b/.test(value)) return false;
@@ -14,12 +17,12 @@ function isReferentialEditMessage(message) {
   return /^(?:(?:si|yes|vale|ok|okay)\s*[,!.]?\s*)?(?:hazlo|adelante|aplicalo|pegalo|ponlo|aplica(?:lo)?\s+(?:ese|este|el)\s+(?:codigo|script)|do it|go ahead|apply it|paste it|put it in (?:the )?editor)[.!\s]*$/.test(value);
 }
 
-function previousAssistantForEdit(messages) {
+function previousAssistantForEdit(messages, acceptsRequest = isReferentialEditMessage) {
   if (!Array.isArray(messages)) return '';
   let userIndex = messages.length - 1;
   while (userIndex >= 0 && messages[userIndex]?.role !== 'user') userIndex -= 1;
   const last = messages[userIndex];
-  if (!isReferentialEditMessage(last)) return '';
+  if (!acceptsRequest(last)) return '';
   let skipFailedRequest = false;
   for (let index = userIndex - 1; index >= 0; index -= 1) {
     const message = messages[index];
@@ -34,7 +37,8 @@ function previousAssistantForEdit(messages) {
 }
 
 export function resolvePreviousApexEdit(messages) {
-  return extractSingleApexBlock(previousAssistantForEdit(messages));
+  return extractSingleApexBlock(previousAssistantForEdit(messages,
+    (message) => isReferentialEditMessage(message) || isLogiApexLoadAndRunRequested(message)));
 }
 
 /** Conservative no-tools fallback: only a complete block matching the active file type. */

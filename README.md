@@ -389,6 +389,10 @@ Third-party browser assets live in `vendor/`. These scripts copy them from `node
 
 Copy `shared/telemetryConfig.example.js` to `shared/telemetryConfig.js` and fill in your PostHog key if needed. This file is gitignored and must never be committed.
 
+For in-app Support, also set `POSTHOG_SUPPORT_TOKEN` to the **public widget token** from PostHog Support settings. Enable Support: the extension provides its own ticket modal inside contextual Help, including the popup's **?** menu, and never loads the default widget. Use the independent `sfoc_support_center` feature flag with the payload `{"enabled":true}` for the installations included in your rollout. The popup refreshes the shared flag snapshot; opening Help does not request flags again. A missing or disabled Support evaluation is rechecked on the next popup opening, even within the usual cache TTL. The refresh waits for a new SDK response instead of persisting an immediate callback with old cached values, and failed requests preserve the previous snapshot. After updating the extension's source, reload the extension in `chrome://extensions`, reopen its popup and refresh existing tool tabs so the service worker and UI use the same release.
+
+Support works with usage telemetry disabled. Tickets use the installation's existing PostHog Person, with the email supplied by the user. Conversation access, drafts and unread indicators persist across tools, orgs, tabs and browser restarts in this Chrome profile. The public widget API does not currently expose a supported attachment upload contract, so this version sends text only. Support tests mock all PostHog traffic and never create real tickets.
+
 ### Tests
 
 ```bash

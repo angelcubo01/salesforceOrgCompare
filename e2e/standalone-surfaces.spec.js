@@ -148,10 +148,20 @@ async function assertNoGlobalOverflow(page) {
 
 test.describe.configure({ mode: 'serial' });
 
+const posthogUrls = /^https:\/\/eu(?:\.i)?\.posthog\.com\//;
+test.beforeEach(async ({ extensionContext }) => {
+  // These visual/focus checks do not exercise telemetry. The browser fixture
+  // blocks production PostHog, so fulfill page requests instead of logging DNS errors.
+  await extensionContext.route(posthogUrls, (route) => route.fulfill({ json: {
+    surveys: [], featureFlags: {}, featureFlagPayloads: {}
+  }, headers: { 'access-control-allow-origin': '*' } }));
+});
+
 test.afterEach(async ({ extensionContext }) => {
   const pages = extensionContext.pages().filter((page) => page.url() !== 'about:blank');
   const runtimeErrors = pages.flatMap((page) => runtimeErrorsByPage.get(page) || []);
   await Promise.all(pages.map((page) => page.close({ runBeforeUnload: false }).catch(() => {})));
+  await extensionContext.unroute(posthogUrls);
   expect(runtimeErrors).toEqual([]);
 });
 

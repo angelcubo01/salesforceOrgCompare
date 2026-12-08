@@ -1,6 +1,5 @@
 import '../vendor/posthog-js/dist/array.no-external.js';
 import '../vendor/posthog-js/dist/surveys.js';
-import '../vendor/posthog-js/dist/conversations.js';
 import posthog from '../vendor/posthog-js/dist/module.no-external.js';
 import {
   POSTHOG_API_KEY,
@@ -38,8 +37,6 @@ import {
   maybeStartSessionReplay,
   stopSessionReplay
 } from './posthogSessionReplay.js';
-import { initPosthogSupport, dismissPosthogConversationsWidget, enablePosthogConversationsWidget } from './posthogSupport.js';
-import { hookSupportOnFeatureFlags, isPosthogSupportFlagEnabled } from './posthogSupportFlag.js';
 import {
   hookFeatureControlsOnFeatureFlags
 } from './posthogFeatureControlsFlag.js';
@@ -66,17 +63,6 @@ function isPosthogConfigured() {
 /** Idioma activo de la app (Ajustes / i18n), no el del navegador. */
 function appLanguageCode() {
   return getCurrentLang() === 'en' ? 'en' : 'es';
-}
-
-/** Inicializa PostHog Support solo si el flag remoto `sfoc_support` está activo. */
-async function maybeInitPosthogSupport(ph) {
-  if (!ph) return;
-  if (!(await isPosthogSupportFlagEnabled(ph))) {
-    dismissPosthogConversationsWidget(ph);
-    return;
-  }
-  await enablePosthogConversationsWidget(ph);
-  await initPosthogSupport(ph);
 }
 
 function applyAppLanguageToPosthog(ph = posthog) {
@@ -228,7 +214,7 @@ export async function initPosthogClient(opts = {}) {
     },
     /** Solo mostramos CSAT manualmente tras N comparison_run. */
     disable_surveys_automatic_display: true,
-    /** Support solo tras flag remoto sfoc_support (evita burbuja flotante por defecto). */
+    /** Support uses its own API client; never load the SDK widget. */
     disable_conversations: true,
     /** Sin autocapture SDK: errores van al SW (funciona con telemetría de uso desactivada). */
     capture_exceptions: false,
@@ -247,14 +233,9 @@ export async function initPosthogClient(opts = {}) {
           stopSessionReplay(ph);
         } else {
           applyAppLanguageToPosthog(ph);
-          dismissPosthogConversationsWidget(ph);
           hookCsatSurveyLifecycle(ph);
           hookSessionReplayOnFeatureFlags(ph);
           installSessionReplayDebugHook(ph);
-          hookSupportOnFeatureFlags(ph, (enabled) => {
-            if (enabled) void maybeInitPosthogSupport(ph);
-            else dismissPosthogConversationsWidget(ph);
-          });
           const audience = await getTelemetryAudienceContext();
           const aiUserProps = await aiUserPropsForPosthog();
           ph.register(aiUserProps);
@@ -270,7 +251,6 @@ export async function initPosthogClient(opts = {}) {
           }
           await syncPosthogSfUserContext();
           void maybeStartSessionReplay(ph);
-          void maybeInitPosthogSupport(ph);
         }
       } finally {
         clientReadyResolve?.(ph);
@@ -332,11 +312,9 @@ export async function syncPosthogOptOut(enabled) {
     hookFeatureControlsOnFeatureFlags(posthog);
     await syncPosthogSfUserContext();
     void maybeStartSessionReplay(posthog);
-    void maybeInitPosthogSupport(posthog);
   } else {
     posthog.opt_out_capturing();
     stopSessionReplay(posthog);
-    dismissPosthogConversationsWidget(posthog);
     invalidateFeatureFlagsCache();
     hookFeatureControlsOnFeatureFlags(posthog);
   }

@@ -12,11 +12,11 @@ describe('appThemeToggle', () => {
     expect(src).toContain('saveExtensionSettings');
   });
 
-  it('toggle en barra junto a soporte', () => {
+  it('toggle en barra junto a la ayuda contextual', () => {
     const html = readFileSync(join(root, 'code', 'code.html'), 'utf8');
-    const supportIdx = html.indexOf('id="appSupportBtn"');
+    const helpIdx = html.indexOf('id="appHelpBtn"');
     const toggleIdx = html.indexOf('id="appThemeToggle"');
     expect(toggleIdx).toBeGreaterThan(-1);
-    expect(supportIdx).toBeGreaterThan(toggleIdx);
+    expect(helpIdx).toBeGreaterThan(toggleIdx);
   });
 });

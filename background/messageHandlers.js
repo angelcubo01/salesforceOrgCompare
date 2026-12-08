@@ -1,3 +1,4 @@
+import { handleSupportRequest } from './supportController.js';
 import {
   searchIndex as apiSearchIndex,
   fetchSource as apiFetchSource,
@@ -786,6 +787,9 @@ export function installMessageHandlers() {
           }
         }
         switch (message?.type) {
+          case 'support:request':
+            reply(await handleSupportRequest(message, sender));
+            break;
           case 'sfoc:ping': {
             reply({
               ok: true,

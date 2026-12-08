@@ -61,8 +61,8 @@ function surfaceTitle(surface) {
 /**
  * Opens the shared chat with this surface's context and organization scope.
  * The chat sends `getComparisonContext()` to the provider, so the context goes through the
- * SAME budget as `logi:runAction`: record rows are only included when the user confirmed
- * record data for this surface and org in this session, and always masked and capped.
+ * same budget as `logi:runAction`, with masked, capped record samples when enabled
+ * for that tool and organization scope.
  * @param {import('../../shared/logi/logiContract.js').LogiSurfaceDefinition} surface
  * @param {string} actionId
  * @param {object} context raw `getContext` output
@@ -119,8 +119,8 @@ export function buildLogiChatContext(surface, actionId, context) {
 }
 
 /**
- * Reads and privacy-budgets one capability for the contextual chat. Record rows
- * remain excluded until this page session has explicitly granted consent.
+ * Reads a capability for the contextual chat. Requesting record data enables
+ * a masked sample for this tool, organization scope and chat session.
  */
 export async function readSurfaceContextForChat(surface, actionId, opts = {}) {
   const prompt = getLogiPrompt(surface?.id, actionId);
@@ -132,14 +132,10 @@ export async function readSurfaceContextForChat(surface, actionId, opts = {}) {
   const raw = await surface.getContext({ actionId, ...(opts.scopeOrgId ? { scopeOrgId: opts.scopeOrgId } : {}) });
   if (activeScope !== logiOrgScope(surfaceScope(surface))) throw new Error('LOGI_CONTEXT_CHANGED');
   const consentSession = String(opts.sessionKey || 'page');
-  let confirmed = prompt.dataClass === 'record-data' && consent.has(surface.id, scope, consentSession);
-  if (prompt.dataClass === 'record-data' && !confirmed && opts.requestRecordData === true) {
-    const accepted = window.confirm(t('logi.privacy.recordData.body', { max: LOGI_RECORD_ROW_CAP }));
-    if (accepted) {
-      consent.grant(surface.id, scope, consentSession);
-      confirmed = true;
-    }
+  if (prompt.dataClass === 'record-data' && opts.requestRecordData === true) {
+    consent.grant(surface.id, scope, consentSession);
   }
+  const confirmed = prompt.dataClass === 'record-data' && consent.has(surface.id, scope, consentSession);
   const budgeted = budgetLogiContext(raw, {
     dataClass: prompt.dataClass,
     confirmedRecordData: confirmed
@@ -155,13 +151,11 @@ export async function readSurfaceContextForChat(surface, actionId, opts = {}) {
   };
 }
 
-/** Result evidence uses the same per-tool, per-org, per-chat disclosure as inspection. */
+/** Chat operation results use the same masking and row limits as contextual inspection. */
 export function prepareLogiOperationEvidence(surface, raw, { sessionKey, dataClass = 'metadata' } = {}) {
-  const scope = logiOrgScope(surfaceScope(surface));
-  let confirmed = dataClass === 'record-data' && consent.has(surface.id, scope, sessionKey);
-  if (dataClass === 'record-data' && !confirmed) {
-    confirmed = window.confirm(t('logi.privacy.recordData.body', { max: LOGI_RECORD_ROW_CAP }));
-    if (confirmed) consent.grant(surface.id, scope, sessionKey);
+  const confirmed = dataClass === 'record-data';
+  if (confirmed) {
+    consent.grant(surface.id, logiOrgScope(surfaceScope(surface)), sessionKey);
   }
   const result = budgetLogiContext(raw, { dataClass, confirmedRecordData: confirmed });
   return { evidence: result.context, truncated: result.truncated, dataOmitted: result.droppedRecordData };

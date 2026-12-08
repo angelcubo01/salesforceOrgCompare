@@ -23,6 +23,7 @@ import {
 } from './driverOnboarding.js';
 import { waitForPosthogSurveyPopupToClose } from './posthogSurveyGate.js';
 import { mountSfocOverlay, unmountSfocOverlay } from './sfocModal.js';
+import { mountSupportAccess, isSupportUiAvailable } from '../../shared/supportUi.js';
 
 const APP_NAV_MODE_HOME = 'home';
 
@@ -134,7 +135,9 @@ function syncModalChrome() {
   const helpToolId = modalKind === 'help' ? resolveHelpToolId() : null;
   const canStartTour = isV2() && !!helpToolId && ALL_ONBOARDING_TOOLS.includes(helpToolId);
 
-  footer?.classList.toggle('hidden', !isOnboarding && !canStartTour);
+  footer?.classList.toggle('hidden', !isOnboarding && !canStartTour && !isSupportUiAvailable());
+  const supportBtn = footer?.querySelector('[data-support-entry]');
+  if (supportBtn) supportBtn.hidden = isOnboarding || !isSupportUiAvailable();
   if (closeBtn) {
     closeBtn.classList.toggle('hidden', isOnboarding);
   }
@@ -304,6 +307,8 @@ export async function startToolOnboarding(tool, options = {}) {
  * @param {string} tool
  */
 export async function maybeShowToolOnboarding(tool) {
+  // Logi can switch tools during a chat turn. Leave the tour available for a later visit.
+  if (document.querySelector('.logi-advisor-modal:not([hidden])')) return;
   if (isV2()) {
     await dismissDriverOnboardingForNavigation(tool || '');
     if (!tool) return;
@@ -327,6 +332,12 @@ export async function maybeShowToolOnboarding(tool) {
 }
 
 export function setupAppHelp() {
+  mountSupportAccess({
+    footer: document.getElementById('appHelpModalFooter'),
+    tool: resolveHelpToolId,
+    visible: () => modalKind !== 'onboarding',
+    onStateChange: syncModalChrome
+  });
   const helpBtn = document.getElementById('appHelpBtn');
   const modal = document.getElementById('appHelpModal');
   const closeBtn = document.getElementById('appHelpModalCloseBtn');

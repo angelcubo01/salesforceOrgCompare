@@ -16,9 +16,12 @@ import { hydrateLogiAdvisorCache } from './shared/logi/logiAdvisorCache.js';
 import { loadExtensionSettings } from './shared/extensionSettings.js';
 import { loadSfInjectSettings } from './sfInject/lib/settings.js';
 import { sendPosthogException } from './background/posthogTelemetry.js';
+import { installSupportAlarm } from './background/supportAlarm.js';
+import { getSupportController } from './background/supportController.js';
 
 try {
   installMessageHandlers();
+  installSupportAlarm(getSupportController);
   installLogiChatStreamPort();
   installLogiHistoryCleanup();
   void installFeatureControlsGuard();

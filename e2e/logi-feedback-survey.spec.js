@@ -118,12 +118,12 @@ async function trackSubmissions(page) {
   });
 }
 
-test('opens at 20 in the shared slot, yields to Logi and sends the optional block only on request', async ({
+test('opens at 30 in the shared slot, yields to Logi and sends the optional block only on request', async ({
   extensionContext: context, extensionId, extensionWorker
 }) => {
   const countKey = `${LOGI_FEEDBACK_COUNT_PREFIX}${spanishInstallId}`;
   await setLocalStorage(extensionWorker, {
-    soc_language: 'es', sfoc_telemetry_install_id: spanishInstallId, [countKey]: 19
+    soc_language: 'es', sfoc_telemetry_install_id: spanishInstallId, [countKey]: 29
   });
   const page = await openLogi(context, extensionId, 7);
   const feedback = logiCard(page);
@@ -143,7 +143,7 @@ test('opens at 20 in the shared slot, yields to Logi and sends the optional bloc
   });
   const clarification = page.locator('.logi-clarification');
   await expect(clarification).toBeVisible();
-  await setLocalStorage(extensionWorker, { [countKey]: 20 });
+  await setLocalStorage(extensionWorker, { [countKey]: 30 });
   await expect(feedback).toHaveCount(0);
   await clarification.locator('.logi-clarification-cancel').click();
   await composer.focus();
@@ -152,6 +152,8 @@ test('opens at 20 in the shared slot, yields to Logi and sends the optional bloc
   await expect(composer).toBeFocused();
   const [cardBounds, inputBounds] = await Promise.all([feedback.boundingBox(), composer.boundingBox()]);
   expect(cardBounds.y + cardBounds.height).toBeLessThan(inputBounds.y);
+  const footerBounds = await feedback.locator('.sfoc-feedback-footer').boundingBox();
+  expect(footerBounds.y + footerBounds.height).toBeLessThanOrEqual(cardBounds.y + cardBounds.height + 1);
 
   await trackSubmissions(page);
   await feedback.getByRole('radio', { name: '4', exact: true }).focus();
@@ -201,7 +203,7 @@ test('shares the reminder limit between tabs and supports the short English subm
 }) => {
   await setLocalStorage(extensionWorker, {
     soc_language: 'en', sfoc_telemetry_install_id: englishInstallId,
-    [`${LOGI_FEEDBACK_COUNT_PREFIX}${englishInstallId}`]: 20
+    [`${LOGI_FEEDBACK_COUNT_PREFIX}${englishInstallId}`]: 30
   });
   const first = await openLogi(context, extensionId, 7);
   await expect(logiCard(first).getByRole('heading', { name: 'Your feedback on Logi' })).toBeVisible();
@@ -233,7 +235,7 @@ test('requires a published survey at display, while open, and before sending', a
   const installId = '168cbca5-0704-44cb-a0c7-d7a7467ce446';
   await setLocalStorage(extensionWorker, {
     soc_language: 'en', sfoc_telemetry_install_id: installId,
-    [`${LOGI_FEEDBACK_COUNT_PREFIX}${installId}`]: 20
+    [`${LOGI_FEEDBACK_COUNT_PREFIX}${installId}`]: 30
   });
   let published = { ...survey, start_date: null };
   let unavailable = false;

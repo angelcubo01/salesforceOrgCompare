@@ -1,9 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { isLogiExecutionRequested, isLogiComparisonRequested, isLogiOperationRequested, logiExecutionGrantKey, logiExecutionRisk, logiRiskGrantKey, readLogiApexTestRequest, readLogiApexTestConversation } from '../code/lib/logi/logiExecutionPolicy.js';
+import { isLogiExecutionRequested, isLogiComparisonRequested, isLogiOperationRequested, logiExecutionGrantKey, logiExecutionRisk, logiRiskGrantKey, readLogiApexTestRequest, readLogiApexTestConversation, readLogiDraftExecution } from '../code/lib/logi/logiExecutionPolicy.js';
 import { isSandboxAutoActionAllowed } from '../shared/sandboxActionPolicy.js';
 import { LOGI_OPERATIONS } from '../shared/logi/logiOperations.js';
 
 describe('Logi execution authorization', () => {
+  it('chooses the requested editor independently of the visible panel', () => {
+    const request = (content, operation) => isLogiOperationRequested({ role: 'user', content }, LOGI_OPERATIONS[operation]);
+    const script = 'Ejecuta el script actual de Anonymous Apex y resume el resultado';
+    const query = 'Ejecuta la consulta SOQL actual y explícame la salida';
+    expect(request(script, 'run_apex')).toBe(true);
+    expect(request(script, 'run_query')).toBe(false);
+    expect(request(query, 'run_query')).toBe(true);
+    expect(request(query, 'run_apex')).toBe(false);
+    expect(request('Run the current SOQL query and explain the results, but do not run it yet', 'run_query')).toBe(false);
+  });
+  it('routes loading and running a previous script to Anonymous Apex', () => {
+    const user = { role: 'user', content: 'Cárgalo y lánzalo' };
+    expect(isLogiOperationRequested(user, LOGI_OPERATIONS.run_apex)).toBe(true);
+    expect(isLogiOperationRequested(user, LOGI_OPERATIONS.run_query)).toBe(false);
+    expect(isLogiOperationRequested({ ...user, content: 'Cárgalo, pero no lo lances' }, LOGI_OPERATIONS.run_apex)).toBe(false);
+    expect(isLogiOperationRequested({ ...user, content: 'Listo' }, LOGI_OPERATIONS.run_apex)).toBe(false);
+  });
+  it.each([
+    'ejecutame un scripoot para ver cuantas cuentas se han creado hoy',
+    'Ejecuta Apex para contar las cuentas creadas hoy',
+    'Haz un código Apex para contar las cuentas y lánzalo',
+    'Run an Apex scrpit to count accounts created today'
+  ])('recognizes a request for new Apex from %s', (content) => {
+    const user = { role: 'user', content };
+    expect(readLogiDraftExecution(user)).toBe('run_apex');
+    expect(isLogiOperationRequested(user, LOGI_OPERATIONS.run_query)).toBe(false);
+  });
+  it.each([
+    'No ejecutes un scripoot para contar las cuentas',
+    'Explícame cómo ejecutar un script para contar las cuentas',
+    'Ejecuta el script actual de Apex anónimo'
+  ])('does not request new Apex from %s', (content) => {
+    expect(readLogiDraftExecution({ role: 'user', content })).toBeNull();
+  });
   it('runs the corrected test request and keeps the target on a follow-up in the same organization', () => {
     const orgScope = '["org-a","org-b"]';
     const user = { role: 'user', content: 'no, ejecutar el test CBK', orgScope, orgId: 'org-a' };

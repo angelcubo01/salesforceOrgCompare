@@ -42,25 +42,25 @@ export const logiWave3Es = {
     'Envía solo los encabezados del archivo y los campos del objeto destino. No se envían valores de las filas.',
   'logi.wave3.dataImport.explainRowErrors.label': 'Explicar errores de fila',
   'logi.wave3.dataImport.explainRowErrors.description':
-    'Envía los errores por fila y los valores de las filas fallidas, con enmascarado. Requiere tu confirmación.',
+    'Envía los errores por fila y los valores enmascarados de las filas fallidas.',
   'logi.wave3.dataImport.dataQuality.label': 'Revisar calidad de datos',
   'logi.wave3.dataImport.dataQuality.description':
-    'Envía un perfil por columna y ejemplos de valores problemáticos antes de importar, con enmascarado. Requiere tu confirmación.',
+    'Envía un perfil por columna y ejemplos enmascarados de valores problemáticos antes de importar.',
 
   // Bulk API monitor
   'logi.wave3.bulkMonitor.explainFailedRecords.label': 'Explicar registros fallidos',
   'logi.wave3.bulkMonitor.explainFailedRecords.description':
-    'Envía el resumen del job y los registros fallidos con su error, con enmascarado. Requiere tu confirmación.',
+    'Envía el resumen del job y los registros fallidos con su error, con enmascarado.',
 
   // Event monitor
   'logi.wave3.eventMonitor.summarizeStream.label': 'Resumir el stream',
   'logi.wave3.eventMonitor.summarizeStream.description':
-    'Envía estadísticas y una muestra de los eventos recibidos, con enmascarado. Requiere tu confirmación.',
+    'Envía estadísticas y una muestra enmascarada de los eventos recibidos.',
 
   // Field history
   'logi.wave3.fieldHistory.recordStory.label': 'Contar la historia del registro',
   'logi.wave3.fieldHistory.recordStory.description':
-    'Envía los cambios de campos del registro (valores anteriores y nuevos), con enmascarado. Requiere tu confirmación.',
+    'Envía los cambios de campos del registro con los valores anteriores y nuevos enmascarados.',
 
   // Generate package.xml
   'logi.wave3.packageXml.buildManifest.label': 'Proponer manifiesto',
@@ -145,25 +145,25 @@ export const logiWave3En = {
     'Sends only the file headers and the target object fields. No row values are sent.',
   'logi.wave3.dataImport.explainRowErrors.label': 'Explain row errors',
   'logi.wave3.dataImport.explainRowErrors.description':
-    'Sends the per-row errors and the values of failed rows, masked. Requires your confirmation.',
+    'Sends per-row errors and masked values from failed rows.',
   'logi.wave3.dataImport.dataQuality.label': 'Review data quality',
   'logi.wave3.dataImport.dataQuality.description':
-    'Sends a per-column profile and examples of problematic values before importing, masked. Requires your confirmation.',
+    'Sends a per-column profile and masked examples of problematic values before importing.',
 
   // Bulk API monitor
   'logi.wave3.bulkMonitor.explainFailedRecords.label': 'Explain failed records',
   'logi.wave3.bulkMonitor.explainFailedRecords.description':
-    'Sends the job summary and the failed records with their error, masked. Requires your confirmation.',
+    'Sends the job summary and masked failed records with their errors.',
 
   // Event monitor
   'logi.wave3.eventMonitor.summarizeStream.label': 'Summarize stream',
   'logi.wave3.eventMonitor.summarizeStream.description':
-    'Sends statistics and a sample of the received events, masked. Requires your confirmation.',
+    'Sends statistics and a masked sample of the received events.',
 
   // Field history
   'logi.wave3.fieldHistory.recordStory.label': 'Tell the record story',
   'logi.wave3.fieldHistory.recordStory.description':
-    'Sends the record field changes (old and new values), masked. Requires your confirmation.',
+    'Sends the record field changes with old and new values masked.',
 
   // Generate package.xml
   'logi.wave3.packageXml.buildManifest.label': 'Suggest manifest',

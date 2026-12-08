@@ -9,12 +9,44 @@ function directRequest(verbs) {
 const EXECUTE_DIRECT = directRequest(EXECUTE_VERBS);
 const NAMED_APEX_TEST = new RegExp(String.raw`\b(?:${EXECUTE_VERBS})\s+(?:(?:el|la|the)\s+)?([a-z_]\w*test(?:s|case)?(?:\.[a-z_]\w*)?)\s*[.!?]*$`);
 const TEST_ORG_QUALIFIER = /\b(?:en|in|against)\s+(?:(?:the|la|el)\s+)?(?:produccion|production|sandbox|org(?:anizacion|anization)?|entorno|environment)\b/;
-const RESULT_REQUEST = /(?:^|\s+)(?:and|e|y)\s+(?:show|explain|interpret|tell me|report|muestra|dime|indica(?:me)?|interpreta|revisa)\b/;
+const RESULT_REQUEST = /(?:^|\s+)(?:and|e|y)\s+(?:show|explain|interpret|tell me|report|muestra(?:me)?|dime|indica(?:me)?|interpreta|revisa|(?:explica(?:me)?|analiza|resume|resumeme|summari[sz]e|analy[sz]e)(?=\s+(?:(?:los?|las?|el|su|sus|the|any)\s+)?(?:resultados?|fallos?|errores?|salida|que fallo|results?|failures?|errors?|output)\b))\b/;
+// Match the artifact only after an explicit request to execute. Typo tolerance
+// is limited to the word "script", never the execution verb or a test name.
+const DRAFT_EXECUTION = new RegExp(String.raw`\b(?:${EXECUTE_VERBS}|haz(?:me)?|crea(?:me)?|genera(?:me)?|prepara(?:me)?|escribe(?:me)?|write|create|generate)\s+(?:(?:un|una|an?)\s+)?(?:(?:anonymous )?apex\s+|soql\s+|sosl\s+)?(scrip(?:[a-z]{0,2}t)?|scrpit|scipt|codigo apex|apex code|apex|consulta|query)\b(?:\s+(?:apex|soql|sosl))?\s+(?:para|que|to|that|for)\s+\S`);
+
+/** Load the prior Apex block before any execution of this follow-up. */
+export function isLogiApexLoadAndRunRequested(message) {
+  if (message?.role !== 'user') return false;
+  const command = logiActionText(message).split(RESULT_REQUEST)[0].trim();
+  return /^(?:(?:por favor|please)[,\s]+)?(?:cargalo\s+y\s+(?:lanzalo|ejecutalo)|load it and (?:run|execute) it)[.!?]*$/.test(command) &&
+    isLogiExecutionRequested(message);
+}
+
+/** Identify execution requests that first need a local editor change. */
+export function readLogiDraftExecution(message) {
+  if (isLogiApexLoadAndRunRequested(message)) return 'run_apex';
+  if (message?.role !== 'user' || !isLogiExecutionRequested(message)) return null;
+  const artifact = DRAFT_EXECUTION.exec(logiActionText(message))?.[1];
+  if (!artifact) return null;
+  return artifact === 'consulta' || artifact === 'query' ? 'run_query' : 'run_apex';
+}
+
+/** Resolve a request for the current editor contents before considering the active panel. */
+export function readLogiCurrentEditorOperation(message) {
+  if (message?.role !== 'user' || !isLogiExecutionRequested(message)) return null;
+  const command = logiActionText(message).split(RESULT_REQUEST)[0].trim();
+  const target = /^[¿¡]?\s*(?:(?:logi|por favor|please|puedes|can you)[,\s]+)*(?:ejecuta(?:r)?|lanza(?:r)?|corre(?:r)?|run|execute)\s+(?:(?:el|la|the)\s+)?(.+?)\s*[.!?]*$/.exec(command)?.[1];
+  if (/^(?:script actual (?:de|en) (?:anonymous apex|apex anonimo)|current anonymous apex script)$/.test(target)) return 'run_apex';
+  if (/^(?:consulta (?:soql|sosl) actual|consulta actual (?:de|en) query explorer|current (?:soql|sosl) query)$/.test(target)) return 'run_query';
+  return null;
+}
 
 export function isLogiExecutionRequested(message) {
   if (!message || message.surfaceActionId || message.quickActionId || message.inputKind === 'contextual_action') return false;
   // A standalone «no,» can introduce a correction. Negation inside the request still applies.
-  const text = logiActionText(message).split(RESULT_REQUEST)[0];
+  const fullText = logiActionText(message);
+  const text = fullText.split(RESULT_REQUEST)[0];
+  if (/\b(?:no|never|don't|do not|sin|without)\s+(?:(?:lo|la|los|las)\s+)?(?:ejecut\w*|lan[cz]\w*|corr\w*|run\w*|execut\w*)\b/.test(fullText.slice(text.length))) return false;
   const corrected = text.replace(/^\s*no\s*,\s*/, '');
   const command = EXECUTE_DIRECT.exec(corrected);
   if (!command || (corrected !== text && command.index !== 0)) return false;
@@ -25,7 +57,7 @@ export function isLogiExecutionRequested(message) {
 
 /** Resolve the requested test scope from the human message before any launch. */
 export function readLogiApexTestRequest(message) {
-  if (message?.role !== 'user' || !isLogiExecutionRequested(message)) return null;
+  if (message?.role !== 'user' || !isLogiExecutionRequested(message) || readLogiDraftExecution(message)) return null;
   const text = String(message.displayText || message.content || '').replace(/```[\s\S]*?```/g, ' ')
     .replace(/`([a-zA-Z_][\w.]*)`/g, '$1')
     .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(RESULT_REQUEST)[0].trim();
@@ -158,6 +190,8 @@ export function isLogiOperationRequested(message, operation) {
   if (!message || message.role !== 'user' || message.surfaceActionId || message.quickActionId || message.inputKind === 'contextual_action') return false;
   const text = logiActionText(message).split(RESULT_REQUEST)[0];
   if (operation.id === 'run_tests') return Boolean(readLogiApexTestRequest(message));
+  const editorOperation = readLogiDraftExecution(message) || readLogiCurrentEditorOperation(message);
+  if (editorOperation) return operation.id === editorOperation;
   if (operation.intent === 'execute' && readLogiApexTestRequest(message)) return false;
   if (/\b(?:como|how|sin|without|evita|avoid|never|nunca|no|don't|do not|unless|if|si|cuando|when)\b/.test(text)) return false;
   if (/\b(?:explica(?:me)?|explain|what is|que es|que pasa|what happens|deberia|should i)\b[^.!?\n]{0,80}\b(?:run|execute|deploy|send|apply|delete|import|save|cancel|ejecut\w*|elimin\w*|borra\w*|aplic\w*|guard\w*|import\w*|despleg\w*|valid\w*|cancel\w*)\b/.test(text)) return false;

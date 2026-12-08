@@ -3526,24 +3526,6 @@ html[data-ui-theme="light"] .sfoc-modal-body {
   color: var(--sfoc-light-text-muted);
 }
 
-html[data-ui-theme="light"] .app-toolbar-support-btn {
-  border-color: var(--sfoc-light-border-subtle);
-  background: #ffffff;
-  color: var(--sfoc-light-text-muted);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-}
-
-html[data-ui-theme="light"] .app-toolbar-support-btn:hover:not(:disabled) {
-  color: var(--sfoc-light-text);
-  background: var(--sfoc-light-bg-hover);
-  border-color: var(--sfoc-light-border);
-}
-
-html[data-ui-theme="light"] .app-toolbar-support-btn:focus-visible {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
-}
-
 html[data-ui-theme="light"] .app-landing-tools-heading {
   color: var(--sfoc-light-text-muted);
 }
