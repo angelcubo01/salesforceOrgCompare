@@ -1,7 +1,6 @@
 import { escapeHtml } from '../htmlEscape.js';
 import { normalizeLightningSetupBase } from '../dependencyExplorer.js';
 import { t } from '../i18n.js';
-import { visibleLogiUserMessage } from './logiVisibleMessage.js';
 import { Marked } from '../../vendor/marked/marked.esm.js';
 import DOMPurify from '../../vendor/dompurify/purify.es.mjs';
 
@@ -23,7 +22,7 @@ import DOMPurify from '../../vendor/dompurify/purify.es.mjs';
  */
 
 /**
- * @typedef {{ copy?: string, openInSalesforce?: string }} LogiMarkdownLabels
+ * @typedef {{ openInSalesforce?: string }} LogiMarkdownLabels
  * @typedef {{ instanceUrl?: string, labels?: LogiMarkdownLabels }} LogiMarkdownOptions
  */
 
@@ -103,11 +102,11 @@ export function sanitizeLogiHtml(html, purify = DOMPurify) {
 }
 
 /**
- * @typedef {{ instanceUrl: string, labels: { copy: string, openInSalesforce: string }, linkDepth: number }} RenderCtx
+ * @typedef {{ instanceUrl: string, labels: { openInSalesforce: string }, linkDepth: number }} RenderCtx
  */
 
 /** Render state of the render currently running (rendering is synchronous). @type {RenderCtx} */
-let activeCtx = { instanceUrl: '', labels: { copy: 'Copy', openInSalesforce: 'Open in Salesforce' }, linkDepth: 0 };
+let activeCtx = { instanceUrl: '', labels: { openInSalesforce: 'Open in Salesforce' }, linkDepth: 0 };
 
 /** @type {Marked | null} */
 let markedInstance = null;
@@ -131,7 +130,6 @@ function getMarked() {
 /** @param {LogiMarkdownLabels} [custom] */
 function resolveLabels(custom) {
   return {
-    copy: String(custom?.copy ?? t('apexLogViewer.logi.copy')),
     openInSalesforce: String(custom?.openInSalesforce ?? t('logi.ui.md.openInSalesforce'))
   };
 }
@@ -165,7 +163,7 @@ export function renderLogiMarkdown(text, opts = {}) {
 
   const cacheable = raw.length <= RENDER_CACHE_MAX_CHARS;
   const cacheKey = cacheable
-    ? `${labels.copy}\u0001${labels.openInSalesforce}\u0001${instanceUrl}\u0001${raw}`
+    ? `${labels.openInSalesforce}\u0001${instanceUrl}\u0001${raw}`
     : '';
   if (cacheable && renderCache.has(cacheKey)) {
     const hit = /** @type {string} */ (renderCache.get(cacheKey));
@@ -211,7 +209,7 @@ function createLogiRenderer() {
     },
     /** @param {{ text?: string }} token */
     code({ text, lang }) {
-      return renderCodeBlockHtml(String(text ?? '').replace(/\n$/, ''), activeCtx, lang);
+      return renderCodeBlockHtml(String(text ?? '').replace(/\n$/, ''), lang);
     },
     /** @param {{ tokens: any[] }} token */
     blockquote({ tokens }) {
@@ -384,13 +382,11 @@ function canonicalTableSeparator(aligns) {
 
 /**
  * @param {string} code
- * @param {RenderCtx} ctx
  */
-function renderCodeBlockHtml(code, ctx, language = '') {
+function renderCodeBlockHtml(code, language = '') {
   const body = escapeHtml(code);
   const lang = String(language || '').trim().split(/\s+/)[0].replace(/[^a-zA-Z0-9_+#.-]/g, '').slice(0, 30);
-  const copy = escapeHtml(ctx.labels.copy);
-  return `<div class="logi-md-pre-wrap"><div class="logi-md-pre-header"><span class="logi-md-pre-language">${escapeHtml(lang || 'code')}</span><button type="button" class="logi-md-pre-copy" data-logi-copy-code="1" aria-label="${copy}">${copy}</button></div><pre class="logi-md-pre" tabindex="0"><code>${body}</code></pre></div>`;
+  return `<div class="logi-md-pre-wrap"><div class="logi-md-pre-header"><span class="logi-md-pre-language">${escapeHtml(lang || 'code')}</span></div><pre class="logi-md-pre" tabindex="0"><code>${body}</code></pre></div>`;
 }
 
 /**
@@ -420,63 +416,6 @@ function linkifySetupPatterns(text, instanceUrl, inCode = false, labels = { open
   out = replaceTyped(/\bApexTrigger\/([A-Za-z][A-Za-z0-9_]*)\b/g, 'ApexTrigger');
   out = replaceTyped(/\bFlow\/([A-Za-z][A-Za-z0-9_]*)\b/g, 'Flow');
   return out;
-}
-
-/**
- * @param {{ userLabel?: string, assistantLabel?: string }} [opts]
- */
-function resolveExportLabels(opts = {}) {
-  return {
-    userLabel: String(opts?.userLabel || t('logi.ui.export.userLabel')),
-    // Persona name; callers pass config.personaName.
-    assistantLabel: String(opts?.assistantLabel || 'Logi')
-  };
-}
-
-/**
- * @param {Array<{ role?: string, content?: string, displayText?: string, quickActionId?: string }>} messages
- * @returns {string}
- */
-export function exportChatAsMarkdown(messages, opts = {}) {
-  if (!Array.isArray(messages) || !messages.length) return '';
-  const { userLabel, assistantLabel } = resolveExportLabels(opts);
-  const lines = [`# ${assistantLabel} chat export`, ''];
-  for (const msg of messages) {
-    const role = String(msg?.role || '').toLowerCase();
-    if (role !== 'user' && role !== 'assistant') continue;
-    const label = role === 'user' ? userLabel : assistantLabel;
-    let body = String(msg.content || '').trim();
-    if (role === 'user') body = visibleLogiUserMessage(msg).trim();
-    if (!body) continue;
-    lines.push(`## ${label}`, '', body, '');
-  }
-  return lines.join('\n').trim();
-}
-
-/**
- * Export chat as plain text ready to paste into a document (no Markdown syntax).
- * @param {Array<{ role?: string, content?: string, displayText?: string }>} messages
- * @returns {string}
- */
-export function exportChatAsPlainText(messages, opts = {}) {
-  if (!Array.isArray(messages) || !messages.length) return '';
-  const { userLabel, assistantLabel } = resolveExportLabels(opts);
-  /** @type {string[]} */
-  const blocks = [];
-  for (const msg of messages) {
-    const role = String(msg?.role || '').toLowerCase();
-    if (role !== 'user' && role !== 'assistant') continue;
-    const label = role === 'user' ? userLabel : assistantLabel;
-    let body = '';
-    if (role === 'user') {
-      body = visibleLogiUserMessage(msg).trim();
-    } else {
-      body = logiMarkdownToPlainText(String(msg.content || ''));
-    }
-    if (!body) continue;
-    blocks.push(`${label}\n${body}`);
-  }
-  return blocks.join('\n\n').trim();
 }
 
 /**

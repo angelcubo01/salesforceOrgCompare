@@ -15,6 +15,7 @@ import { refreshDataWorkbenchPanel } from './dataWorkbenchPanel.js';
 import { refreshBulkJobMonitorPanel } from './bulkJobMonitorPanel.js';
 import { refreshEventMonitorPanel } from './eventMonitorPanel.js';
 import { refreshDependencyExplorerPanel } from './dependencyExplorerPanel.js';
+import { refreshFlowAnalyzerPanel } from './flowAnalyzerPanel.js';
 import { refreshApexTestsPanel, resetApexTestsShellToHub } from './apexTestsPanel.js';
 import { refreshAnonymousApexPanel } from './anonymousApexPanel.js';
 import { refreshQueryExplorerPanel } from './queryExplorerPanel.js';
@@ -125,6 +126,7 @@ export function handleArtifactTypeSelectChange(options = {}) {
   void refreshBulkJobMonitorPanel();
   void refreshEventMonitorPanel();
   refreshDependencyExplorerPanel();
+  refreshFlowAnalyzerPanel();
   onAfterArtifactTypeChange(isUserChange);
 }
 

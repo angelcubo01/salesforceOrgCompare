@@ -5,7 +5,7 @@
   "description": "Chrome extension to compare Salesforce org metadata",
   "type": "module",
   "scripts": {
-    "prepare": "npm run vendor:driver && npm run vendor:calendar && npm run vendor:tabulator && npm run vendor:jspdf && npm run vendor:excel && npm run vendor:marked && npm run vendor:dompurify && node sfInject/bundle.mjs",
+    "prepare": "npm run vendor:driver && npm run vendor:calendar && npm run vendor:tabulator && npm run vendor:jspdf && npm run vendor:excel && npm run vendor:marked && npm run vendor:dompurify && npm run vendor:flow-graph && node sfInject/bundle.mjs",
     "vendor:driver": "node sync-driver-vendor.mjs",
     "vendor:calendar": "node scripts/sync-vanilla-calendar-vendor.mjs",
     "vendor:tabulator": "node scripts/sync-tabulator-vendor.mjs",
@@ -13,6 +13,7 @@
     "vendor:excel": "node scripts/sync-read-excel-file-vendor.mjs",
     "vendor:marked": "node scripts/sync-marked-vendor.mjs",
     "vendor:dompurify": "node scripts/sync-dompurify-vendor.mjs",
+    "vendor:flow-graph": "node scripts/sync-flow-graph-vendor.mjs",
     "test": "vitest run",
     "build:sf-inject": "node sfInject/bundle.mjs",
     "pretest": "node tests/ensureTelemetryConfig.mjs",
@@ -61,6 +62,8 @@
     "wrangler": "^4.110.0"
   },
   "dependencies": {
+    "@dagrejs/dagre": "3.0.0",
+    "cytoscape": "3.35.1",
     "dompurify": "^3.4.16",
     "driver.js": "1.8.0",
     "jspdf": "^4.2.1",

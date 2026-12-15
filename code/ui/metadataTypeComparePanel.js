@@ -43,6 +43,7 @@ let describeCache = [];
 
 /** @type {import('../../shared/metadataTypeCompareCore.js').MemberCompareRow[]} */
 let mergedRows = [];
+let completedComparison = null;
 
 /** @type {string} */
 let currentMetadataType = '';
@@ -525,6 +526,8 @@ async function runComparison() {
 
   compareInFlight = true;
   mergedRows = [];
+  completedComparison = null;
+  const comparedOrgIds = [state.leftOrgId, state.rightOrgId];
   currentMetadataType = metadataType;
   selectedMemberKey = '';
   clearRetrieveCompareCache();
@@ -720,6 +723,9 @@ async function runComparison() {
     dismissSpinnerToast();
     hideProgress();
 
+    if (comparedOrgIds[0] === state.leftOrgId && comparedOrgIds[1] === state.rightOrgId) {
+      completedComparison = { orgIds: comparedOrgIds, checkedAt: Date.now(), revision: mergedRows };
+    }
     const diffCount = mergedRows.filter((r) => r.status !== 'match').length;
     if (status) {
       status.textContent = t('metadataTypeCompare.doneSummary', {
@@ -829,4 +835,20 @@ export function getMetadataTypeCompareLogiState() {
     metadataType: currentMetadataType,
     rows: mergedRows.map((row) => ({ key: row.key, label: row.label, status: row.status, ...(row.detail ? { detail: row.detail } : {}) }))
   };
+}
+
+export function getLogiMetadataCompareSelection() {
+  const snapshot = completedComparison;
+  const current = () => snapshot?.revision === mergedRows &&
+    snapshot.orgIds[0] === state.leftOrgId && snapshot.orgIds[1] === state.rightOrgId;
+  if (!current()) return null;
+  const data = getMetadataTypeCompareLogiState();
+  return data ? { ...data, selectedMemberKey, checkedAt: snapshot.checkedAt, current } : null;
+}
+
+export async function openLogiMetadataDifference(snapshot, key) {
+  if (snapshot?.metadataType !== currentMetadataType || !snapshot.current() ||
+      !mergedRows.some((row) => row.key === key && row.status !== 'match')) return false;
+  await openInComparator(key);
+  return true;
 }

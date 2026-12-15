@@ -21,7 +21,12 @@ import {
   shouldShowRemoteNotice
 } from '../shared/popupControls.js';
 import { setupPopupHelp, refreshPopupHelpModalContent } from './popupHelp.js';
-import { setupPopupWelcome, maybeShowPopupWelcome, refreshPopupWelcomeContent } from './popupWelcome.js';
+import {
+  setupPopupWelcome,
+  maybeShowPopupWelcome,
+  refreshPopupWelcomeContent,
+  updatePopupWelcomeOrg
+} from './popupWelcome.js';
 import { UI_MODE_V2, loadUiMode, saveUiMode } from '../shared/uiMode.js';
 
 async function bg(message) {
@@ -165,7 +170,7 @@ function setupPopupLanguageSelect() {
   for (const { code, label } of getAvailableLanguages()) {
     const o = document.createElement('option');
     o.value = code;
-    o.textContent = label;
+    o.textContent = new Intl.DisplayNames([code], { type: 'language' }).of(code) || label;
     sel.appendChild(o);
   }
   sel.value = getCurrentLang();
@@ -521,33 +526,39 @@ async function refreshSaved() {
   return orgs;
 }
 
+function addDetectedOrg(org) {
+  return bg({ type: 'addOrg', org });
+}
+
 async function refreshDetected(savedOrgs) {
   const row = document.getElementById('detectedRow');
-  row.innerHTML = '';
-  const res = await bg({ type: 'discoverActiveOrg' });
-  if (!res.ok || !res.org) {
+  const res = await bg({ type: 'discoverActiveOrg' }).catch(() => null);
+  row.replaceChildren();
+  if (!res?.ok || !res.org) {
+    updatePopupWelcomeOrg(null);
     row.classList.add('muted');
     row.textContent = t('popup.noDetectedTab');
     return;
   }
   const list = savedOrgs ?? window.__savedOrgs ?? [];
   if (isOrgAlreadySaved(res.org, list)) {
+    updatePopupWelcomeOrg(null);
     row.classList.add('muted');
     row.textContent = t('popup.alreadyAdded');
   } else {
+    updatePopupWelcomeOrg(res.org);
     row.classList.remove('muted');
     const left = el('div');
     const nameRow = el('div', 'org-name-row');
     const label = res.org.label || deriveLabelFromHost(new URL(res.org.instanceUrl).hostname);
     const orgNameEl = el('span', 'org-name', label);
-    const status = res.sid ? 'active' : 'expired';
-    orgNameEl.setAttribute('data-auth-status', status);
+    orgNameEl.setAttribute('data-auth-status', 'active');
     nameRow.appendChild(orgNameEl);
     left.appendChild(nameRow);
     left.appendChild(el('div', 'org-meta', res.org.instanceUrl));
     const add = el('button', 'small', t('popup.add'));
     add.addEventListener('click', async () => {
-      await bg({ type: 'addOrg', org: res.org });
+      await addDetectedOrg(res.org);
       await refresh();
     });
     row.appendChild(left);
@@ -728,7 +739,7 @@ document.getElementById('openSettingsBtn')?.addEventListener('click', async () =
   setupPopupLanguageSelect();
   applyStaticTranslations();
   setupPopupHelp();
-  setupPopupWelcome();
+  setupPopupWelcome({ saveOrg: addDetectedOrg, refreshOrgs: refresh });
   await ensurePopupUiModeV2();
   // El popup se destruye al cerrarse. Restauramos el último listado durante
   // la sesión del navegador y refrescamos el origen de datos sin bloquear la UI.

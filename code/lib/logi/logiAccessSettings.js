@@ -40,6 +40,8 @@ export function normalizeLogiAccessSettings(value) {
       orgs[id] = Object.fromEntries(ORG_FIELDS.map((field) => [field, raw[field] === true]));
       if (!orgs[id].warning) orgs[id].autoWarning = false;
       if (!orgs[id].red) orgs[id].autoRed = false;
+      if (typeof raw.recordSamples === 'boolean') orgs[id].recordSamples = raw.recordSamples;
+      if (typeof raw.recordRevision === 'string') orgs[id].recordRevision = raw.recordRevision.slice(0, 40);
     }
   }
   return { ui, orgs };
@@ -94,7 +96,23 @@ export async function saveLogiAccessPreset({ orgId = '', preset }) {
   if (!orgId && (preset === 'confirm' || preset === 'sandbox')) return false;
   return updateLogiAccessSettings((settings) => {
     settings.ui = { edit: preset !== 'read', navigate: true };
-    if (orgId) settings.orgs[orgId] = { ...PRESET_ORG[preset] };
+    if (orgId) settings.orgs[orgId] = {
+      ...PRESET_ORG[preset], recordSamples: preset === 'confirm' || preset === 'sandbox', recordRevision: crypto.randomUUID()
+    };
+  });
+}
+
+export function allowsLogiRecordSamples(settings, orgId) {
+  const override = settings.orgs[orgId]?.recordSamples;
+  if (typeof override === 'boolean') return override;
+  const preset = getLogiAccessPreset(settings, orgId);
+  return preset === 'confirm' || preset === 'sandbox';
+}
+
+export async function saveLogiRecordSamplePolicy(orgId, value) {
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(orgId) || typeof value !== 'boolean') return false;
+  return updateLogiAccessSettings((settings) => {
+    settings.orgs[orgId] = { ...settings.orgs[orgId], recordSamples: value, recordRevision: crypto.randomUUID() };
   });
 }
 

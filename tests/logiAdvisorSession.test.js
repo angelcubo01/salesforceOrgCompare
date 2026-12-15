@@ -1,12 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildLogiSessionKey,
-  cleanupLogiHistory,
   clearLogiSession,
   createLogiSessionKey,
   listLogiSessions,
-  LOGI_ACTIVE_CHAT_STORAGE_KEY,
-  LOGI_HISTORY_TTL_MS,
   LOGI_SESSION_STORAGE_KEY,
   readLogiSession,
   resolveLogiSessionKey,
@@ -150,25 +147,17 @@ describe('writeLogiSession / readLogiSession', () => {
     expect(await setActiveLogiSession(base, buildLogiSessionKey(b))).toBe(false);
   });
 
-  it('expires conversations and active selections 15 days after their last activity', async () => {
+  it('keeps conversations and active selections after months without activity', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const payload = { orgId: 'org-a', surfaceId: 'logi.anonymous-apex' };
     const base = buildLogiSessionKey(payload);
-    const expired = createLogiSessionKey(base);
-    await writeLogiSession(expired, { messages: [{ role: 'user', content: 'Old' }], meta: { ...payload, baseKey: base } });
-    await setActiveLogiSession(base, expired);
-    vi.advanceTimersByTime(LOGI_HISTORY_TTL_MS - 1);
-    expect(await readLogiSession(expired)).toBeTruthy();
-    const fresh = createLogiSessionKey(base);
-    await writeLogiSession(fresh, { messages: [{ role: 'user', content: 'Fresh' }], meta: { ...payload, baseKey: base } });
-    vi.advanceTimersByTime(1);
-    expect(await readLogiSession(expired)).toBeNull();
-    expect(await resolveLogiSessionKey(payload)).toBe(base);
-    expect((await listLogiSessions(payload)).map((entry) => entry.key)).toEqual([fresh]);
-    await cleanupLogiHistory();
-    expect(storage[LOGI_SESSION_STORAGE_KEY][expired]).toBeUndefined();
-    expect(storage[LOGI_SESSION_STORAGE_KEY][fresh]).toBeDefined();
-    expect(storage[LOGI_ACTIVE_CHAT_STORAGE_KEY][base]).toBeUndefined();
+    const key = createLogiSessionKey(base);
+    await writeLogiSession(key, { messages: [{ role: 'user', content: 'Old' }], meta: { ...payload, baseKey: base } });
+    await setActiveLogiSession(base, key);
+    vi.setSystemTime(new Date('2026-07-01T00:00:00Z'));
+    expect(await readLogiSession(key)).toMatchObject({ messages: [{ content: 'Old' }] });
+    expect(await resolveLogiSessionKey(payload)).toBe(key);
+    expect((await listLogiSessions(payload)).map((entry) => entry.key)).toEqual([key]);
   });
 });

@@ -146,8 +146,8 @@ function codeEditPrompts(surfaceId, flavor) {
       mode: 'assist',
       dataClass: 'metadata',
       promptVersion: 1,
-      labelKey: 'logi.wave3.codeEdit.generateTest.label',
-      descriptionKey: 'logi.wave3.codeEdit.generateTest.description',
+      labelKey: flavor === 'apex' ? 'logi.wave3.codeEdit.generateTest.label' : 'logi.wave3.codeEdit.generateJest.label',
+      descriptionKey: flavor === 'apex' ? 'logi.wave3.codeEdit.generateTest.description' : 'logi.wave3.codeEdit.generateJest.description',
       outputFormat: 'markdown',
       buildSystemPrompt: (ctx) =>
         systemPrompt(

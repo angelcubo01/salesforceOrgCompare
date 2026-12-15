@@ -15,7 +15,7 @@ export const MARKETING_CAPABILITIES = Object.freeze([
     descriptionKey: 'workbench.marketing.capability.comparison.description',
     toolIds: Object.freeze([
       'Comparator', 'CustomSettingsCompare', 'CustomMetadataCompare',
-      'RecordCompare', 'MetadataTypeCompare'
+      'RecordCompare', 'MetadataTypeCompare', 'FlowAnalyzer'
     ])
   }),
   Object.freeze({

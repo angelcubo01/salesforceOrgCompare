@@ -6,7 +6,7 @@ test('Logi access controls persist and isolate org permissions', async ({ extens
     await chrome.storage.local.remove('sfoc_logi_access_settings_v1');
     const original = chrome.runtime.sendMessage.bind(chrome.runtime);
     chrome.runtime.sendMessage = async (message, ...rest) => {
-      if (message?.type === 'aiAdvisor:getConfig') return { config: { enabled: true, operational: true, showButton: true } };
+      if (message?.type === 'aiAdvisor:getConfig') return { ok: true, config: { enabled: true, operational: true, showButton: true } };
       if (message?.type === 'aiAdvisor:getSessionIteration') return { ok: true, iteration: 0 };
       return original(message, ...rest);
     };
@@ -101,4 +101,53 @@ test('Logi access controls persist and isolate org permissions', async ({ extens
     const { isLogiAccessAllowed } = await import('./lib/logi/logiAccessSettings.js');
     return [await isLogiAccessAllowed('warning', 'orgA'), await isLogiAccessAllowed('autoWarning', 'orgA'), await isLogiAccessAllowed('edit')];
   })).toEqual([false, false, false]);
+});
+
+test('previews masked samples and revokes their use in future turns', async ({ extensionContext, extensionId }) => {
+  const page = await openExtensionPage(extensionContext, extensionId, 'code/code.html');
+  await page.evaluate(async () => {
+    const orgId = 'samples-org';
+    const { saveLogiAccessPreset } = await import('./lib/logi/logiAccessSettings.js');
+    await saveLogiAccessPreset({ orgId, preset: 'confirm' });
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    chrome.runtime.connect = () => { throw new Error('test fallback'); };
+    window.sampleCalls = [];
+    chrome.runtime.sendMessage = async (message, ...args) => {
+      if (message.type === 'aiAdvisor:getConfig') return { ok: true, config: { enabled: true, operational: true, showButton: true } };
+      if (['aiAdvisor:getSessionIteration', 'aiAdvisor:checkUsageLimits'].includes(message.type)) return { ok: true };
+      if (message.type === 'aiAdvisor:chatTitle') return { ok: false };
+      if (message.type === 'aiAdvisor:chat') {
+        window.sampleCalls.push(structuredClone(message));
+        const samples = JSON.stringify(message.initialContext).includes('Sample Account');
+        return { ok: true, content: samples ? 'Found Sample Account' : 'Schema only', toolsSupported: true };
+      }
+      return send(message, ...args);
+    };
+    const { openLogiAdvisor } = await import('./lib/logi/logiAdvisorModal.js');
+    const { buildLogiChatContext } = await import('./ui/logiSurfaceRuntime.js');
+    const surface = { id: 'logi.query-explorer', toolId: 'QueryExplorer', actionIds: ['interpret_results'],
+      dataClass: 'record-data', getOrgId: () => orgId,
+      getContext: () => ({ count: 1, rows: [{ Name: 'Sample Account', Email: 'person@example.test' }] }) };
+    await openLogiAdvisor(buildLogiChatContext(surface, 'interpret_results', {}));
+  });
+  const modal = page.locator('.logi-advisor-modal:not([hidden])');
+  if (!await modal.locator('[data-surface-action=interpret_results]').isVisible()) await modal.locator('#logiAdvisorSuggestions').click();
+  await modal.locator('[data-surface-action=interpret_results]').click();
+  const preview = page.locator('dialog[open]');
+  await expect(preview.locator('pre')).toContainText('Sample Account');
+  await expect(preview.locator('pre')).toContainText('[email]');
+  await expect(preview.locator('pre')).not.toContainText('person@example.test');
+  expect(await page.evaluate(() => window.sampleCalls.length)).toBe(0);
+  await preview.getByRole('button', { name: /Share masked sample|Compartir muestra enmascarada/ }).click();
+  await expect(modal.locator('#logiAdvisorMessageList')).toContainText('Found Sample Account');
+  await expect(modal.locator('#logiAdvisorStop')).toBeHidden();
+  await modal.locator('#logiAdvisorContext').click();
+  await preview.getByRole('button', { name: /Revoke consent|Revocar el permiso/ }).click();
+  await modal.locator('#logiAdvisorInput').fill('Explain the columns');
+  await modal.locator('#logiAdvisorSend').click();
+  await expect(modal.locator('#logiAdvisorMessageList')).toContainText('Schema only');
+  const calls = await page.evaluate(() => window.sampleCalls);
+  expect(calls[0].recordShares).toHaveLength(1);
+  expect(JSON.stringify(calls[1])).not.toContain('Sample Account');
+  await expect(modal.locator('#logiAdvisorMessageList')).toContainText('Found Sample Account');
 });

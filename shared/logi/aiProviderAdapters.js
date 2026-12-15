@@ -1,4 +1,5 @@
 import { buildProviderAuthHeaders } from './logiProviderAuth.js';
+import { logiCompatibleImageContent, splitLogiImageUrl } from './logiImages.js';
 import {
   applyProviderEvent,
   createStreamAccumulator,
@@ -14,6 +15,15 @@ function join(base, path) {
 
 function textContent(message) {
   return typeof message?.content === 'string' ? message.content : '';
+}
+
+function userImages(message) {
+  return message.role === 'user' && message.images?.length ? message.images : null;
+}
+
+function imageParts(message, textType, encodeImage) {
+  const text = textContent(message);
+  return [...(text ? [{ type: textType, text }] : []), ...userImages(message).map(encodeImage)];
 }
 
 function canonicalTools(tools) {
@@ -33,7 +43,7 @@ function compatibleMessages(messages) {
     }
     return {
       role: message.role,
-      content: textContent(message),
+      content: userImages(message) ? logiCompatibleImageContent(textContent(message), message.images) : textContent(message),
       ...(Array.isArray(message.tool_calls) ? { tool_calls: message.tool_calls } : {})
     };
   });
@@ -63,6 +73,12 @@ function anthropicMessages(messages) {
           ]
         };
       }
+      if (userImages(message)) {
+        return { role: 'user', content: imageParts(message, 'text', (url) => {
+          const { mimeType, data } = splitLogiImageUrl(url);
+          return { type: 'image', source: { type: 'base64', media_type: mimeType, data } };
+        }) };
+      }
       return { role: message.role === 'assistant' ? 'assistant' : 'user', content: textContent(message) };
     });
 }
@@ -85,7 +101,9 @@ function openAiResponseInput(messages) {
     }
     return [{
       role: message.role === 'assistant' ? 'assistant' : 'user',
-      content: [{ type: message.role === 'assistant' ? 'output_text' : 'input_text', text: textContent(message) }]
+      content: userImages(message)
+        ? imageParts(message, 'input_text', (url) => ({ type: 'input_image', image_url: url, detail: 'auto' }))
+        : [{ type: message.role === 'assistant' ? 'output_text' : 'input_text', text: textContent(message) }]
     }];
   });
 }
@@ -93,7 +111,12 @@ function openAiResponseInput(messages) {
 function geminiInput(messages) {
   return messages.map((message) => ({
     type: message.role === 'assistant' ? 'model_output' : 'user_input',
-    content: [{ type: 'text', text: textContent(message) }]
+    content: userImages(message)
+      ? imageParts(message, 'text', (url) => {
+        const { mimeType, data } = splitLogiImageUrl(url);
+        return { type: 'image', mime_type: mimeType, data };
+      })
+      : [{ type: 'text', text: textContent(message) }]
   }));
 }
 

@@ -101,22 +101,23 @@ for (const toolSupport of [true, false]) {
       await dialog.dismiss();
     });
     const modal = page.locator('.logi-advisor-modal:not([hidden])');
-    const request = async (result, prompt = 'ejecutame un script para contar cuantantas cuentas he creado hoy') => {
+    const request = async (result, prompt = 'ejecutame un script para contar cuantantas cuentas he creado hoy', shareSample = false) => {
       await page.evaluate((result) => {
         window.logiOperationEvidence = null;
         if (result) window.logiExecutionResult = result;
       }, result);
       await modal.locator('#logiAdvisorInput').fill(prompt);
       await modal.locator('#logiAdvisorSend').click();
+      if (shareSample) await page.getByRole('button', { name: /Share masked sample|Compartir muestra enmascarada/ }).click();
       await expect.poll(() => page.evaluate(() => window.logiOperationEvidence)).not.toBeNull();
       await expect(modal.locator('#logiAdvisorStop')).toBeHidden();
       return page.evaluate(() => window.logiOperationEvidence);
     };
-    const evidence = await request(null, 'ejecutame un scripoot para ver cuantas cuentas se han creado hoy');
+    const evidence = await request(null, 'ejecutame un scripoot para ver cuantas cuentas se han creado hoy', true);
     const applyEvidence = await page.evaluate(() => window.logiApplyEvidence);
     expect(evidence, JSON.stringify({ evidence, applyEvidence })).toMatchObject({ ok: true, status: 'completed', results: [{ compiled: true, success: true }] });
     await expect(page.locator('#typeSelect')).toHaveValue('AnonymousApex');
-    expect(await page.evaluate(() => window.apexAtDraft)).toEqual({ operation: 'run_apex', editor: '' });
+    expect(await page.evaluate(() => window.apexAtDraft?.operation)).toBe('run_apex');
     expect(await page.evaluate(() => window.logiExecutions)).toEqual(['System.debug([SELECT COUNT() FROM Account WHERE CreatedDate = TODAY]);']);
     await expect(modal.locator('#logiAdvisorMessages')).toContainText('Hoy has creado 71 cuentas.');
     expect(JSON.stringify(evidence.debugOutput)).toContain('|DEBUG|71');
@@ -162,7 +163,7 @@ for (const toolSupport of [true, false]) {
       expect(blocked).toMatchObject({ ok: false, reason: 'ORG_READ_ONLY' });
       expect(await page.evaluate(() => window.logiExecutions)).toHaveLength(4);
     } else {
-      const query = await request(null, 'Ejecuta una consulta para ver el nombre de una cuenta');
+      const query = await request(null, 'Ejecuta una consulta para ver el nombre de una cuenta', true);
       expect(query).toMatchObject({ ok: true, status: 'completed' });
       expect(await page.evaluate(() => window.executedQuery)).toBe('SELECT Name FROM Account LIMIT 1');
       await expect(page.locator('#typeSelect')).toHaveValue('QueryExplorer');
@@ -170,9 +171,9 @@ for (const toolSupport of [true, false]) {
         const { getLogiSurface } = await import('../shared/logi/logiSurfaces.js');
         const { readSurfaceContextForChat } = await import('./ui/logiSurfaceRuntime.js');
         const surface = getLogiSurface('logi.query-explorer');
-        const read = (sessionKey, requestRecordData = false) =>
-          readSurfaceContextForChat(surface, 'interpret_results', { sessionKey, requestRecordData });
-        return { initial: await read('inspection'), inspected: await read('inspection', true), otherSession: await read('other-chat') };
+        const { readGlobalLogiChat } = await import('../shared/logi/logiAdvisorSession.js');
+        const read = (sessionKey) => readSurfaceContextForChat(surface, 'interpret_results', { sessionKey });
+        return { initial: await read('inspection'), inspected: await read((await readGlobalLogiChat()).key), otherSession: await read('other-chat') };
       });
       expect(initial.meta.droppedRecordData).toBe(true);
       expect(inspected.context.rows).toEqual([{ Name: '[email]' }]);
@@ -271,6 +272,7 @@ test('Logi opens a named tool, honors confirmation and interprets the REST respo
     window.restWithoutToolCall = true;
   }, orgId);
   await send();
+  await page.getByRole('button', { name: /Share masked sample|Compartir muestra enmascarada/ }).click();
   await expect(modal.locator('#logiAdvisorMessages')).toContainText('Salesforce returned HTTP 201.');
   expect(await page.evaluate(() => window.restRequests)).toEqual([{ orgId, method: 'POST', body: '{"Name":"Test"}' }]);
   expect(await page.evaluate(() => window.restEvidence)).toMatchObject({

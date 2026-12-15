@@ -13,6 +13,7 @@ import {
   hasConnectedUser
 } from '../../shared/orgConnectedUserView.js';
 import { syncOrgsWhenOpeningSelector } from './orgs.js';
+import { createOrgDropdownOption, createOrgDropdownView } from './orgDropdownView.js';
 
 const SIDES = [
   { side: 'left', selectId: 'leftOrg', wrapperSel: '.org-dropdown-left' },
@@ -399,24 +400,8 @@ function renderPopupRows(side, { preserveHighlight = false } = {}) {
   popup.textContent = '';
   const selectedValue = entry.select.value;
   for (const opt of options) {
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'org-cd-row';
-    row.setAttribute('role', 'option');
-    row.dataset.value = opt.value;
-    if (opt.value === selectedValue) {
-      row.classList.add('is-selected');
-      row.setAttribute('aria-selected', 'true');
-    }
-
     const status = opt.value ? (state.authStatuses?.[opt.value] || 'expired') : '';
-    if (status === 'active') row.classList.add('is-connected');
-    else if (status === 'expired') row.classList.add('is-disconnected');
-
-    const main = document.createElement('span');
-    main.className = 'org-cd-row-label';
-    main.textContent = opt.textContent || '';
-    row.appendChild(main);
+    const row = createOrgDropdownOption({ id: opt.value, label: opt.label, status, selected: opt.value === selectedValue });
 
     const user = getUserForOrg(opt.value);
     if (hasConnectedUser(user)) {
@@ -504,19 +489,8 @@ function buildSideUi(side, selectId, wrapperSel) {
 
   select.classList.add('org-cd-native-hidden');
 
-  const container = document.createElement('div');
-  container.className = 'org-cd';
+  const { container, trigger, label, popup } = createOrgDropdownView();
   container.dataset.side = side;
-
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.className = 'org-cd-trigger';
-  trigger.setAttribute('aria-haspopup', 'listbox');
-  trigger.setAttribute('aria-expanded', 'false');
-
-  const label = document.createElement('span');
-  label.className = 'org-cd-label';
-  trigger.appendChild(label);
 
   const badge = document.createElement('span');
   badge.className = 'org-cd-badge';
@@ -525,13 +499,6 @@ function buildSideUi(side, selectId, wrapperSel) {
   badge.hidden = true;
   trigger.appendChild(badge);
 
-  const popup = document.createElement('div');
-  popup.className = 'org-cd-popup ph-no-capture';
-  popup.setAttribute('role', 'listbox');
-  popup.hidden = true;
-
-  container.appendChild(trigger);
-  container.appendChild(popup);
   wrapper.insertBefore(container, select);
 
   trigger.addEventListener('click', (ev) => {

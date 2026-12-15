@@ -24,6 +24,13 @@ import {
 import { streamAiProviderCompletion } from '../../shared/logi/aiProviderAdapters.js';
 import { createChatCompletion } from '../../shared/aiTransport.js';
 import { getLogiProviderSettings, isLogiProviderConfigured } from './logiProviderSettings.js';
+import { logiCompatibleImageContent } from '../../shared/logi/logiImages.js';
+
+const FREE_VISION_MODELS = new Set([
+  'google/gemma-4-26b-a4b-it:free',
+  'google/gemma-4-31b-it:free',
+  'openrouter/free'
+]);
 
 /** Extra attempts after the first one, for transient direct-provider failures. */
 export const LOGI_PROVIDER_MAX_RETRIES = 2;
@@ -179,6 +186,7 @@ export function isFreeLogiExecution(execution) {
  * @param {{ messages: object[], tools?: object[], max_tokens?: number }} request
  * @param {{
  *   config: any, signal?: AbortSignal, installId?: string, onDelta?: (t: string) => void,
+ *   beforeProviderRequest?: () => Promise<boolean>,
  *   sleepFn?: typeof sleep, completeProvider?: typeof streamAiProviderCompletion, completeLegacy?: typeof createChatCompletion
  * }} deps
  * @returns {Promise<any>} completion result + `toolsSupported`, `retryCount`, `provider`
@@ -188,13 +196,24 @@ export async function runLogiCompletion(exec, request, deps) {
   const completeProvider = deps.completeProvider || streamAiProviderCompletion;
   const completeLegacy = deps.completeLegacy || createChatCompletion;
   const wantsTools = Array.isArray(request.tools) && request.tools.length > 0;
+  const hasImages = request.messages.some((message) => message.role === 'user' && message.images?.length);
+  const visionModels = hasImages && isFreeLogiExecution(exec)
+    ? exec.models.filter((id) => FREE_VISION_MODELS.has(id))
+    : [];
+  const models = visionModels.length ? visionModels : exec.models;
+  const messages = hasImages && exec.kind !== 'provider'
+    ? request.messages.map(({ images, ...message }) => images?.length && message.role === 'user'
+      ? { ...message, content: logiCompatibleImageContent(message.content, images) }
+      : message)
+    : request.messages;
   let useTools = wantsTools && exec.toolsSupported;
   let toolsDowngraded = false;
   let retryCount = 0;
 
   for (let attempt = 0; ; attempt += 1) {
+    if (deps.beforeProviderRequest && !await deps.beforeProviderRequest()) throw new LogiReasonError('LOGI_RECORD_ACCESS_CHANGED');
     const body = {
-      messages: request.messages,
+      messages,
       max_tokens: request.max_tokens,
       ...(useTools ? { tools: request.tools } : {})
     };
@@ -210,7 +229,7 @@ export async function runLogiCompletion(exec, request, deps) {
       } else {
         result = await completeLegacy(
           deps.config,
-          { ...body, models: exec.models },
+          { ...body, models },
           { signal: deps.signal, installId: deps.installId, runtime: exec.runtime, onDelta: deps.onDelta }
         );
       }
@@ -223,6 +242,11 @@ export async function runLogiCompletion(exec, request, deps) {
       };
     } catch (err) {
       if (isAbort(err) || deps.signal?.aborted) throw err;
+      if (hasImages && /HTTP_(?:400|404|422)\b/i.test(err?.message) &&
+          /(?:image|vision|multimodal|modalit)/i.test(err?.message) &&
+          /(?:not support|unsupported|text.only|no endpoints|invalid)/i.test(err?.message)) {
+        throw new LogiReasonError('LOGI_IMAGES_UNSUPPORTED');
+      }
 
       // An unknown server (Ollama, odd OpenRouter model) may reject tools: learn it and
       // resend ONCE without them instead of failing the whole chat.

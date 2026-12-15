@@ -78,7 +78,8 @@ describe('workspaceRegistry', () => {
 
   it('resuelve cada Tool ID legacy exactamente a un workspace y tab válidos', () => {
     const tools = getCanonicalToolIds();
-    expect(tools).toHaveLength(27);
+    expect(tools).toHaveLength(28);
+    expect(getWorkspaceRouteForTool('FlowAnalyzer')).toEqual({ workspaceId: 'flow-analyzer', tabId: 'main' });
     expect(new Set(tools).size).toBe(tools.length);
     for (const toolId of tools) {
       const route = getWorkspaceRouteForTool(toolId);

@@ -162,6 +162,12 @@ export const TOOL_ONBOARDING_TOURS = Object.freeze({
     context: '#objectDescribeDescribeBtn', prepare: '#objectDescribeObjectSelect',
     action: '#objectDescribeSummary', result: '#objectDescribeFieldsTbody'
   }),
+  FlowAnalyzer: standardTour('FlowAnalyzer', '#flowAnalyzerPanel', {
+    context: '#orgDropdowns',
+    prepare: '#faFlow',
+    action: '[data-source-id="flowAnalyzerCompareToggle"]',
+    result: '#faViewVisual'
+  }),
   DataWorkbench: standardTour('DataWorkbench', '#dataWorkbenchPanel', {
     context: '#dataWorkbenchImportObjectSelect', prepare: '#dataWorkbenchImportPaste', prepareInteraction: SAFE,
     action: '#dataWorkbenchImportRunBtn', result: '#dataWorkbenchImportTableMount'

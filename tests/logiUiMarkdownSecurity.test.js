@@ -232,14 +232,6 @@ describe('renderLogiMarkdown XSS: Salesforce links and code', () => {
     expect(html).not.toMatch(/<script/i);
   });
 
-  it('uses the localized copy label and escapes it (labels come from i18n, never trusted)', () => {
-    clearLogiMarkdownCache();
-    const html = renderLogiMarkdown('```\nx\n```', { labels: { copy: '"><img src=x onerror=alert(1)>' } });
-    expect(html).not.toMatch(/<img/i);
-    expect(html).toContain('data-logi-copy-code="1"');
-    clearLogiMarkdownCache();
-  });
-
   it('escapes a hostile Open in Salesforce label', () => {
     clearLogiMarkdownCache();
     const html = renderLogiMarkdown('Flow/My_Flow', {
@@ -274,7 +266,7 @@ describe('renderLogiMarkdown output contract', () => {
     expectOnlySafeTags(html);
     const allowedAttrs = new Set([
       ...LOGI_MD_ALLOWED_ATTR,
-      'data-start-line', 'data-end-line', 'data-line', 'data-log-side', 'data-logi-copy-code', 'aria-label'
+      'data-start-line', 'data-end-line', 'data-line', 'data-log-side', 'aria-label'
     ]);
     for (const a of attrNamesIn(html)) expect(allowedAttrs.has(a), `attr ${a}`).toBe(true);
   });

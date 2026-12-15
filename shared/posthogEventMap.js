@@ -167,6 +167,16 @@ function appendRootMetrics(entry, properties) {
   num('typesCount', 'types_count');
   num('xmlChars', 'xml_chars');
   num('rowCount', 'row_count');
+  num('leftRetrieveDurationMs', 'left_retrieve_duration_ms');
+  num('rightRetrieveDurationMs', 'right_retrieve_duration_ms');
+
+  for (const [source, target] of [
+    ['retrieveFailureSide', 'retrieve_failure_side'],
+    ['leftRetrieveCode', 'left_retrieve_code'],
+    ['rightRetrieveCode', 'right_retrieve_code']
+  ]) {
+    if (entry[source]) properties[target] = String(entry[source]).slice(0, 64);
+  }
 
   if (entry.ok !== undefined) properties.ok = entry.ok ? 1 : 0;
   if (entry.success !== undefined) properties.success = entry.success ? 1 : 0;

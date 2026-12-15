@@ -1050,13 +1050,21 @@ export function getDebugLogBrowserLogiState() {
   };
 }
 
+export function getLogiDebugLogSelection() {
+  if (!state.leftOrgId || lastRowsOrgId !== state.leftOrgId) return null;
+  const rows = applyClientFilters(lastRows);
+  const selected = rows.filter(({ Id }) => selectedLogIds.has(String(Id)));
+  const row = selected.length === 1 ? selected[0] : rows.length === 1 ? rows[0] : null;
+  return row?.Id ? { orgId: state.leftOrgId, logId: String(row.Id) } : null;
+}
+
 /**
  * Abre en el visor un log de la lista cargada (solo lectura). Lo usa Logi al aplicar un paso de
  * triaje; solo acepta ids que están en la lista actual.
  * @param {string} logId
  * @returns {Promise<{ ok: boolean, reason?: string }>}
  */
-export async function openDebugLogFromLogi(logId, { canProceed = async () => true, openInTab = false } = {}) {
+export async function openDebugLogFromLogi(logId, { canProceed = async () => true, openInTab = false, initialLine } = {}) {
   const wanted = logId === 'latest' ? '' : normalizeSfId(logId);
   const orgId = state.leftOrgId;
   if (lastRowsOrgId !== orgId) return { ok: false, reason: 'LOAD_DEBUG_LOGS_FIRST' };
@@ -1090,6 +1098,7 @@ export async function openDebugLogFromLogi(logId, { canProceed = async () => tru
         orgId,
         instanceUrl: getOrgInstanceUrl(orgId),
         logId: realId,
+        initialLine,
         openInTab,
         canOpen: canProceed
       }

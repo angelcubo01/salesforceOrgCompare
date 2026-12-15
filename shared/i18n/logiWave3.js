@@ -74,7 +74,9 @@ export const logiWave3Es = {
   'logi.wave3.codeEdit.reviewCode.label': 'Revisar código',
   'logi.wave3.codeEdit.reviewCode.description':
     'Envía el código abierto en el editor para revisar errores, riesgos y mejoras.',
-  'logi.wave3.codeEdit.generateTest.label': 'Generar test',
+  'logi.wave3.codeEdit.generateTest.label': 'Borrador de prueba Apex',
+  'logi.wave3.codeEdit.generateJest.label': 'Borrador de prueba Jest',
+  'logi.wave3.codeEdit.generateJest.description': 'Prepara una prueba local para el LWC o identifica qué probar en un bundle Aura.',
   'logi.wave3.codeEdit.generateTest.description':
     'Envía el código abierto en el editor para proponer un test que podrás copiar. No se modifica el editor.',
 
@@ -177,7 +179,9 @@ export const logiWave3En = {
   'logi.wave3.codeEdit.reviewCode.label': 'Review code',
   'logi.wave3.codeEdit.reviewCode.description':
     'Sends the code open in the editor to review bugs, risks and improvements.',
-  'logi.wave3.codeEdit.generateTest.label': 'Generate test',
+  'logi.wave3.codeEdit.generateTest.label': 'Draft Apex test',
+  'logi.wave3.codeEdit.generateJest.label': 'Draft Jest test',
+  'logi.wave3.codeEdit.generateJest.description': 'Draft a local LWC test or identify what to test for an Aura bundle.',
   'logi.wave3.codeEdit.generateTest.description':
     'Sends the code open in the editor to propose a test you can copy. The editor is not modified.',
 

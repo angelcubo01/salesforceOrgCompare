@@ -3,6 +3,8 @@ import { expect, openExtensionPage, test } from './extension.fixture.js';
 test('model picker switches Free and configured BYOK providers without mixing selections', async ({ extensionContext, extensionId }) => {
   const page = await openExtensionPage(extensionContext, extensionId, 'code/code.html');
   await page.evaluate(async () => {
+    const { setLang } = await import('../shared/i18n.js');
+    setLang('en');
     const original = chrome.runtime.sendMessage.bind(chrome.runtime);
     window.modelConfig = {
       enabled: true, operational: true, showButton: true, logiMode: 'free', modeFallback: false,

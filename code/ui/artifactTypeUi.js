@@ -141,6 +141,7 @@ export function isFullScreenToolMode() {
     isMetadataTypeCompareMode() ||
     isApexTestsMode() ||
     isFieldDependencyMode() ||
+    getSelectedArtifactType() === 'FlowAnalyzer' ||
     isDependencyExplorerMode() ||
     isAnonymousApexMode() ||
     isQueryExplorerMode() ||
@@ -259,7 +260,8 @@ export function applyArtifactTypeUi() {
   const isFieldHistory = op === 'FieldHistory';
   const isPermissionDiff = op === 'PermissionDiff';
   const isFieldDep = op === 'FieldDependency';
-  const isDepExplorer = op === 'DependencyExplorer';
+  const isFlowAnalyzer = op === 'FlowAnalyzer';
+  const isDepExplorer = op === 'DependencyExplorer' || isFlowAnalyzer;
   const isQuickEdit = op === 'QuickEdit';
   const isLightningQuickEdit = op === 'LightningQuickEdit';
   const isApexCoverageCompare = op === 'ApexCoverageCompare';
@@ -287,10 +289,11 @@ export function applyArtifactTypeUi() {
     isQueryExplorer && !!state.queryExplorerCompareMode
   );
   document.body.classList.toggle('artifact-field-dependency', isFieldDep);
-  document.body.classList.toggle('artifact-dependency-explorer', isDepExplorer);
+  document.body.classList.toggle('artifact-flow-analyzer', isFlowAnalyzer);
+  document.body.classList.toggle('artifact-dependency-explorer', isDepExplorer && !isFlowAnalyzer);
   document.body.classList.toggle(
     'artifact-dependency-explorer-compare',
-    isDepExplorer && !!state.dependencyExplorerCompareMode
+    isDepExplorer && !isFlowAnalyzer && !!state.dependencyExplorerCompareMode
   );
   document.body.classList.toggle('artifact-org-limits', isOrgLimits);
   document.body.classList.toggle('artifact-environment-status', isEnvironmentStatus);
@@ -358,6 +361,7 @@ export function applyArtifactTypeUi() {
   const recordComparePanel = document.getElementById('recordComparePanel');
   const orgDropdowns = document.getElementById('orgDropdowns');
   const landingPanel = document.getElementById('appLandingPanel');
+  document.getElementById('flowAnalyzerPanel')?.classList.toggle('hidden', !isFlowAnalyzer);
   permissionAccessPanel?.classList.add('hidden');
 
   if (isNone) {
@@ -945,7 +949,7 @@ export function applyArtifactTypeUi() {
     apexTestsPanel?.classList.add('hidden');
     fieldDepPanel?.classList.add('hidden');
     objectDescribePanel?.classList.add('hidden');
-    depExplorerPanel?.classList.remove('hidden');
+    depExplorerPanel?.classList.toggle('hidden', isFlowAnalyzer);
     anonymousApexPanel?.classList.add('hidden');
     queryExplorerPanel?.classList.add('hidden');
     restExplorerPanel?.classList.add('hidden');
@@ -968,7 +972,7 @@ export function applyArtifactTypeUi() {
     metadataTypeComparePanel?.classList.add('hidden');
     const rightDep = document.getElementById('rightOrg');
     const rightReauthDep = document.getElementById('rightReauthBtn');
-    if (state.dependencyExplorerCompareMode) {
+    if (isFlowAnalyzer || state.dependencyExplorerCompareMode) {
       if (rightDep) rightDep.disabled = false;
       if (rightReauthDep) {
         rightReauthDep.disabled = false;

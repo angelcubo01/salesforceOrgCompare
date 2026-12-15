@@ -1199,6 +1199,19 @@ export async function restoreQuickEditDraft(draft) {
   void persistSession();
 }
 
+export async function openQuickEditLogiTestDraft({ name, code, orgId }, canProceed) {
+  await restoreSessionFromStorage();
+  await ensureEditor();
+  if (!await canProceed()) return { ok: false, reason: 'stale' };
+  if (editorSession.tabs.some((tab) => tab.artType === 'ApexClass' &&
+      tab.name.toLowerCase() === name.toLowerCase() && (tab.sourceOrgId || editorSession.orgId) === orgId)) {
+    return { ok: false, reason: 'TEST_CLASS_EXISTS' };
+  }
+  if (editorSession.tabs.length >= getMaxCodeEditorTabs()) return { ok: false, reason: 'TEST_EDITOR_FULL' };
+  await restoreQuickEditDraft({ type: 'ApexClass', name, fileName: `${name}.cls`, content: code, originalContent: code, sourceOrgId: orgId });
+  return { ok: true };
+}
+
 async function restoreSessionFromStorage() {
   const stored = await loadCodeEditorSession('QuickEdit');
   if (sessionRestored && editorSession.tabs.length > 0) return;

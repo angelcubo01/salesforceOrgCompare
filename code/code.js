@@ -59,6 +59,7 @@ import { setupFieldDependencyPanel } from './ui/fieldDependencyPanel.js';
 import { setupObjectDescribePanel, refreshObjectDescribePanel } from './ui/objectDescribePanel.js';
 import { setupRestExplorerPanel, refreshRestExplorerPanel } from './ui/restExplorerPanel.js';
 import { setupDataWorkbenchPanel, refreshDataWorkbenchPanel } from './ui/dataWorkbenchPanel.js';
+import { setupFlowAnalyzerPanel, refreshFlowAnalyzerPanel } from './ui/flowAnalyzerPanel.js';
 import { setupPermissionAccessPanel, refreshPermissionAccessPanel } from './ui/permissionAccessPanel.js';
 import { setupBulkJobMonitorPanel, refreshBulkJobMonitorPanel } from './ui/bulkJobMonitorPanel.js';
 import { setupEventMonitorPanel, refreshEventMonitorPanel } from './ui/eventMonitorPanel.js';
@@ -140,6 +141,7 @@ import { applyUiModeToDocument, loadUiMode } from '../shared/uiMode.js';
 import { ensureWorkbenchIconSprite } from './workbench/iconRegistry.js';
 import { setupCommandPaletteRequestConsumer } from '../shared/commandPaletteBridge.js';
 import { setupLogiSurfaceEntrypoints } from './ui/logiSurfaceEntrypoints.js';
+import { showToast } from './ui/toast.js';
 
 function applyStaticTranslations() {
   const brandLogo = document.getElementById('sidebarBrandLogo');
@@ -353,11 +355,35 @@ async function init() {
   setupObjectDescribePanel();
   setupRestExplorerPanel();
   setupDataWorkbenchPanel();
+  setupFlowAnalyzerPanel();
   setupPermissionAccessPanel();
   setupBulkJobMonitorPanel();
   setupEventMonitorPanel();
   setupDependencyExplorerPanel();
   void setupLogiSurfaceEntrypoints({ handoffToken: startupParams.get('logiHandoff') });
+  if (startupParams.has('logiTestDraft')) {
+    const logiDraftToken = startupParams.get('logiTestDraft');
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete('logiTestDraft');
+    history.replaceState(null, '', cleanUrl);
+    void import('./lib/logi/logiWorkflowDraft.js').then(async ({ consumeLogiTestDraft }) => {
+      const result = await consumeLogiTestDraft(logiDraftToken);
+      if (!result?.ok) {
+        const { workflowError } = await import('./lib/logi/logiWorkflowText.js');
+        showToast(workflowError(result?.reason), 'warn');
+      }
+    }).catch(() => showToast(t('toast.fetchFailed'), 'warn'));
+  }
+  if (startupParams.has('logiValidation')) {
+    const validationId = startupParams.get('logiValidation');
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete('logiValidation');
+    history.replaceState(null, '', cleanUrl);
+    if (/^(?:[a-z0-9]{15}|[a-z0-9]{18})$/i.test(validationId)) {
+      void import('./ui/deployStatusPanel.js').then(({ openDeploymentForLogi }) =>
+        openDeploymentForLogi(validationId, () => state.leftOrgId === urlDeepLink.leftOrgId));
+    }
+  }
   if (uiMode === 'v2') {
     document.dispatchEvent(new CustomEvent('sfoc:navigationchange', {
       detail: { source: 'tool-handlers-ready' }
@@ -426,7 +452,8 @@ async function init() {
     refreshFieldHistoryPanel,
     refreshQuickEditPanel,
     refreshLightningQuickEditPanel,
-    refreshDependencyExplorerPanel
+    refreshDependencyExplorerPanel,
+    refreshFlowAnalyzerPanel
   ];
   const refreshInitialPanels = () => Promise.allSettled(
     initialPanelRefreshers.map((refresh) => Promise.resolve().then(refresh))

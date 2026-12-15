@@ -20,6 +20,7 @@ const SURFACE_ROLES = Object.freeze({
   'logi.record-compare': 'Salesforce record comparison assistant',
   'logi.apex-coverage': 'Salesforce Apex coverage comparison assistant',
   'logi.field-dependency': 'Salesforce picklist dependency assistant',
+  'logi.flow-analyzer': 'Salesforce Flow review assistant using counts and categories of elements, changes and static findings',
   'logi.setup-audit-trail': 'Salesforce Setup Audit Trail and change-risk assistant',
   'logi.dependency-explorer': 'Salesforce metadata dependency and impact assistant',
   'logi.object-describe': 'Salesforce object schema and documentation assistant',
@@ -104,7 +105,6 @@ export function buildLogiChatProfileInstructions(profile) {
 export function buildLogiSurfaceToolDefinitions(profile, opts = {}) {
   const ids = (profile?.capabilities || []).map((item) => item.id).filter(Boolean);
   if ((!ids.length && profile.surfaceId !== 'logi.apex-source-viewer') || (profile.surfaceId === 'logi.home' && !opts.canNavigate)) return [];
-  if (profile.surfaceId === 'logi.apex-log-viewer' && !opts.enableOperations) return [];
   const tools = profile.surfaceId === 'logi.home' ? [] : [{
     type: 'function',
     function: {
@@ -170,7 +170,7 @@ export function buildLogiSurfaceToolDefinitions(profile, opts = {}) {
       }
     });
   }
-  if (profile.surfaceId === 'logi.anonymous-apex' || profile.surfaceId === 'logi.apex-tests') {
+  if ((!opts.access || opts.access.execute === true) && (profile.surfaceId === 'logi.anonymous-apex' || profile.surfaceId === 'logi.apex-tests')) {
     tools.push({
       type: 'function',
       function: {
@@ -182,7 +182,7 @@ export function buildLogiSurfaceToolDefinitions(profile, opts = {}) {
       }
     });
   }
-  if (profile.surfaceId === 'logi.metadata-type-compare') tools.push({
+  if (profile.surfaceId === 'logi.metadata-type-compare' && (!opts.access || opts.access.compare)) tools.push({
     type: 'function',
     function: {
       name: 'run_selected_comparison',
@@ -190,8 +190,9 @@ export function buildLogiSurfaceToolDefinitions(profile, opts = {}) {
       parameters: { type: 'object', properties: {}, additionalProperties: false }
     }
   });
-  const operations = opts.enableOperations ? listLogiOperations().filter(({ surfaceId }) => surfaceId === profile.surfaceId ||
-    (opts.canNavigate && surfaceId !== profile.surfaceId)) : [];
+  const operations = opts.enableOperations ? listLogiOperations().filter(({ id, surfaceId }) => surfaceId === profile.surfaceId
+    ? (!opts.access || opts.access.operations?.includes(id))
+    : opts.canNavigate) : [];
   if (operations.length) tools.push({
     type: 'function',
     function: {

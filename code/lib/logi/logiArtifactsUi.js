@@ -1,36 +1,67 @@
 import { escapeHtml } from '../../../shared/htmlEscape.js';
-import { logiArtifactCsv, logiArtifactFilename, normalizeLogiArtifact } from '../../../shared/logi/logiArtifacts.js';
+import { logiArtifactCsv, logiArtifactFilename, logiArtifactFormats, normalizeLogiArtifact, requestedLogiArtifactFormats } from '../../../shared/logi/logiArtifacts.js';
+import { logiMarkdownToPlainText, renderLogiMarkdown } from '../../../shared/logi/logiMarkdown.js';
+import { marked } from '../../../vendor/marked/marked.esm.js';
+import { createLogiArtifactPdf } from './logiArtifactPdf.js';
 
-/** Templates contain no model-generated markup or executable content. */
-export function renderLogiArtifact(raw, index, t) {
-  const artifact = normalizeLogiArtifact(raw);
-  if (!artifact) return '';
-  const title = escapeHtml(artifact.title);
-  const description = artifact.description ? `<p>${escapeHtml(artifact.description)}</p>` : '';
-  const button = (format, label) => `<button type="button" data-logi-artifact-download="${format}" data-msg-index="${index}">${escapeHtml(label)}</button>`;
-  let preview, actions;
-  if (artifact.kind === 'document') {
-    const table = artifact.columns.length ? `<div class="logi-artifact-table-wrap"><table class="logi-artifact-data"><thead><tr>${artifact.columns.map((column) => `<th scope="col">${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${artifact.rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(String(cell ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
-    preview = `<details class="logi-artifact-preview"><summary>${escapeHtml(t('logi.framework.artifact.preview'))}</summary><pre>${escapeHtml(artifact.body)}</pre>${table}</details>`;
-    actions = [button('md', 'Markdown'), button('txt', 'TXT'), button('pdf', 'PDF')];
-    if (artifact.columns.length) actions.push(button('csv', 'CSV'), button('json', 'JSON'));
-  } else if (artifact.kind === 'chart') {
-    const min = Math.min(0, ...artifact.points.map((point) => point.value));
-    const max = Math.max(0, ...artifact.points.map((point) => point.value));
-    const range = max - min || 1;
-    const rows = artifact.points.map(({ label, value }) => `<tr><th scope="row">${escapeHtml(label)}</th><td><span class="logi-artifact-bar" aria-hidden="true"><i style="left:${Math.round((Math.min(0, value) - min) / range * 10000) / 100}%;width:${Math.round(Math.abs(value) / range * 10000) / 100}%"></i></span></td><td>${escapeHtml(String(value))}${artifact.unit ? ` ${escapeHtml(artifact.unit)}` : ''}</td></tr>`).join('');
-    preview = `<table class="logi-artifact-chart"><caption>${title}</caption><tbody>${rows}</tbody></table>`;
-    actions = [button('svg', 'SVG'), button('png', 'PNG'), button('csv', 'CSV'), button('json', 'JSON')];
-  } else {
-    const names = new Map(artifact.nodes.map(({ id, label }) => [id, label]));
-    const rows = artifact.edges.map(({ from, to }) => `<tr><th scope="row"><span>${escapeHtml(names.get(from))}</span></th><td aria-hidden="true">→</td><td><span>${escapeHtml(names.get(to))}</span></td></tr>`).join('');
-    preview = `<table class="logi-artifact-diagram"><caption>${title}</caption><tbody>${rows}</tbody></table>`;
-    actions = [button('svg', 'SVG'), button('png', 'PNG'), button('csv', 'CSV'), button('json', 'JSON')];
-  }
-  return `<section class="logi-artifact" aria-label="${title}"><div class="logi-artifact-heading"><span aria-hidden="true">${artifact.kind === 'chart' ? '▤' : '▧'}</span><div><strong>${title}</strong>${description}</div></div><div class="logi-artifact-note">${escapeHtml(t('logi.framework.artifact.review'))} ${escapeHtml(t('logi.framework.artifact.source'))}</div>${preview}<div class="logi-artifact-actions">${actions.join('')}</div></section>`;
+const icon = (path, size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
+const fileIcon = `<svg width="20" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+  <path fill="currentColor" d="M7 2h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/>
+  <path d="M14 2v4a1 1 0 0 0 1 1h4" fill="var(--sfoc-color-surface, #1e293b)" opacity=".55"/>
+  <path d="M8.5 12.5h7m-7 4h5" stroke="var(--sfoc-color-surface, #1e293b)" stroke-width="1.5" stroke-linecap="round"/>
+</svg>`;
+const openIcon = icon('M2 12s3.7-6 10-6 10 6 10 6-3.7 6-10 6-10-6-10-6zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0z');
+const downloadIcon = icon('M12 4v11m-4-4 4 4 4-4M5 17v2a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2');
+
+/** A text-only model can still produce a table for an explicit CSV request. */
+export function prepareLogiArtifact(artifact, request) {
+  if (artifact?.kind !== 'document' || artifact.columns.length || !requestedLogiArtifactFormats(request).includes('csv')) return artifact;
+  const [table, extraTable] = marked.lexer(artifact.body, { gfm: true }).filter((token) => token.type === 'table');
+  if (!table || extraTable) return artifact;
+  const plain = (cell) => logiMarkdownToPlainText(cell.text);
+  return normalizeLogiArtifact({
+    ...artifact, columns: table.header.map(plain), rows: table.rows.map((row) => row.map(plain))
+  }) || artifact;
 }
 
-function chartSvg(artifact, sourceLabel = '') {
+/** Templates contain no model-generated markup or executable content. */
+export function renderLogiArtifact(raw, index, t, request) {
+  const artifact = normalizeLogiArtifact(raw);
+  if (!artifact) return '';
+  const formats = logiArtifactFormats(artifact, request);
+  if (!formats.length) return '';
+  const [format] = formats;
+  const filename = escapeHtml(logiArtifactFilename(artifact.title, format));
+  const open = escapeHtml(t('logi.framework.artifact.open'));
+  const download = escapeHtml(t('logi.framework.artifact.download'));
+  const picker = formats.length > 1
+    ? `<select data-logi-artifact-format aria-label="${escapeHtml(t('logi.framework.artifact.format'))}">${formats.map((item) =>
+        `<option value="${item}" data-filename="${escapeHtml(logiArtifactFilename(artifact.title, item))}">${item.toUpperCase()}</option>`).join('')}</select>`
+    : '';
+  return `<section class="logi-artifact" data-msg-index="${index}" data-format="${format}" aria-label="${filename}">
+    <span class="logi-artifact-icon">${fileIcon}</span>
+    <strong class="logi-artifact-filename" data-logi-artifact-filename title="${filename}">${filename}</strong>
+    <div class="logi-artifact-actions">
+      ${picker}
+      <button type="button" data-logi-artifact-open="${format}" aria-label="${open}" title="${open}">${openIcon}</button>
+      <button type="button" data-logi-artifact-download="${format}" aria-label="${download}" title="${download}">${downloadIcon}</button>
+    </div>
+  </section>`;
+}
+
+export function updateLogiArtifactFormat(select) {
+  const card = select.closest('.logi-artifact');
+  const option = select.selectedOptions[0];
+  if (!card || !option?.dataset.filename) return;
+  const filename = card.querySelector('[data-logi-artifact-filename]');
+  card.setAttribute('aria-label', option.dataset.filename);
+  card.dataset.format = option.value;
+  filename.textContent = filename.title = option.dataset.filename;
+  card.querySelector('[data-logi-artifact-open]').dataset.logiArtifactOpen = option.value;
+  card.querySelector('[data-logi-artifact-download]').dataset.logiArtifactDownload = option.value;
+}
+
+function chartSvg(artifact) {
   const width = 720, rowHeight = 32, left = 210, chartWidth = 350;
   const height = 105 + rowHeight * artifact.points.length;
   const min = Math.min(0, ...artifact.points.map((point) => point.value));
@@ -43,10 +74,10 @@ function chartSvg(artifact, sourceLabel = '') {
     const shortLabel = label.length > 30 ? `${label.slice(0, 29)}…` : label;
     return `<text x="12" y="${y + 14}" font-size="12" fill="#334155"><title>${escapeHtml(label)}</title>${escapeHtml(shortLabel)}</text><rect x="${barX}" y="${y}" width="${barWidth}" height="18" rx="4" fill="#0284c7"/><text x="${left + chartWidth + 12}" y="${y + 14}" font-size="12" fill="#334155">${escapeHtml(String(value))} ${escapeHtml(artifact.unit)}</text>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img"><title>${escapeHtml(artifact.title)}</title><rect width="100%" height="100%" fill="#fff"/><text x="12" y="30" font-family="sans-serif" font-size="17" font-weight="bold" fill="#0f172a">${escapeHtml(artifact.title)}</text><g font-family="sans-serif">${labels}<text x="12" y="${height - 12}" font-size="10" fill="#475569">${escapeHtml(sourceLabel)}</text></g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img"><title>${escapeHtml(artifact.title)}</title><rect width="100%" height="100%" fill="#fff"/><text x="12" y="30" font-family="sans-serif" font-size="17" font-weight="bold" fill="#0f172a">${escapeHtml(artifact.title)}</text><g font-family="sans-serif">${labels}</g></svg>`;
 }
 
-function diagramSvg(artifact, sourceLabel = '') {
+function diagramSvg(artifact) {
   const width = 700, height = 92 + artifact.nodes.length * 52;
   const positions = new Map(artifact.nodes.map((node, index) => [node.id, 56 + index * 52]));
   const edges = artifact.edges.map(({ from, to }) => {
@@ -54,7 +85,7 @@ function diagramSvg(artifact, sourceLabel = '') {
     return `<path d="M 400 ${y1} C 610 ${y1}, 610 ${y2}, 400 ${y2}" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)"/>`;
   }).join('');
   const nodes = artifact.nodes.map(({ label }, index) => `<rect x="30" y="${56 + index * 52}" width="370" height="30" rx="6" fill="#e0f2fe" stroke="#0284c7"/><text x="42" y="${76 + index * 52}" font-size="13" fill="#0f172a"><title>${escapeHtml(label)}</title>${escapeHtml(label.length > 50 ? `${label.slice(0, 49)}…` : label)}</text>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img"><title>${escapeHtml(artifact.title)}</title><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0284c7"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><text x="30" y="30" font-family="sans-serif" font-size="17" font-weight="bold" fill="#0f172a">${escapeHtml(artifact.title)}</text><g font-family="sans-serif">${edges}${nodes}<text x="12" y="${height - 12}" font-size="10" fill="#475569">${escapeHtml(sourceLabel)}</text></g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img"><title>${escapeHtml(artifact.title)}</title><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0284c7"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><text x="30" y="30" font-family="sans-serif" font-size="17" font-weight="bold" fill="#0f172a">${escapeHtml(artifact.title)}</text><g font-family="sans-serif">${edges}${nodes}</g></svg>`;
 }
 
 function downloadBlob(blob, filename) {
@@ -90,11 +121,8 @@ function safeMarkdown(value) {
     .replace(/[&<>!]/g, (char) => markdownEntities[char]);
 }
 export function documentBody(artifact, markdown = false) {
-  let body = artifact.body;
-  if (markdown) {
-    // Exported Markdown must not embed remote images or raw HTML that a viewer could load.
-    body = safeMarkdown(body);
-  }
+  // Exported Markdown must not embed remote images or raw HTML that a viewer could load.
+  let body = markdown ? safeMarkdown(artifact.body) : logiMarkdownToPlainText(artifact.body);
   if (artifact.columns.length) {
     if (markdown) {
       // Entities keep literal pipes and backslashes out of the table syntax.
@@ -106,26 +134,6 @@ export function documentBody(artifact, markdown = false) {
     } else body += `\n\n${artifact.columns.join(' | ')}\n${artifact.rows.map((row) => row.join(' | ')).join('\n')}`;
   }
   return body;
-}
-
-async function renderPdf(artifact, sourceLabel) {
-  const JsPdf = await loadPdf();
-  const pdf = new JsPdf({ unit: 'pt', format: 'a4', compress: true });
-  const width = pdf.internal.pageSize.getWidth(), height = pdf.internal.pageSize.getHeight();
-  let y = 50;
-  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(16);
-  for (const line of pdf.splitTextToSize(artifact.title, width - 80)) { pdf.text(line, 40, y); y += 20; }
-  pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
-  pdf.text(new Date().toLocaleString(), 40, y); y += 24;
-  for (const line of pdf.splitTextToSize(`${sourceLabel}\n\n${documentBody(artifact)}`, width - 80)) {
-    if (y > height - 45) { pdf.addPage(); y = 50; }
-    pdf.text(line || ' ', 40, y); y += 14;
-  }
-  const total = pdf.getNumberOfPages();
-  for (let page = 1; page <= total; page += 1) {
-    pdf.setPage(page); pdf.setFontSize(8); pdf.text(`${page} / ${total}`, width - 65, height - 20);
-  }
-  return pdf.output('blob');
 }
 
 async function chartPng(svg) {
@@ -140,24 +148,90 @@ async function chartPng(svg) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-/** Called only in response to an explicit download click. */
-export async function downloadLogiArtifact(raw, format, isCurrent = () => true, sourceLabel = '') {
+function artifactTable(artifact) {
+  if (artifact.kind === 'chart') return {
+    columns: ['Label', 'Value', 'Unit'],
+    rows: artifact.points.map(({ label, value }) => [label, value, artifact.unit])
+  };
+  if (artifact.kind === 'diagram') {
+    const names = new Map(artifact.nodes.map(({ id, label }) => [id, label]));
+    return { columns: ['From', 'To'], rows: artifact.edges.map(({ from, to }) => [names.get(from), names.get(to)]) };
+  }
+  return { columns: artifact.columns, rows: artifact.rows };
+}
+
+function artifactHtml(artifact, format) {
+  const title = escapeHtml(artifact.title);
+  let body;
+  if (format === 'csv') {
+    const { columns, rows } = artifactTable(artifact);
+    const cells = (row, tag) => row.map((cell) => `<${tag}>${escapeHtml(cell)}</${tag}>`).join('');
+    body = `<table><thead><tr>${cells(columns, 'th')}</tr></thead><tbody>${rows.map((row) => `<tr>${cells(row, 'td')}</tr>`).join('')}</tbody></table>`;
+  } else if (format === 'txt' || format === 'json') {
+    body = `<pre>${escapeHtml(format === 'txt' ? documentBody(artifact) : JSON.stringify(artifact, null, 2))}</pre>`;
+  } else {
+    body = renderLogiMarkdown(documentBody(artifact, true));
+  }
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+    <title>${title}</title><style>
+    *{box-sizing:border-box}body{margin:0;border-top:5px solid #075985;background:#f2f7fb;color:#172842;font:16px/1.65 system-ui,sans-serif}
+    main{max-width:920px;margin:32px auto;padding:clamp(20px,5vw,56px);background:#fff;border:1px solid #d9e3ed;border-radius:12px;overflow-wrap:anywhere}
+    header{border-bottom:1px solid #d9e3ed;padding-bottom:16px;margin-bottom:20px} header h1{margin:0;line-height:1.2}
+    h2,h3,h4,a{color:#075985}table{width:100%;border-collapse:collapse;font-size:.92em}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #d9e3ed}
+    thead th{color:#fff;background:#075985}tbody tr:nth-child(odd){background:#f2f7fb}
+    pre,blockquote{background:#f2f7fb;padding:12px 16px;border-radius:6px;margin:14px 0}pre{white-space:pre-wrap}
+    code{font-family:ui-monospace,monospace}hr{border:0;border-top:1px solid #d9e3ed}
+    .logi-md-pre-open{display:none}.logi-md-table-wrap{overflow:auto}
+    </style></head><body><main><header><h1>${title}</h1></header>${body}</main></body></html>`;
+}
+
+async function createArtifactBlob(artifact, format, preview) {
+  if (format === 'html' || (preview && ['md', 'txt', 'csv', 'json'].includes(format))) {
+    return new Blob([artifactHtml(artifact, format)], { type: 'text/html;charset=utf-8' });
+  }
+  if (format === 'md' || format === 'txt') {
+    const title = format === 'md' ? `# ${safeMarkdown(artifact.title)}` : artifact.title;
+    return new Blob([`${title}\n\n${documentBody(artifact, format === 'md')}\n`], { type: 'text/plain;charset=utf-8' });
+  }
+  if (format === 'csv') {
+    const { columns, rows } = artifactTable(artifact);
+    return new Blob([logiArtifactCsv(columns, rows)], { type: 'text/csv;charset=utf-8' });
+  }
+  if (format === 'json') return new Blob([JSON.stringify(artifact, null, 2)], { type: 'application/json;charset=utf-8' });
+  const svg = artifact.kind === 'chart' ? chartSvg(artifact) : artifact.kind === 'diagram' ? diagramSvg(artifact) : null;
+  if (format === 'svg') return new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  if (format === 'png') return chartPng(svg);
+  if (format === 'pdf') {
+    const JsPdf = await loadPdf();
+    const graphic = svg ? new Uint8Array(await (await chartPng(svg)).arrayBuffer()) : undefined;
+    return createLogiArtifactPdf(JsPdf, artifact, graphic);
+  }
+  throw new Error('UNSUPPORTED_FORMAT');
+}
+
+/** Called in response to an explicit open or download click. */
+export async function exportLogiArtifact(raw, format, { open = false, request, isCurrent = () => true } = {}) {
   const artifact = normalizeLogiArtifact(raw);
-  if (!artifact) throw new Error('INVALID_ARTIFACT');
-  let blob;
-  if (artifact.kind === 'document' && ['md', 'txt'].includes(format)) {
-    const body = documentBody(artifact, format === 'md');
-    blob = new Blob([format === 'md' ? `# ${safeMarkdown(artifact.title)}\n\n${sourceLabel}\n\n${body}\n` : `${artifact.title}\n\n${sourceLabel}\n\n${body}\n`], { type: 'text/plain;charset=utf-8' });
-  } else if (artifact.kind === 'document' && format === 'pdf') blob = await renderPdf(artifact, sourceLabel);
-  else if (format === 'csv' && (artifact.kind !== 'document' || artifact.columns.length)) {
-    const names = artifact.kind === 'diagram' ? new Map(artifact.nodes.map(({ id, label }) => [id, label])) : null;
-    const columns = artifact.kind === 'chart' ? ['Label', 'Value', 'Unit'] : artifact.kind === 'diagram' ? ['From', 'To'] : artifact.columns;
-    const rows = artifact.kind === 'chart' ? artifact.points.map((p) => [p.label, p.value, artifact.unit]) : artifact.kind === 'diagram' ? artifact.edges.map((edge) => [names.get(edge.from), names.get(edge.to)]) : artifact.rows;
-    blob = new Blob([logiArtifactCsv(columns, rows)], { type: 'text/csv;charset=utf-8' });
-  } else if (format === 'json' && (artifact.kind !== 'document' || artifact.columns.length)) blob = new Blob([JSON.stringify(artifact, null, 2)], { type: 'application/json;charset=utf-8' });
-  else if (artifact.kind !== 'document' && format === 'svg') blob = new Blob([artifact.kind === 'chart' ? chartSvg(artifact, sourceLabel) : diagramSvg(artifact, sourceLabel)], { type: 'image/svg+xml;charset=utf-8' });
-  else if (artifact.kind !== 'document' && format === 'png') blob = await chartPng(artifact.kind === 'chart' ? chartSvg(artifact, sourceLabel) : diagramSvg(artifact, sourceLabel));
-  else throw new Error('UNSUPPORTED_FORMAT');
+  if (!artifact || !logiArtifactFormats(artifact, request).includes(format)) throw new Error('UNSUPPORTED_FORMAT');
+  const blob = await createArtifactBlob(artifact, format, open);
   if (!isCurrent()) throw new Error('CONTEXT_CHANGED');
-  downloadBlob(blob, logiArtifactFilename(artifact.title, format));
+  if (!open) {
+    downloadBlob(blob, logiArtifactFilename(artifact.title, format));
+    return;
+  }
+
+  const url = URL.createObjectURL(blob);
+  try {
+    const tab = await chrome.tabs.create({ url });
+    const release = (tabId) => {
+      if (tabId !== tab.id) return;
+      chrome.tabs.onRemoved.removeListener(release);
+      URL.revokeObjectURL(url);
+    };
+    chrome.tabs.onRemoved.addListener(release);
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
 }

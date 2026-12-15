@@ -58,7 +58,7 @@ function popupOptions(popup) {
 function candidatePopups(control, includeHidden = false) {
   const found = [];
   const add = (popup) => {
-    if (!popup || found.includes(popup) || (!includeHidden && !isVisible(popup))) return;
+    if (!popup || popup.hasAttribute('data-sfoc-local-picklist') || found.includes(popup) || (!includeHidden && !isVisible(popup))) return;
     found.push(popup);
   };
 
@@ -211,7 +211,7 @@ function onKeydown(event) {
     return;
   }
   const control = target.closest('input, [role="combobox"], [aria-haspopup]');
-  if (control) handleCustomPicklist(event, control);
+  if (control && !control.hasAttribute('data-sfoc-local-picklist')) handleCustomPicklist(event, control);
 }
 
 export function setupKeyboardPicklists() {

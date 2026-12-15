@@ -22,6 +22,11 @@ export const logiCoreEs = {
   'logi.error.providerNotConfigured': 'El proveedor de IA seleccionado no está configurado. Añade su clave en Ajustes > Logi.',
   'logi.error.providerMissing': 'No se encontró el proveedor de IA. Vuelve a configurarlo en Ajustes > Logi.',
   'logi.error.modelRequired': 'Elige un modelo para este proveedor en Ajustes > Logi.',
+  'logi.error.imagesInvalid': 'No se pudieron enviar las imágenes. Vuelve a pegarlas y prueba de nuevo.',
+  'logi.error.imagesNotForwarded': 'El servidor no pudo reenviar todas las imágenes adjuntas. Vuelve a intentar el mensaje.',
+  'logi.error.imagesExtensionReload': 'Recarga Salesforce Org Compare y vuelve a abrir Logi para enviar imágenes.',
+  'logi.error.proxyImagesUnavailable': 'El servidor de Logi en modo gratuito aún no admite imágenes. Puedes usar un proveedor con visión en Ajustes > Logi.',
+  'logi.error.imagesUnsupported': 'El modelo no admite estas imágenes. Elige un modelo con visión en Ajustes > Logi.',
   'logi.error.providerInvalid': 'La configuración del proveedor no es válida. Revisa la URL, el modelo y la clave.',
   'logi.error.providerUrlInvalid': 'La URL del proveedor no es válida. Usa HTTPS (o localhost para servidores locales).',
   'logi.error.providerHostDenied': 'Debes autorizar el dominio del proveedor para poder usarlo.',
@@ -61,6 +66,7 @@ export const logiCoreEs = {
   // ---- One-shot actions -----------------------------------------------------
   'logi.error.actionUnknown': 'Esta acción de Logi no existe o ya no está disponible.',
   'logi.error.actionNoContext': 'Todavía no hay datos que analizar. Ejecuta primero la herramienta y vuelve a intentarlo.',
+  'logi.error.recordAccessChanged': 'Cambió el permiso para compartir registros. Puedes enviar la consulta de nuevo con el contexto actual.',
   'logi.error.actionEmpty': 'Logi no devolvió ninguna respuesta. Inténtalo de nuevo o prueba con otro modelo.',
   'logi.error.actionFailed': 'Logi no pudo completar esta acción. Inténtalo de nuevo.',
 
@@ -93,6 +99,11 @@ export const logiCoreEn = {
   'logi.error.providerNotConfigured': 'The selected AI provider is not configured. Add its key in Settings > Logi.',
   'logi.error.providerMissing': 'The AI provider was not found. Set it up again in Settings > Logi.',
   'logi.error.modelRequired': 'Choose a model for this provider in Settings > Logi.',
+  'logi.error.imagesInvalid': 'The images could not be sent. Paste them again and retry.',
+  'logi.error.imagesNotForwarded': 'The server could not forward all the attached images. Retry the message.',
+  'logi.error.imagesExtensionReload': 'Reload Salesforce Org Compare and reopen Logi to send images.',
+  'logi.error.proxyImagesUnavailable': 'The Logi Free server does not support images yet. You can use a vision provider in Settings > Logi.',
+  'logi.error.imagesUnsupported': 'The model does not accept these images. Choose a vision model in Settings > Logi.',
   'logi.error.providerInvalid': 'The provider configuration is not valid. Check the URL, the model and the key.',
   'logi.error.providerUrlInvalid': 'The provider URL is not valid. Use HTTPS (or localhost for local servers).',
   'logi.error.providerHostDenied': 'You must allow the provider domain before using it.',
@@ -132,6 +143,7 @@ export const logiCoreEn = {
   // ---- One-shot actions -----------------------------------------------------
   'logi.error.actionUnknown': 'This Logi action does not exist or is no longer available.',
   'logi.error.actionNoContext': 'There is no data to analyze yet. Run the tool first and try again.',
+  'logi.error.recordAccessChanged': 'Record sharing permission changed. You can resend your question with the current context.',
   'logi.error.actionEmpty': 'Logi returned no answer. Try again or use another model.',
   'logi.error.actionFailed': 'Logi could not complete this action. Try again.',
 

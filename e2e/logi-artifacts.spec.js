@@ -24,7 +24,7 @@ test('Logi generates requested documents and verified charts without automatic d
         const args = window.artifactMode === 'diagram'
           ? { kind: 'diagram', title: 'Dependencies', nodes: [{ id: 'a', label: 'Account' }, { id: 'b', label: 'Invoice' }], edges: [{ from: 'a', to: 'b' }] }
           : window.artifactMode === 'document-tool'
-          ? { kind: 'document', title: 'Informe de errores', body: 'Hay tres errores de Apex y dos de Flow.' }
+          ? { kind: 'document', title: 'Informe de errores', body: '## Resumen\n\nHay **tres errores de Apex** y dos de Flow.' }
           : window.artifactMode === 'bad-chart'
           ? { kind: 'chart', title: 'Errors', points: [{ label: 'Apex', value: 999 }] }
           : { kind: 'chart', title: 'Errors', unit: 'errors', points: [{ label: 'Apex', value: 3 }, { label: 'Flow', value: 2 }] };
@@ -56,14 +56,16 @@ test('Logi generates requested documents and verified charts without automatic d
     await modal.locator('#logiAdvisorSend').click();
   };
   expect(await modal.locator('#logiAdvisorSuggestions svg path').getAttribute('d')).toContain('6.4 6.4');
-  expect(await modal.locator('#logiAdvisorQuickSection .logi-advisor-quick-toggle-icon path').getAttribute('d')).toContain('4.5 13.5');
+  expect(await modal.locator('#logiAdvisorQuickToggle .logi-advisor-quick-toggle-icon path').getAttribute('d')).toContain('4.5 13.5');
   let downloadCount = 0;
   page.on('download', () => { downloadCount += 1; });
   await modal.locator('#logiAdvisorInput').fill('Genera un gráfico de los errores');
   await modal.locator('#logiAdvisorSend').click();
   const result = modal.locator('.logi-artifact');
   await expect(result).toHaveCount(1);
-  await expect(result.locator('table')).toContainText('Apex');
+  await expect(result.locator('[data-logi-artifact-filename]')).toHaveText('logi-Errors.svg');
+  const response = modal.locator('.logi-advisor-msg--assistant').filter({ hasText: 'The result is ready.' }).last();
+  await expect(response.locator('.logi-advisor-msg-body .logi-artifact')).toHaveCount(1);
   expect((await new AxeBuilder({ page }).include('.logi-artifact').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
   await modal.locator('.logi-advisor-dialog').evaluate((node) => { node.style.width = '340px'; });
   expect(await result.evaluate((node) => node.getBoundingClientRect().right <= node.closest('.logi-advisor-dialog').getBoundingClientRect().right)).toBe(true);
@@ -73,6 +75,7 @@ test('Logi generates requested documents and verified charts without automatic d
   await modal.locator('.logi-advisor-dialog').evaluate((node) => { node.style.width = ''; });
   expect(downloadCount).toBe(0);
   for (const format of ['svg', 'png', 'csv', 'json']) {
+    await result.locator('[data-logi-artifact-format]').selectOption(format);
     const pending = page.waitForEvent('download', { timeout: 10000 });
     await result.locator(`[data-logi-artifact-download="${format}"]`).click();
     const download = await pending;
@@ -90,33 +93,44 @@ test('Logi generates requested documents and verified charts without automatic d
   await newChat('document-tool');
   await send('Redacta un informe PDF de los errores');
   await expect(result).toHaveCount(1);
-  await result.locator('summary').click();
-  await expect(result.locator('pre')).toContainText('Hay tres errores de Apex y dos de Flow.');
+  await expect(result.locator('[data-logi-artifact-filename]')).toHaveText('logi-Informe-de-errores.pdf');
+  await expect(result.locator('[data-logi-artifact-format], details')).toHaveCount(0);
+  await expect(result.locator('[data-logi-artifact-open]')).toHaveAttribute('data-logi-artifact-open', 'pdf');
   expect(downloadCount).toBe(4);
-  for (const format of ['md', 'txt', 'pdf']) {
-    const pending = page.waitForEvent('download', { timeout: 10000 });
-    await modal.locator(`[data-logi-artifact-download="${format}"]`).click();
-    const download = await pending;
-    expect(download.suggestedFilename()).toMatch(new RegExp(`\\.${format}$`));
-    const data = await readFile(await download.path());
-    if (format === 'pdf') expect(data.subarray(0, 5).toString()).toBe('%PDF-');
-    else expect(data.toString()).toContain('Hay tres errores de Apex y dos de Flow.');
-  }
+  const pendingPdf = page.waitForEvent('download', { timeout: 10000 });
+  await result.locator('[data-logi-artifact-download="pdf"]').click();
+  const pdfDownload = await pendingPdf;
+  expect(pdfDownload.suggestedFilename()).toBe('logi-Informe-de-errores.pdf');
+  expect((await readFile(await pdfDownload.path())).subarray(0, 5).toString()).toBe('%PDF-');
+  const pendingPdfTab = extensionContext.waitForEvent('page', { timeout: 10000 });
+  await result.locator('[data-logi-artifact-open="pdf"]').click();
+  const pdfTab = await pendingPdfTab;
+  await expect.poll(() => pdfTab.url()).toMatch(/^blob:/);
+  await pdfTab.close();
 
   await newChat('document-text');
   await send('Crea un documento de diagnóstico');
   await expect(result).toHaveCount(1);
+  await result.locator('[data-logi-artifact-format]').selectOption('md');
+  const previewTab = extensionContext.waitForEvent('page', { timeout: 10000 });
+  await result.locator('[data-logi-artifact-open="md"]').click();
+  const preview = await previewTab;
+  await expect(preview.getByRole('heading', { name: 'Informe de diagnóstico' })).toBeVisible();
+  await expect(preview.locator('main')).toContainText('El resultado contiene tres errores Apex.');
+  await preview.close();
+  await result.locator('[data-logi-artifact-format]').selectOption('txt');
   const textDownload = page.waitForEvent('download', { timeout: 10000 });
   await result.locator('[data-logi-artifact-download="txt"]').click();
   expect((await readFile(await (await textDownload).path())).toString()).toContain('El resultado contiene tres errores Apex.');
 
   await newChat('diagram');
   await send('Genera un diagrama de dependencias');
-  await expect(modal.locator('.logi-artifact-diagram')).toContainText('Account');
-  await expect(modal.locator('.logi-artifact-diagram')).toContainText('Invoice');
+  await expect(result.locator('[data-logi-artifact-filename]')).toHaveText('logi-Dependencies.svg');
   const diagramDownload = page.waitForEvent('download', { timeout: 10000 });
   await modal.locator('[data-logi-artifact-download="svg"]').click();
-  expect((await diagramDownload).suggestedFilename()).toMatch(/\.svg$/);
+  const diagram = await diagramDownload;
+  expect(diagram.suggestedFilename()).toMatch(/\.svg$/);
+  expect((await readFile(await diagram.path())).toString()).toContain('Account');
   await newChat('bad-chart');
   await send('Genera un gráfico de los errores');
   await expect(modal.locator('.logi-advisor-msg-body').last()).toContainText('The source data is insufficient.');

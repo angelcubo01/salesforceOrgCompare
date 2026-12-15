@@ -17,6 +17,8 @@ const SETTINGS_LINK_KEYS = new Set([
   'logi.error.providerNotConfigured',
   'logi.error.providerMissing',
   'logi.error.modelRequired',
+  'logi.error.imagesUnsupported',
+  'logi.error.proxyImagesUnavailable',
   'logi.error.noKey',
   'logi.error.providerAuth',
   'logi.error.providerModelNotFound'

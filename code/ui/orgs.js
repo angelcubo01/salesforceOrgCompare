@@ -21,6 +21,7 @@ let pausedRightOrgId = null;
 
 /** @param {(className: string) => boolean} hasClass */
 export function isSingleOrgToolActiveFromBody(hasClass) {
+  if (hasClass('artifact-flow-analyzer') && !hasClass('artifact-flow-analyzer-cross')) return true;
   if (hasClass('artifact-comparator-single-view')) return true;
   if (hasClass('artifact-environment-status')) return true;
   if (hasClass('artifact-deploy-status')) return true;
@@ -54,6 +55,7 @@ export function isSingleOrgToolActive() {
 /** @param {(className: string) => boolean} hasClass */
 export function isDualOrgUiActiveFromBody(hasClass) {
   if (isSingleOrgToolActiveFromBody(hasClass)) return false;
+  if (hasClass('artifact-flow-analyzer')) return true;
   if (hasClass('artifact-field-dependency')) return true;
   if (hasClass('artifact-apex-coverage-compare')) return true;
   if (hasClass('artifact-custom-settings-compare')) return true;
@@ -87,10 +89,13 @@ export function isDualOrgUiActive() {
  * @param {boolean} defaultsApplied
  * @returns {string | null}
  */
-export function pickRightOrgSelection(prevRight, orgs, defaultsApplied) {
+export function pickRightOrgSelection(prevRight, orgs, defaultsApplied, statuses = {}, leftId = null) {
   const rightValid = prevRight && orgs.some((o) => o.id === prevRight);
   if (rightValid) return prevRight;
-  if (!prevRight && orgs.length >= 2 && !defaultsApplied) return orgs[1].id;
+  if (!prevRight && orgs.length >= 2 && !defaultsApplied) {
+    const candidates = orgs.filter((o) => o.id !== (leftId || orgs[0].id));
+    return (candidates.find((o) => statuses[o.id] === 'active') || candidates[0])?.id || null;
+  }
   return prevRight || null;
 }
 
@@ -100,10 +105,13 @@ export function pickRightOrgSelection(prevRight, orgs, defaultsApplied) {
  * @param {boolean} defaultsApplied
  * @returns {string | null}
  */
-export function pickLeftOrgSelection(prevLeft, orgs, defaultsApplied) {
+export function pickLeftOrgSelection(prevLeft, orgs, defaultsApplied, statuses = {}, rightId = null) {
   const leftValid = prevLeft && orgs.some((o) => o.id === prevLeft);
   if (leftValid) return prevLeft;
-  if (!prevLeft && orgs.length > 0 && !defaultsApplied) return orgs[0].id;
+  if (!prevLeft && orgs.length > 0 && !defaultsApplied) {
+    const candidates = orgs.filter((o) => o.id !== rightId);
+    return (candidates.find((o) => statuses[o.id] === 'active') || candidates[0])?.id || null;
+  }
   return prevLeft || null;
 }
 
@@ -134,10 +142,10 @@ function populateOrgSelects(orgs, aliases, groups) {
     right.appendChild(option(o.id, label));
   }
 
-  state.leftOrgId = pickLeftOrgSelection(prevLeft, orgs, orgSelectDefaultsApplied);
+  state.leftOrgId = pickLeftOrgSelection(prevLeft, orgs, orgSelectDefaultsApplied, state.authStatuses, prevRight);
   left.value = state.leftOrgId || '';
 
-  state.rightOrgId = pickRightOrgSelection(prevRight, orgs, orgSelectDefaultsApplied);
+  state.rightOrgId = pickRightOrgSelection(prevRight, orgs, orgSelectDefaultsApplied, state.authStatuses, state.leftOrgId);
   right.value = state.rightOrgId || '';
 
   if (!isDualOrgUiActive()) {
@@ -273,6 +281,14 @@ export function updateOrgDropdownLayout() {
   if (document.body.classList.contains('artifact-comparator-single-view')) {
     rightDropdown.classList.add('hidden');
     leftDropdown.classList.add('single-mode');
+    updateOrgSwapButtonState();
+    return;
+  }
+
+  if (document.body.classList.contains('artifact-flow-analyzer')) {
+    const single = !document.body.classList.contains('artifact-flow-analyzer-cross');
+    rightDropdown.classList.toggle('hidden', single);
+    leftDropdown.classList.toggle('single-mode', single);
     updateOrgSwapButtonState();
     return;
   }

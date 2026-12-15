@@ -1,7 +1,7 @@
 /** Identificador de ayuda para la pantalla de inicio (no es herramienta de menú). */
 export const HELP_HOME_ID = 'home';
 
-/** Herramientas con onboarding de primera visita (27). */
+/** Herramientas con onboarding de primera visita. */
 export const ALL_ONBOARDING_TOOLS = Object.freeze([
   'Comparator',
   'ApexTests',
@@ -25,6 +25,7 @@ export const ALL_ONBOARDING_TOOLS = Object.freeze([
   'GeneratePackageXml',
   'MetadataTypeCompare',
   'ObjectDescribe',
+  'FlowAnalyzer',
   'DataWorkbench',
   'PermissionAccess',
   'RestExplorer',

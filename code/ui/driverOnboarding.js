@@ -166,6 +166,7 @@ function restoreManualTab(session) {
 
 function restoreFocus(session) {
   requestAnimationFrame(() => {
+    if (document.activeElement?.closest('.logi-advisor-modal:not([hidden])')) return;
     const preferred = session.focusOrigin?.isConnected && !session.focusOrigin.hidden
       ? session.focusOrigin
       : document.getElementById('workbenchHelpBtn') || document.getElementById('appHelpBtn');
@@ -291,6 +292,10 @@ export async function startDriverToolOnboarding(toolId, options = {}) {
     const prefersReducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
     const createDriver = await resolveDriverFactory();
     if (activeSession !== session || session.finalized) return false;
+    if (!session.manual && document.querySelector('.logi-advisor-modal:not([hidden])')) {
+      await finalizeSession(session, 'cancelled', { alreadyDestroyed: true });
+      return false;
+    }
     session.driverObj = createDriver({
       steps,
       animate: !prefersReducedMotion,

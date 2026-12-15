@@ -120,14 +120,16 @@ export async function runPendingOrgQueryFlow(
     return;
   }
 
-  const approved = await deps.showOrgQueryApproval(pending, payload.orgId, modal);
+  const isCurrent = () => deps.shouldApplyTurnResult(sessionKey, turnId);
+  const allowed = await deps.canReadOrg?.(ctx, payload.orgId, isCurrent);
+  const approved = allowed && await deps.showOrgQueryApproval(pending, payload.orgId, modal);
   if (!deps.shouldApplyTurnResult(sessionKey, turnId)) return;
 
   const toolName = pending.toolName || 'org_query';
 
   /** @type {string} */
   let toolContent;
-  if (!approved) {
+  if (!approved || !await deps.canReadOrg?.(ctx, payload.orgId, isCurrent)) {
     toolContent = JSON.stringify(
       formatOrgQueryToolResult(
         {
@@ -174,9 +176,12 @@ export async function runPendingOrgQueryFlow(
       variant: pending.variant,
       queryText: pending.queryText
     });
-    toolContent = JSON.stringify(formatOrgQueryToolResult(queryRes, lang));
+    if (!isCurrent()) return;
+    const formatted = formatOrgQueryToolResult(queryRes, lang);
+    toolContent = JSON.stringify(await deps.prepareQueryEvidence(formatted, toolName, ctx, sessionKey, isCurrent));
   }
 
+  if (!isCurrent()) return;
   /** @type {Record<string, unknown>} */
   const toolArgs =
     toolName === 'get_apex_source'
@@ -228,6 +233,8 @@ export async function runPendingOrgQueryFlow(
     }),
     orgId: payload.orgId,
     logId: payload.logId || '',
+    surfaceId: ctx.surface?.id || payload.surfaceId || '',
+    surfaceAccess: await deps.readTurnAccess(ctx, payload.orgId),
     lang,
     isNewChat: false,
     skipIterationReserve: true,

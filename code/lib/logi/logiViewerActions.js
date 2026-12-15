@@ -13,11 +13,11 @@ export const LOGI_VIEW_SURFACES = Object.freeze({
 export async function resolveLogiProductSurface(surfaceId) {
   const registered = getLogiSurface(surfaceId);
   if (registered) return registered;
-  const [{ buildWave1SurfaceDefinitions }, { createWave2SurfaceDefinitions }, { buildWave3SurfaceDefinitions }, { getTranslationDictionaries }, { TOOL_I18N }] = await Promise.all([
+  const [{ buildWave1SurfaceDefinitions }, { createWave2SurfaceDefinitions }, { buildWave3SurfaceDefinitions }, { getTranslationDictionaries }, { TOOL_I18N }, { flowAnalyzerSurface }] = await Promise.all([
     import('../../ui/logiSurfaces/wave1.js'), import('../../ui/logiSurfaces/wave2.js'), import('../../ui/logiSurfaces/wave3.js'),
-    import('../../../shared/i18n.js'), import('../../ui/appModeNav.js')
+    import('../../../shared/i18n.js'), import('../../ui/appModeNav.js'), import('../../ui/logiSurfaces/flowAnalyzer.js')
   ]);
-  const surface = [...buildWave1SurfaceDefinitions(), ...createWave2SurfaceDefinitions(), ...buildWave3SurfaceDefinitions()]
+  const surface = [flowAnalyzerSurface, ...buildWave1SurfaceDefinitions(), ...createWave2SurfaceDefinitions(), ...buildWave3SurfaceDefinitions()]
     .find((surface) => surface.id === surfaceId);
   if (!surface) return surface;
   const dictionaries = getTranslationDictionaries();

@@ -59,6 +59,10 @@ THE SOFTWARE.
 
 ---
 
+## Flow graph
+
+Flow Analyzer bundles [Cytoscape.js](https://js.cytoscape.org/) for graph rendering and interaction, and [Dagre](https://github.com/dagrejs/dagre) with [Graphlib](https://github.com/dagrejs/graphlib) for automatic layout. The MIT license notices ship in `vendor/flow-graph/`.
+
 ## PostHog JS
 
 - **Repository:** https://github.com/PostHog/posthog-js

@@ -125,6 +125,11 @@ const EXACT_KEYS = Object.freeze({
   LOGI_PROVIDER_NOT_CONFIGURED: 'logi.error.providerNotConfigured',
   LOGI_PROVIDER_NOT_FOUND: 'logi.error.providerMissing',
   LOGI_PROVIDER_MODEL_REQUIRED: 'logi.error.modelRequired',
+  LOGI_IMAGES_INVALID: 'logi.error.imagesInvalid',
+  LOGI_IMAGES_NOT_FORWARDED: 'logi.error.imagesNotForwarded',
+  LOGI_IMAGES_EXTENSION_RELOAD: 'logi.error.imagesExtensionReload',
+  LOGI_PROXY_IMAGES_UNAVAILABLE: 'logi.error.proxyImagesUnavailable',
+  LOGI_IMAGES_UNSUPPORTED: 'logi.error.imagesUnsupported',
   LOGI_PROVIDER_INVALID: 'logi.error.providerInvalid',
   LOGI_PROVIDER_URL_INVALID: 'logi.error.providerUrlInvalid',
   LOGI_PROVIDER_HOST_PERMISSION_DENIED: 'logi.error.providerHostDenied',
@@ -154,6 +159,7 @@ const EXACT_KEYS = Object.freeze({
   MAX_CHATS_MONTH: 'logi.error.maxChatsMonth',
   LOGI_ACTION_UNKNOWN: 'logi.error.actionUnknown',
   LOGI_NO_CONTEXT: 'logi.error.actionNoContext',
+  LOGI_RECORD_ACCESS_CHANGED: 'logi.error.recordAccessChanged',
   LOGI_EMPTY_RESPONSE: 'logi.error.actionEmpty',
   LOGI_ACTION_FAILED: 'logi.error.actionFailed',
   LOGI_ACTION_NOT_IMPLEMENTED: 'logi.error.actionFailed',
@@ -331,7 +337,7 @@ export function isLogiRetryableProviderError(err) {
 export function isLogiDeterministicClientError(err) {
   const code = extractLogiReasonCode(err);
   const m = /^LOGI_(?:PROVIDER|OPENROUTER|PROXY)_HTTP_(\d{3})$/.exec(code);
-  if (!m) return code === 'LOGI_NOT_ENTITLED';
+  if (!m) return ['LOGI_NOT_ENTITLED', 'LOGI_PROXY_IMAGES_UNAVAILABLE', 'LOGI_IMAGES_NOT_FORWARDED'].includes(code);
   const status = Number(m[1]);
   return status >= 400 && status < 500 && status !== 408 && status !== 409;
 }

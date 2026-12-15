@@ -805,6 +805,10 @@ export function getDependencyExplorerLogiState() {
   };
 }
 
+export function getLogiDependencySelection() {
+  return selectedComponent ? { ...selectedComponent } : null;
+}
+
 export function analyzeDependenciesForLogi(options) {
   return runPanelRead(options, {
     selectedOrgs: () => [state.leftOrgId, ...(state.dependencyExplorerCompareMode ? [state.rightOrgId] : [])],

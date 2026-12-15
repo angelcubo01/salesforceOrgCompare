@@ -479,6 +479,8 @@ import { assertLogiEntitlement } from '../shared/logi/logiEntitlement.js';
 import { replyLogiFailure } from './logi/logiHandlerReply.js';
 import { loadLogiUserSettings, saveLogiUserSettings } from '../shared/logi/logiUserSettings.js';
 import { handleLogiRunAction } from './logi/logiRunAction.js';
+import { handleLogiWorkflow } from './logi/logiWorkflows.js';
+import { isLogiAccessAllowed } from '../code/lib/logi/logiAccessSettings.js';
 import {
   deleteLogiProviderSetting,
   getLogiProviderSettings,
@@ -787,6 +789,9 @@ export function installMessageHandlers() {
           }
         }
         switch (message?.type) {
+          case 'logi:workflow':
+            reply(await handleLogiWorkflow(message));
+            break;
           case 'support:request':
             reply(await handleSupportRequest(message, sender));
             break;
@@ -1060,6 +1065,34 @@ export function installMessageHandlers() {
             });
             authStatusCache.clear();
             reply({ ok: true, count: Object.keys(next).length });
+            break;
+          }
+          case 'flowAnalyzer:read': {
+            const saved = await loadSavedOrgs();
+            const org = saved[message.orgId];
+            if (!org) { reply({ ok: false, reason: 'ORG_MISSING' }); break; }
+            const sid = await resolveSidForOrg(org);
+            if (!sid) { reply({ ok: false, reason: 'NO_SID' }); break; }
+            const id = String(message.id || '');
+            const validId = /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(id);
+            let query;
+            if (message.kind === 'catalog') {
+              query = 'SELECT Id, DeveloperName, NamespacePrefix, MasterLabel, ActiveVersionId, LatestVersionId FROM FlowDefinition ORDER BY MasterLabel';
+            } else if (message.kind === 'versions' && validId) {
+              query = `SELECT Id, VersionNumber, Status FROM Flow WHERE DefinitionId = '${id}' ORDER BY VersionNumber DESC`;
+            } else if (message.kind === 'metadata' && validId) {
+              query = `SELECT Id, Metadata FROM Flow WHERE Id = '${id}'`;
+            } else { reply({ ok: false, reason: 'INVALID_REQUEST' }); break; }
+            try {
+              const rows = await toolingQueryAll(org.instanceUrl, sid, org.apiVersion, query);
+              if (message.kind === 'metadata') {
+                if (!rows.length) reply({ ok: false, reason: 'NOT_FOUND' });
+                else if (!rows[0].Metadata) reply({ ok: false, reason: 'PROTECTED' });
+                else reply({ ok: true, metadata: rows[0].Metadata });
+              } else reply({ ok: true, records: rows });
+            } catch (error) {
+              reply({ ok: false, reason: error?.status === 401 ? 'NO_SID' : error?.status === 403 ? 'FORBIDDEN' : 'REQUEST_FAILED' });
+            }
             break;
           }
           case 'searchIndex': {
@@ -3941,6 +3974,10 @@ export function installMessageHandlers() {
               break;
             }
             const { orgId, variant, queryText } = message;
+            if (!await isLogiAccessAllowed('compare', orgId)) {
+              reply({ ok: false, reason: 'OPERATION_PERMISSION_DISABLED' });
+              break;
+            }
             const q = queryText != null ? String(queryText).trim() : '';
             if (!q || !isReadOnlySalesforceQuery(q)) {
               reply({ ok: false, error: 'Query not allowed (read-only SELECT/FIND only)' });

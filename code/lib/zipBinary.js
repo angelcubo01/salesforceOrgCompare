@@ -67,25 +67,40 @@ export function getZipEntries(bytes) {
 }
 
 export async function extractZipFileContent(bytes, entry) {
+  const content = await extractZipFileBytes(bytes, entry);
+  return content == null ? null : new TextDecoder('utf-8', { fatal: false }).decode(content);
+}
+
+export async function extractZipFileBytes(bytes, entry, maxBytes = Infinity) {
   let off = entry.localHeaderOffset;
-  if (readU32(bytes, off) !== ZIP_SIG_LOCAL) return null;
+  if (off < 0 || off + 30 > bytes.length || readU32(bytes, off) !== ZIP_SIG_LOCAL ||
+      entry.uncompressedSize > maxBytes) return null;
   const fileNameLen = readU16(bytes, off + 26);
   const extraLen = readU16(bytes, off + 28);
   const dataOffset = off + 30 + fileNameLen + extraLen;
+  if (dataOffset + entry.compressedSize > bytes.length) return null;
   const compressed = bytes.subarray(dataOffset, dataOffset + entry.compressedSize);
   if (entry.method === ZIP_METHOD_STORED) {
-    return new TextDecoder('utf-8', { fatal: false }).decode(compressed);
+    return compressed.length <= maxBytes ? compressed : null;
   }
   if (entry.method === ZIP_METHOD_DEFLATE) {
-    const stream = new ReadableStream({
-      start(controller) {
-        controller.enqueue(compressed);
-        controller.close();
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    if (maxBytes === Infinity) return new Uint8Array(await new Response(stream).arrayBuffer());
+    const reader = stream.getReader();
+    const buffer = new Uint8Array(entry.uncompressedSize);
+    let length = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return length === buffer.length ? buffer : null;
+        if (length + value.length > buffer.length) {
+          await reader.cancel();
+          return null;
+        }
+        buffer.set(value, length);
+        length += value.length;
       }
-    });
-    const ds = new DecompressionStream('deflate-raw');
-    const decompressed = await new Response(stream.pipeThrough(ds)).arrayBuffer();
-    return new TextDecoder('utf-8', { fatal: false }).decode(decompressed);
+    } finally { reader.releaseLock(); }
   }
   return null;
 }

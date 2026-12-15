@@ -7,6 +7,7 @@ import './setup.js';
  */
 const PROXY = 'https://proxy.example/v1/chat';
 const INSTALL_ID = '550e8400-e29b-41d4-a716-446655440000';
+const IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=';
 
 /** @type {Array<{ event: string, properties: Record<string, any> }>} */
 let posthog;
@@ -14,7 +15,7 @@ let providerCalls;
 let providerResponses;
 let originalFetch;
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 
 function sseResponse(events) {
   const body = events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') + 'data: [DONE]\n\n';
@@ -96,6 +97,39 @@ afterEach(() => {
 });
 
 describe('common usage policy', () => {
+  it('sends eight image parts to a vision model in Free mode', async () => {
+    const { handleLogiAdvisorChat } = await setup({ byok: false });
+    providerResponses.push(json({ choices: [{ message: { content: 'I can see the screenshots.' } }] }, 200, { 'x-sfoc-logi-image-count': '8' }));
+    const messages = [{ role: 'user', content: 'Compare these screenshots.', images: Array(8).fill(IMAGE) }];
+    const result = await handleLogiAdvisorChat(chatMessage({ messages }));
+    expect(result).toMatchObject({ ok: true, content: 'I can see the screenshots.', imageCount: 8 });
+    expect(providerCalls[0].body.models).toContain('google/gemma-4-26b-a4b-it:free');
+    expect(providerCalls[0].body.messages.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'Compare these screenshots.' },
+        ...Array(8).fill({ type: 'image_url', image_url: { url: IMAGE } })
+      ]
+    });
+    expect(JSON.stringify(posthog)).not.toContain(IMAGE);
+  });
+
+  it.each([
+    [200, {}, 'LOGI_PROXY_IMAGES_UNAVAILABLE'],
+    [400, {}, 'LOGI_PROXY_IMAGES_UNAVAILABLE'],
+    [200, { 'x-sfoc-logi-image-count': '0' }, 'LOGI_IMAGES_NOT_FORWARDED']
+  ])('does not present a Free reply if the proxy fails to confirm the image (%s %o)', async (status, headers, reason) => {
+    const { handleLogiAdvisorChat } = await setup({ byok: false });
+    providerResponses.push(json({ choices: [{ message: { content: 'I see no image.' } }] }, status, headers));
+    const onDelta = vi.fn();
+    const result = await handleLogiAdvisorChat(chatMessage({
+      messages: [{ role: 'user', content: 'Read this', images: [IMAGE] }]
+    }), { onDelta });
+    expect(result).toMatchObject({ ok: false, reason });
+    expect(onDelta).not.toHaveBeenCalled();
+    expect(providerCalls).toHaveLength(1);
+  });
+
   it('compacts earlier history without tools or a turn charge and passes the summary to the next request', async () => {
     const { handleLogiAdvisorChat, handleLogiAdvisorCompactHistory, handleLogiAdvisorCheckUsageLimits } = await setup();
     const before = await handleLogiAdvisorCheckUsageLimits();
@@ -132,6 +166,18 @@ describe('common usage policy', () => {
 });
 
 describe('chat success through a direct provider', () => {
+  it('sends an image-only turn as OpenAI vision input and rejects excessive attachments', async () => {
+    const { handleLogiAdvisorChat } = await setup();
+    providerResponses.push(OPENAI_OK());
+    const send = (images) => handleLogiAdvisorChat(chatMessage({ messages: [{ role: 'user', content: '', images }] }));
+    expect(await send([IMAGE])).toMatchObject({ ok: true });
+    expect(providerCalls[0].body.input.at(-1)).toEqual({
+      role: 'user', content: [{ type: 'input_image', image_url: IMAGE, detail: 'auto' }]
+    });
+    expect(await send(Array(9).fill(IMAGE))).toMatchObject({ ok: false, reason: 'LOGI_IMAGES_INVALID' });
+    expect(providerCalls).toHaveLength(1);
+  });
+
   it('sends the current turn access snapshot and does not rely on old chat statements', async () => {
     const { handleLogiAdvisorChat } = await setup();
     providerResponses.push(OPENAI_OK());

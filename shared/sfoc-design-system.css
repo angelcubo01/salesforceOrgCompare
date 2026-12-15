@@ -253,6 +253,16 @@ html[data-sfoc-document='popup'] body {
   box-shadow: none;
 }
 
+html[data-sfoc-document='popup']:has(body.popup-welcome-active),
+html[data-sfoc-document='popup'] body.popup-welcome-active {
+  width: min(var(--sfoc-popup-width), 100%);
+  min-width: 0;
+}
+
+html[data-sfoc-document='popup']:has(body.popup-welcome-active) {
+  overflow-y: auto;
+}
+
 html[data-sfoc-document='popup'] .topbar {
   margin: -8px -12px 0;
   padding: 12px;
@@ -406,8 +416,7 @@ html[data-sfoc-document='popup'] .popup-telemetry-notice {
   box-shadow: none;
 }
 
-html[data-sfoc-document='popup'] .popup-help-modal-backdrop,
-html[data-sfoc-document='popup'] .popup-welcome-backdrop {
+html[data-sfoc-document='popup'] .popup-help-modal-backdrop {
   background: rgb(3 12 24 / 0.66);
   backdrop-filter: blur(2px);
 }
@@ -425,9 +434,7 @@ html[data-sfoc-document='popup'] .popup-help-modal-panel {
   max-width: min(520px, calc(100vw - 24px));
 }
 
-html[data-sfoc-document='popup'] .popup-help-modal-head,
-html[data-sfoc-document='popup'] .popup-welcome-top,
-html[data-sfoc-document='popup'] .popup-welcome-foot {
+html[data-sfoc-document='popup'] .popup-help-modal-head {
   border-color: var(--sfoc-color-border);
 }
 

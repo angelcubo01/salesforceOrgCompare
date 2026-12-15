@@ -29,6 +29,7 @@ import {
 import { classifyLogiErrorSource, isLogiExpectedError, toLogiFailureReason } from '../../shared/logi/logiErrors.js';
 import { getOrCreateTelemetryInstallId } from '../../shared/telemetryInstallId.js';
 import { resolveLogiExecution, runLogiCompletion, isFreeLogiExecution } from './logiExecution.js';
+import { logiExecutionDestination, validLogiRecordShares } from '../../code/lib/logi/logiRecordAccess.js';
 import { checkLogiUsageLimits, recordLogiUsage } from './logiAdvisorUsage.js';
 import { beginLogiRequest, finishLogiRequest } from './logiAdvisorRequests.js';
 import { captureLogiUsage } from './posthogLogiTelemetry.js';
@@ -89,7 +90,7 @@ export async function flushLogiRunActionTelemetry() {
 }
 
 /**
- * @param {object} message `{ surfaceId, actionId, context, confirmedRecordData?, orgId?, requestId?, logiLanguage? }`
+ * @param {object} message `{ surfaceId, actionId, context, recordShare?, orgId?, requestId?, logiLanguage? }`
  * @returns {Promise<object>} contract response (never throws)
  */
 export async function handleLogiRunAction(message = {}) {
@@ -144,17 +145,15 @@ export async function handleLogiRunAction(message = {}) {
 
     // 4. Usage limits (a one-shot action counts like a new conversation; charged only on success).
 
-    // 5. Context budget. Record rows are only ever kept with explicit, per-session confirmation.
-    const isRecordData = prompt.dataClass === 'record-data';
-    budgeted = budgetLogiContext(message.context, {
-      dataClass: prompt.dataClass,
-      confirmedRecordData: isRecordData && message.confirmedRecordData === true
-    });
-
-    // 6. Provider + model.
+    // Resolve the destination before preparing record data for the provider.
     const userSettings = await loadLogiUserSettings();
     // One-shot actions have no per-chat model picker: the legacy chain / provider default applies.
     exec = await resolveLogiExecution(config, userSettings, { ignoreLegacySelection: true });
+    const recordShare = message.recordShare;
+    const confirmedRecordData = prompt.dataClass === 'record-data' && recordShare?.surfaceId === surfaceId &&
+      await validLogiRecordShares(message.requestId, [recordShare], logiExecutionDestination(exec));
+    if (recordShare && !confirmedRecordData) throw new LogiRunActionError('LOGI_RECORD_ACCESS_CHANGED');
+    budgeted = budgetLogiContext(message.context, { dataClass: prompt.dataClass, confirmedRecordData });
     const free = isFreeLogiExecution(exec);
     if (free) {
       const limit = await checkLogiUsageLimits({ isNewChat: true });
@@ -176,7 +175,8 @@ export async function handleLogiRunAction(message = {}) {
     // 7. The single completion.
     const installId = await getOrCreateTelemetryInstallId();
     // runLogiCompletion owns the BYOK gate, capability handling and bounded retries.
-    const raw = await withKeepalive(() => runLogiCompletion(exec, request, { config, signal, installId }));
+    const raw = await withKeepalive(() => runLogiCompletion(exec, request, { config, signal, installId,
+      beforeProviderRequest: recordShare ? () => validLogiRecordShares(message.requestId, [recordShare], logiExecutionDestination(exec)) : undefined }));
     const usage = normalizeUsage(raw?.usage);
     const result = { ...raw, usage: Object.keys(usage).length ? usage : undefined };
 

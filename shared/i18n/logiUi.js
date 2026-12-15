@@ -10,7 +10,6 @@
 export const logiUiEs = {
   // ── Chat panel / renderer ──
   'logi.ui.md.openInSalesforce': 'Abrir en Salesforce',
-  'logi.ui.export.userLabel': 'Usuario',
   'logi.ui.close': 'Cerrar',
   'logi.ui.closeEdit': 'Cerrar el editor de la acción',
   'logi.ui.toolsUnsupported.title': 'Este modelo no usa herramientas del log',
@@ -19,6 +18,11 @@ export const logiUiEs = {
   'logi.ui.contextHeader.resume': 'Resumen previo de Logi (el usuario abrió el chat desde el resumen):',
   'logi.ui.unavailable': 'Logi no está disponible en este momento.',
   'logi.ui.surfaceChat': 'Chat de Logi',
+  'logi.ui.images.item': 'Imagen adjunta {number}',
+  'logi.ui.images.remove': 'Quitar imagen {number}',
+  'logi.ui.images.count': 'Imágenes adjuntas ({count})',
+  'logi.ui.images.limit': 'Puedes adjuntar hasta {max} imágenes por mensaje.',
+  'logi.ui.images.readError': 'No se pudieron leer todas las imágenes pegadas.',
 
   // ── Settings > Logi: texts that replace outdated OpenRouter-only copy ──
   'settings.logi.leadAll':
@@ -94,7 +98,6 @@ export const logiUiEs = {
 export const logiUiEn = {
   // ── Chat panel / renderer ──
   'logi.ui.md.openInSalesforce': 'Open in Salesforce',
-  'logi.ui.export.userLabel': 'User',
   'logi.ui.close': 'Close',
   'logi.ui.closeEdit': 'Close the action editor',
   'logi.ui.toolsUnsupported.title': 'This model does not use log tools',
@@ -103,6 +106,11 @@ export const logiUiEn = {
   'logi.ui.contextHeader.resume': 'Prior Logi summary (user opened chat from resume):',
   'logi.ui.unavailable': 'Logi is not available right now.',
   'logi.ui.surfaceChat': 'Logi chat',
+  'logi.ui.images.item': 'Attached image {number}',
+  'logi.ui.images.remove': 'Remove image {number}',
+  'logi.ui.images.count': 'Attached images ({count})',
+  'logi.ui.images.limit': 'You can attach up to {max} images per message.',
+  'logi.ui.images.readError': 'Some pasted images could not be read.',
 
   // ── Settings > Logi: texts that replace outdated OpenRouter-only copy ──
   'settings.logi.leadAll':

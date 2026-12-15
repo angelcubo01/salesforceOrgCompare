@@ -10,6 +10,7 @@ const TOGGLE_BY_TOOL = Object.freeze({
   Comparator: 'comparatorSingleViewToggle',
   GeneratePackageXml: 'generatePkgCompareToggle',
   DependencyExplorer: 'depExplorerCompareToggle',
+  FlowAnalyzer: 'flowAnalyzerCompareToggle',
   AnonymousApex: 'anonymousApexCompareToggle',
   QueryExplorer: 'queryExplorerCompareToggle',
   RecordCompare: 'recordCompareCompareToggle',

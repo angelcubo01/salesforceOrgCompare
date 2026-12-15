@@ -40,6 +40,7 @@ node_modules/.vite/
 
 # Internal documentation
 docs/*
+!docs/logi-capability-audit.md
 
 # i18n / script generation artifacts
 scripts/_block*.txt
@@ -71,3 +72,4 @@ scripts/*
 !scripts/sync-read-excel-file-vendor.mjs
 !scripts/sync-marked-vendor.mjs
 !scripts/sync-dompurify-vendor.mjs
+!scripts/sync-flow-graph-vendor.mjs

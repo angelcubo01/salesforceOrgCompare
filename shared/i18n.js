@@ -13,6 +13,10 @@ import { saveBootPresentationPrefs } from './bootPresentationPrefs.js';
 
 const translations = {
   es: {
+    'flowAnalyzer.title': 'Flow Analyzer',
+    'flowAnalyzer.compareOrgs': 'Comparar entornos',
+    'flowAnalyzer.compareTip': 'Compara el mismo flow en los entornos de origen y destino.',
+    'flowAnalyzer.description': 'Analiza y compara versiones de Salesforce Flow.',
     ...supportEs,
     // ── Nomenclatura oficial (locale es) ──
     // UI comercial en español; términos Salesforce en inglés: permission set, retrieve,
@@ -367,22 +371,25 @@ const translations = {
     'popup.help.body4': 'Tus entornos guardados se usan en los desplegables de Salesforce Org Compare. Arrastra el asa ⋮⋮ solo dentro del mismo grupo para ordenar cómo aparecen en esos desplegables.',
     'popup.help.body5': 'Si una sesión caduca, usa Reautenticar en el menú del entorno. También puedes eliminar un entorno que ya no necesites.',
     'popup.help.body6': 'La rueda de ajustes abre idioma, apariencia, copias de seguridad de entornos y otras preferencias. Desde ahí puedes exportar o importar tu lista de entornos.',
-    'popup.welcome.title': '¡Bienvenido a Salesforce Org Compare!',
-    'popup.welcome.subtitle':
-      'Tres pasos para conectar tus entornos Salesforce y empezar a trabajar.',
-    'popup.welcome.step1.title': 'Abre Salesforce en el navegador',
-    'popup.welcome.step1.text':
-      'Inicia sesión en producción, sandbox u otra org en una pestaña de Chrome.',
-    'popup.welcome.step2.title': 'Añade el entorno en este popup',
-    'popup.welcome.step2.text':
-      'Detectamos la org de esa pestaña. En «Entorno en esta pestaña», pulsa Añadir.',
-    'popup.welcome.step3.title': 'Abre la aplicación principal',
-    'popup.welcome.step3.text':
-      'Pulsa Abrir arriba. Tus orgs quedarán listas en los desplegables de la app.',
-    'popup.welcome.sessionWarning.title': 'Importante sobre la sesión',
-    'popup.welcome.sessionWarning.text':
-      'Usa la sesión de tu navegador. Si cierras sesión en Salesforce, aquí también te desconectarás.',
-    'popup.welcome.cta': 'Entendido, ¡empecemos!',
+    'popup.welcome.title': 'Tu primer entorno de Salesforce',
+    'popup.welcome.subtitle': 'Usa la sesión que ya tienes en Chrome para guardar tus entornos y comparar sus metadatos.',
+    'popup.welcome.step1.title': 'Inicia sesión',
+    'popup.welcome.step2.title': 'Guarda el entorno',
+    'popup.welcome.step3.title': 'Entorno listo',
+    'popup.welcome.login.title': 'Abre Salesforce en una pestaña',
+    'popup.welcome.login.text': 'Inicia sesión y vuelve a abrir la extensión desde esa pestaña.',
+    'popup.welcome.login.action': 'Abrir Salesforce',
+    'popup.welcome.sandbox': 'Abrir Sandbox',
+    'popup.welcome.later': 'Ahora no',
+    'popup.welcome.save.title': 'Entorno detectado',
+    'popup.welcome.save.text': 'Guarda {name} para tenerlo disponible en tus herramientas.',
+    'popup.welcome.save.action': 'Guardar entorno',
+    'popup.welcome.saving': 'Guardando…',
+    'popup.welcome.saveError': 'No se pudo guardar el entorno. Vuelve a intentarlo.',
+    'popup.welcome.saved.title': 'Entorno guardado',
+    'popup.welcome.saved.text': 'Para comparar, abre la pestaña del otro entorno y añádelo desde la extensión.',
+    'popup.welcome.saved.action': 'Ver mis entornos',
+    'popup.welcome.openError': 'No se pudo abrir la pestaña. Vuelve a intentarlo.',
     'popup.telemetryNotice.text':
       'Esta extensión puede recoger estadísticas anónimas de uso (qué herramientas utilizas y tu entorno de referencia). Nunca se envían credenciales, código ni datos de tus orgs. Puedes desactivarlo en Ajustes en cualquier momento.',
     'popup.telemetryNotice.dismiss': 'Entendido',
@@ -1467,6 +1474,10 @@ const translations = {
     // ── Toasts & messages ──
     'toast.loading': 'Cargando…',
     'toast.noPackageXml': 'No hay package.xml cargado en memoria',
+    'retrieve.sideLeft': 'organización izquierda',
+    'retrieve.sideRight': 'organización derecha',
+    'retrieve.sideError': 'Error al recuperar metadatos de la {side}: {error}',
+    'retrieve.metadataNotReturned': 'Salesforce no devolvió el elemento solicitado para la {side}. Comprueba que existe y que tienes acceso.',
     'toast.retrieveTimeout': 'El retrieve de metadatos para el {side} ha superado el tiempo de espera. Vuelve a intentarlo en unos segundos.',
     'toast.retrieveFailed': 'No se ha podido recuperar los metadatos de la {side}. Reintenta o vuelve a autenticar.',
     'toast.zipNoFiles': 'El ZIP de la {side} no contiene ficheros de metadatos legibles',
@@ -3522,6 +3533,10 @@ const translations = {
   },
 
   en: {
+    'flowAnalyzer.title': 'Flow Analyzer',
+    'flowAnalyzer.compareOrgs': 'Compare orgs',
+    'flowAnalyzer.compareTip': 'Compare the same flow in the source and target orgs.',
+    'flowAnalyzer.description': 'Analyze and compare Salesforce Flow versions.',
     ...supportEn,
     // ── Official nomenclature (locale en) ──
     // Commercial UI in English; Salesforce terms in English: permission set, profile, retrieve,
@@ -3882,22 +3897,25 @@ const translations = {
       'If a session expires, use Re-authenticate from the org menu. You can also remove an org you no longer need.',
     'popup.help.body6':
       'The settings gear opens language, appearance, org backup, and other preferences. From there you can export or import your environment list.',
-    'popup.welcome.title': 'Welcome to Salesforce Org Compare!',
-    'popup.welcome.subtitle':
-      'Three steps to connect your Salesforce environments and get started.',
-    'popup.welcome.step1.title': 'Open Salesforce in your browser',
-    'popup.welcome.step1.text':
-      'Sign in to production, sandbox, or another org in a Chrome tab.',
-    'popup.welcome.step2.title': 'Add the environment in this popup',
-    'popup.welcome.step2.text':
-      'We detect the org in that tab. In “Org detected in this tab”, press Add.',
-    'popup.welcome.step3.title': 'Open the main application',
-    'popup.welcome.step3.text':
-      'Press Open at the top. Your orgs will be ready in the app dropdowns.',
-    'popup.welcome.sessionWarning.title': 'About your session',
-    'popup.welcome.sessionWarning.text':
-      'We use your browser session. If you sign out of Salesforce, you will be disconnected here too.',
-    'popup.welcome.cta': "Got it, let's get started!",
+    'popup.welcome.title': 'Your first Salesforce org',
+    'popup.welcome.subtitle': 'Use your existing Chrome session to save your orgs and compare their metadata.',
+    'popup.welcome.step1.title': 'Sign in',
+    'popup.welcome.step2.title': 'Save the org',
+    'popup.welcome.step3.title': 'Org ready',
+    'popup.welcome.login.title': 'Open Salesforce in a tab',
+    'popup.welcome.login.text': 'Sign in, then open the extension again from that tab.',
+    'popup.welcome.login.action': 'Open Salesforce',
+    'popup.welcome.sandbox': 'Open Sandbox',
+    'popup.welcome.later': 'Not now',
+    'popup.welcome.save.title': 'Org detected',
+    'popup.welcome.save.text': 'Save {name} to use it across your tools.',
+    'popup.welcome.save.action': 'Save org',
+    'popup.welcome.saving': 'Saving…',
+    'popup.welcome.saveError': 'The org couldn’t be saved. Try again.',
+    'popup.welcome.saved.title': 'Org saved',
+    'popup.welcome.saved.text': 'To compare, open your other org’s tab and add it from the extension.',
+    'popup.welcome.saved.action': 'View my orgs',
+    'popup.welcome.openError': 'The tab couldn’t be opened. Try again.',
     'popup.telemetryNotice.text':
       'This extension may collect anonymous usage statistics (which tools you use and your reference org). Your credentials, code, and org data are never sent. You can turn this off anytime in Settings.',
     'popup.telemetryNotice.dismiss': 'Got it',
@@ -4991,6 +5009,10 @@ const translations = {
     // ── Toasts & messages ──
     'toast.loading': 'Loading...',
     'toast.noPackageXml': 'No package.xml loaded in memory',
+    'retrieve.sideLeft': 'left organization',
+    'retrieve.sideRight': 'right organization',
+    'retrieve.sideError': 'Metadata retrieve failed for the {side}: {error}',
+    'retrieve.metadataNotReturned': 'Salesforce did not return the requested item for the {side}. Check that it exists and that you have access.',
     'toast.retrieveTimeout': 'Metadata retrieve for the {side} timed out. Please try again in a few seconds.',
     'toast.retrieveFailed': 'Could not retrieve metadata for the {side}. Retry or re-authenticate.',
     'toast.zipNoFiles': 'The ZIP from the {side} contains no readable metadata files',

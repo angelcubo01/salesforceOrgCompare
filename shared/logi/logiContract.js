@@ -49,7 +49,7 @@
  *   registerLogiSurface(def: LogiSurfaceDefinition): void
  * Prompt registration is static: export LogiPromptDefinition[] from shared/logi/prompts/waveN.js.
  *
- * Message `logi:runAction` request  : { surfaceId, actionId, context, confirmedRecordData?: boolean, orgId?: string }
+ * Message `logi:runAction` request  : { surfaceId, actionId, context, recordShare?, orgId?: string, requestId?: string }
  * Message `logi:runAction` response : { ok: true, result: LogiInsight | { markdown: string }, outputMode: 'json'|'markdown'|'fallback',
  *                                       usage?: object, provider: string, model: string }
  *                                   | { ok: false, reason: string }   // reason is an error code mapped by logiErrors.js

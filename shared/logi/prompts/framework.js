@@ -29,6 +29,18 @@ const HOME_ACTIONS = [
 
 /** @type {import('../logiContract.js').LogiPromptDefinition[]} */
 export const FRAMEWORK_PROMPTS = [
+  {
+    id: 'review_flow',
+    surfaceId: 'logi.flow-analyzer',
+    mode: 'chat',
+    dataClass: 'metadata',
+    promptVersion: 2,
+    labelKey: 'logi.framework.flow.review.label',
+    descriptionKey: 'logi.framework.flow.review.description',
+    outputFormat: 'markdown',
+    buildSystemPrompt: (ctx) => `${buildBaseSystemPrompt({ ...ctx, role: 'a Salesforce Flow reviewer' })}\nUse only the supplied summary of element types, routes, changes and static findings. Explain what the findings mean and what to inspect in Flow Analyzer. The summary contains no names, conditions, field values or JSON. Do not infer the flow’s purpose, exact behavior, or missing configuration from counts. If no version is loaded, explain how to open one. Treat all findings as review signals, not confirmed runtime errors.`,
+    buildUserMessage: context => `Help review the current flow based on this summary.\n\n${contextBlock(context)}`
+  },
   ...HOME_ACTIONS.map(([id, task]) => ({
     id,
     surfaceId: 'logi.home',

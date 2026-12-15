@@ -10,6 +10,7 @@ import {
 } from './logi/apexLogAiAdvisorConfig.js';
 import { getProxyJwt } from './logi/logiProxySession.js';
 import { isLogiDailyQuota, isLogiDeterministicClientError, extractLogiReasonCode } from './logi/logiErrors.js';
+import { countCompatibleLogiImages, LOGI_PROXY_IMAGE_COUNT_HEADER } from './logi/logiImages.js';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
@@ -318,6 +319,7 @@ async function proxyTransport(config, req, opts = {}, signal, logiMode = 'free')
       signal
     );
 
+    assertProxyImagesForwarded(res, body.messages);
     const data = parseJsonOrThrow(text, 'LOGI_PROXY_PARSE');
     if (!res.ok) {
       const msg = data?.error || data?.message || res.statusText;
@@ -340,6 +342,16 @@ async function proxyTransport(config, req, opts = {}, signal, logiMode = 'free')
     }
     throw e;
   }
+}
+
+function assertProxyImagesForwarded(response, messages) {
+  const expected = countCompatibleLogiImages(messages);
+  if (!expected) return;
+  const confirmed = response.headers.get(LOGI_PROXY_IMAGE_COUNT_HEADER);
+  if (confirmed === null && (response.ok || response.status === 400 || response.status === 413)) {
+    throw new Error('LOGI_PROXY_IMAGES_UNAVAILABLE');
+  }
+  if (response.ok && confirmed !== String(expected)) throw new Error('LOGI_IMAGES_NOT_FORWARDED');
 }
 
 function buildRequestBody(config, req, explicitModels, stream = false) {
@@ -446,6 +458,7 @@ async function proxyTransportStream(config, req, opts, signal, logiMode, onDelta
       signal
     );
 
+    assertProxyImagesForwarded(res, body.messages);
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       if (isProxyBlockHttp(res.status, text, res.headers.get('content-type'))) {

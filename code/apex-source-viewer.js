@@ -94,7 +94,7 @@ async function main() {
     getOrgId: () => workspace?.activeTab?.orgId || '',
     getContext: () => {
       const tab = workspace?.activeTab;
-      return { className: tab?.className, source: tab?.model?.getValue().slice(0, 12_000) };
+      return { className: tab?.className, sourceType: tab?.resourceType, source: tab?.model?.getValue().slice(0, 12_000) };
     },
     focusTab: (name) => {
       const matches = [...tabsEl.querySelectorAll('button[role="tab"]')].filter((button) =>

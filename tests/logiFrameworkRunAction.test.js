@@ -45,6 +45,8 @@ import { LogiEntitlementError } from '../shared/logi/logiEntitlement.js';
 import { parseLogiAdvisorConfig } from '../shared/logi/apexLogAiAdvisorConfig.js';
 import { buildBaseSystemPrompt, setLogiPromptsForTests } from '../shared/logi/logiPromptRegistry.js';
 import { flushLogiRunActionTelemetry, handleLogiRunAction } from '../background/logi/logiRunAction.js';
+import { saveLogiAccessPreset } from '../code/lib/logi/logiAccessSettings.js';
+import { readLogiRecordAccess, setLogiRecordGrant } from '../code/lib/logi/logiRecordAccess.js';
 
 const SURFACE = 'logi.test-tool';
 const INSIGHT = { headline: 'All good', severity: 'ok', findings: [{ title: 'Fine', detail: 'Nothing to do' }], nextSteps: [] };
@@ -229,7 +231,12 @@ describe('logi:runAction record-data rule', () => {
   });
 
   it('with confirmation sends at most 50 masked rows', async () => {
-    const res = await run({ actionId: 'rows', context: { rows }, confirmedRecordData: true });
+    await saveLogiAccessPreset({ orgId: '00Dorg1', preset: 'confirm' });
+    const scope = { sessionKey: 'action-preview', surfaceId: SURFACE, orgIds: ['00Dorg1'] };
+    const { key } = await readLogiRecordAccess(scope);
+    const recordShare = await setLogiRecordGrant(scope, key, true);
+    expect(recordShare).toBeTruthy();
+    const res = await run({ actionId: 'rows', context: { rows }, requestId: scope.sessionKey, recordShare });
     expect(res.meta.droppedRecordData).toBe(false);
     const sent = sentUserMessage();
     expect(sent).toContain('Acme 49');

@@ -6,16 +6,56 @@ const MAX_POINTS = 40;
 export const MAX_LOGI_ARTIFACTS_PER_SESSION = 5;
 const text = (value, max) => typeof value === 'string' && value.trim() && value.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value) ? value.trim() : '';
 
+function artifactRequestText(message) {
+  return String(message?.displayText || message?.content || '').toLocaleLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[`"“”]/g, '');
+}
+
+const FORMAT_ALIASES = { markdown: 'md', word: 'docx', excel: 'xlsx', powerpoint: 'pptx' };
+const FORMAT_NAME = 'pdf|markdown|md|txt|csv|json|html|svg|png|docx|xlsx|pptx|word|excel|powerpoint';
+const FILE_NOUN = 'informe|reporte|documento|archivo|grafico|diagrama|report|document|file|chart|diagram';
+
+/** Requested formats come from the user's words, never the model's tool arguments. */
+export function requestedLogiArtifactFormats(message) {
+  const value = artifactRequestText(message);
+  const leading = new RegExp(`\\b(?:en|como|as|in|to|formato|format|${FILE_NOUN}|solo|only|quiero|dame|necesito|want|need|crea\\w*|genera\\w*|haz\\w*|export\\w*|descarga\\w*|create|generate|download)\\s+(?:(?:el|la|the|un|una|an?|formato|format)\\s+)*\\.?(${FORMAT_NAME})\\b`, 'g');
+  const trailing = new RegExp(`\\b(${FORMAT_NAME})\\s+(?:${FILE_NOUN})\\b`, 'g');
+  const following = new RegExp(`^\\s*(?:,\\s*(?:(?:y|and|e)\\s+)?|(?:y|and|e)\\s+)(${FORMAT_NAME})\\b`);
+  const selected = new Set();
+  for (const match of [...value.matchAll(leading), ...value.matchAll(trailing)]) {
+    if (/\b(?:desde|from|using|a partir de)\s+(?:(?:el|la|the|un|una|an?)\s+)?$/.test(value.slice(0, match.index))) continue;
+    selected.add(FORMAT_ALIASES[match[1]] || match[1]);
+    let tail = value.slice(match.index + match[0].length);
+    for (let next; (next = following.exec(tail)); tail = tail.slice(next[0].length)) {
+      selected.add(FORMAT_ALIASES[next[1]] || next[1]);
+    }
+  }
+  return [...selected];
+}
+
+export function logiArtifactFormats(artifact, message) {
+  const requested = requestedLogiArtifactFormats(message);
+  if (artifact.kind === 'document') {
+    const formats = ['pdf', 'md', 'txt'];
+    if (artifact.columns.length) formats.push('csv', 'json');
+    return requested.length ? requested.filter((format) => [...formats, 'html', 'json'].includes(format)) : formats;
+  }
+  const formats = ['svg', 'png', 'csv', 'json'];
+  return requested.length ? requested.filter((format) => [...formats, 'pdf'].includes(format)) : formats;
+}
+
 /** A tool call alone is not permission to generate a result. */
 export function isLogiArtifactRequested(message, kind) {
   if (!message || message.surfaceActionId || message.quickActionId || message.inputKind === 'contextual_action') return false;
-  const value = String(message.displayText || message.content || '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const value = artifactRequestText(message);
   if (/^(?:[¿¡]\s*)?(?:como\s+(?:puedo|podria|se)|how\s+(?:do|can|could)\s+i|how\s+to)\b/.test(value.trim())) return false;
   if (/\b(?:no|nunca|never|don't|do not)\b.{0,30}\b(?:gener\w*|cre\w*|prepar\w*|export\w*|descarg\w*|dibuj\w*|muestr\w*|grafiqu\w*|download|create|make|generate|draw|show|plot)\b/.test(value)) return false;
   if (!/\b(?:haz|hazme|crea\w*|gener\w*|prepar\w*|redact\w*|escrib\w*|muestr\w*|dibuj\w*|grafica|export\w*|descarg\w*|quiero|necesito|dame|create|make|generate|prepare|draft|write|show|draw|plot|export|download|need|want)\b/.test(value)) return false;
   if (kind === 'diagram') return /\b(?:diagrama|diagram|mapa|map|esquema|graph)\b/.test(value);
   if (kind === 'chart') return /\b(?:grafico|grafica|chart|graph|visualizacion|visualization)\b/.test(value);
-  return /\b(?:documento|informe|reporte|report|document|pdf|txt|markdown|csv|json|descargable|downloadable|archivo|file)\b/.test(value);
+  if (/\b(?:documento|informe|reporte|report|document|archivo|file)\b/.test(value)) return true;
+  if (/\b(?:grafico|grafica|chart|diagrama|diagram|visualizacion|visualization)\b/.test(value)) return false;
+  return requestedLogiArtifactFormats(message).length > 0 || /\b(?:pdf|txt|markdown|csv|json|descargable|downloadable)\b/.test(value);
 }
 
 /** Convert a complete document written by a model that answered in Markdown. */
@@ -177,7 +217,7 @@ export function buildLogiArtifactTools() {
     parameters: { type: 'object', properties: {
       kind: { type: 'string', enum: ['document', 'chart', 'diagram'] },
       title: { type: 'string' }, description: { type: 'string' },
-      body: { type: 'string', description: 'Document text in the user language; required for a document.' },
+      body: { type: 'string', description: 'Complete document in the user language. Use Markdown headings, lists and tables as appropriate. Do not repeat the title in the body.' },
       columns: { type: 'array', items: { type: 'string' } },
       rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
       unit: { type: 'string' },

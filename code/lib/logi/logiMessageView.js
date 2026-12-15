@@ -8,6 +8,7 @@
 import { escapeHtml } from '../../../shared/htmlEscape.js';
 import { LOGI_AVATAR_SVG, QUICK_ACTION_META, QUICK_ACTIONS_ICON_SVG } from './logiIcons.js';
 import { visibleLogiUserMessage } from '../../../shared/logi/logiVisibleMessage.js';
+import { normalizeLogiImages } from '../../../shared/logi/logiImages.js';
 import {
   formatLineRefBadgeLabel,
   formatQuoteBadgeLabel,
@@ -73,11 +74,19 @@ export function buildToolsUnsupportedNoticeHtml(deps) {
 }
 
 /**
- * User bubble: quick-action pill, attachment badges, or plain text.
- * @param {{ role?: string, content?: string, quickActionId?: string, lineRef?: unknown, quoteRef?: unknown, summaryRef?: unknown, displayText?: string }} message
+ * User bubble: quick-action pill, attachment badges, images, or plain text.
+ * @param {{ role?: string, content?: string, quickActionId?: string, lineRef?: unknown, quoteRef?: unknown, summaryRef?: unknown, displayText?: string, images?: string[] }} message
  * @param {MessageViewDeps} deps
  */
 export function buildUserMessageHtml(message, deps) {
+  if (message.inputKind === 'workflow_start') {
+    return `<div class="logi-advisor-msg logi-advisor-msg--user logi-advisor-msg--quick-action logi-advisor-msg--workflow-start">
+      <div class="logi-advisor-msg-body logi-advisor-msg-body--quick-action logi-advisor-contextual-turn">
+        <span class="logi-advisor-contextual-icon" aria-hidden="true">${QUICK_ACTIONS_ICON_SVG}</span>
+        <span class="logi-advisor-contextual-copy"><span class="logi-advisor-contextual-prefix">Workflow</span><strong>${escapeHtml(message.content || '')}</strong></span>
+      </div>
+    </div>`;
+  }
   if (message.surfaceActionId || (message.inputKind === 'contextual_action' && message.displayText)) {
     const label = visibleLogiUserMessage(message, deps.t('apexLogViewer.logi.quickActionRan'));
     return `<div class="logi-advisor-msg logi-advisor-msg--user logi-advisor-msg--quick-action">
@@ -109,6 +118,7 @@ export function buildUserMessageHtml(message, deps) {
   const lineRef = normalizeLineRef(message.lineRef);
   const quoteRef = normalizeQuoteRef(message.quoteRef);
   const summaryRef = normalizeSummaryRef(message.summaryRef);
+  const images = buildImagePreviewsHtml(message.images, deps);
   if (lineRef || quoteRef || summaryRef) {
     const note = String(message.displayText || '').trim();
     const badges = [];
@@ -127,7 +137,8 @@ export function buildUserMessageHtml(message, deps) {
         `<span class="logi-advisor-line-badge logi-advisor-line-badge--msg logi-advisor-quote-badge">${escapeHtml(formatQuoteBadgeLabel(quoteRef.content))}</span>`
       );
     }
-    return `<div class="logi-advisor-msg logi-advisor-msg--user logi-advisor-msg--line-ref">
+    return `<div class="logi-advisor-msg logi-advisor-msg--user logi-advisor-msg--line-ref${images ? ' logi-advisor-msg--images' : ''}">
+      ${images}
       <div class="logi-advisor-msg-body logi-advisor-msg-body--line-ref">
         ${badges.join('')}
         ${note ? `<span class="logi-advisor-line-note">${escapeHtml(note)}</span>` : ''}
@@ -135,7 +146,30 @@ export function buildUserMessageHtml(message, deps) {
     </div>`;
   }
 
-  return `<div class="logi-advisor-msg logi-advisor-msg--user"><div class="logi-advisor-msg-body">${escapeHtml(visibleLogiUserMessage(message, deps.t('apexLogViewer.logi.quickActionRan')))}</div></div>`;
+  const text = visibleLogiUserMessage(message, deps.t('apexLogViewer.logi.quickActionRan'));
+  return `<div class="logi-advisor-msg logi-advisor-msg--user${images ? ' logi-advisor-msg--images' : ''}">
+    ${images}
+    ${text || !images ? `<div class="logi-advisor-msg-body">${escapeHtml(text)}</div>` : ''}
+  </div>`;
+}
+
+export function buildImagePreviewsHtml(images, deps, removable = false) {
+  const urls = normalizeLogiImages(images);
+  if (!urls.length) return '';
+  return `<div class="logi-advisor-image-strip ph-no-capture">
+    ${urls.map((url, index) => {
+      const alt = escapeHtml(deps.t('logi.ui.images.item', { number: index + 1 }));
+      const remove = escapeHtml(deps.t('logi.ui.images.remove', { number: index + 1 }));
+      return `<div class="logi-advisor-image-tile">
+        <img src="${url}" alt="${alt}" decoding="async">
+        ${removable ? `<button type="button" class="logi-advisor-image-remove" data-logi-remove-image="${index}" aria-label="${remove}" title="${remove}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="M7 7l10 10M17 7L7 17"/>
+          </svg>
+        </button>` : ''}
+      </div>`;
+    }).join('')}
+  </div>`;
 }
 
 /**
@@ -191,15 +225,15 @@ export function buildEmptySuggestHtml(chips, title) {
 
 /**
  * Assistant bubble.
- * @param {{ bodyHtml: string, toolTrace?: string, actionsHtml?: string, followUpsHtml?: string }} parts
+ * @param {{ bodyHtml: string, filesHtml?: string, toolTrace?: string, actionsHtml?: string, followUpsHtml?: string }} parts
  * @param {MessageViewDeps} deps
  */
-export function buildAssistantMessageHtml({ bodyHtml, toolTrace = '', actionsHtml = '', followUpsHtml = '' }, deps) {
+export function buildAssistantMessageHtml({ bodyHtml, filesHtml = '', toolTrace = '', actionsHtml = '', followUpsHtml = '' }, deps) {
   return `${toolTrace}<div class="logi-advisor-msg logi-advisor-msg--assistant">
           <span class="logi-advisor-msg-avatar">${LOGI_AVATAR_SVG}</span>
           <div class="logi-advisor-msg-wrap">
             <span class="logi-advisor-msg-name">${escapeHtml(personaName(deps))}</span>
-            <div class="logi-advisor-msg-body logi-advisor-msg-body--md">${bodyHtml}</div>
+            <div class="logi-advisor-msg-body logi-advisor-msg-body--md">${bodyHtml}${filesHtml ? `<div class="logi-advisor-attached-files">${filesHtml}</div>` : ''}</div>
             ${actionsHtml}
             ${followUpsHtml}
           </div>

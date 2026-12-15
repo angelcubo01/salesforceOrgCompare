@@ -25,6 +25,8 @@ import {
 } from '../../shared/logi/logiSurfaces.js';
 import { isLogiAvailable, isLogiEntryVisible, isLogiSurfaceAvailable, onLogiGateChange } from '../../shared/logi/logiGate.js';
 import { pickActiveSurface } from './logiSurfaceLogic.js';
+import { logiOrgScope } from '../../shared/logi/logiTranscript.js';
+import { showToast } from './toast.js';
 import {
   buildLogiChatContext
 } from './logiSurfaceRuntime.js';
@@ -33,6 +35,7 @@ import { registerWave2Surfaces } from './logiSurfaces/wave2.js';
 import { registerWave3Surfaces } from './logiSurfaces/wave3.js';
 import { MARKETING_CAPABILITIES, MARKETING_STEPS } from '../workbench/landingContentRegistry.js';
 import { TOOL_I18N } from './appModeNav.js';
+import { flowAnalyzerSurface } from './logiSurfaces/flowAnalyzer.js';
 
 const HOME_SURFACE_ID = 'logi.home';
 const HOME_SURFACE = {
@@ -88,9 +91,14 @@ function resolveActiveSurface() {
     || getLogiSurface(HOME_SURFACE_ID);
 }
 
+function workbenchLogiContext(surface) {
+  const context = buildLogiChatContext(surface, '', surface.id === HOME_SURFACE_ID ? surface.getContext() : {});
+  return { ...context, workbenchScope: logiOrgScope(context.getScopeOrgIds()) };
+}
+
 /* ----------------------------------------------------------- per-tool entry */
 
-/** Tracks the active registered surface. Per-tool Logi buttons were intentionally retired. */
+/** Tracks the active surface for the shared Logi chat. */
 async function mountActiveSurface() {
   const token = ++renderToken;
   const surface = resolveActiveSurface();
@@ -99,34 +107,38 @@ async function mountActiveSurface() {
   if (token !== renderToken) return; // a newer navigation superseded this one
   activeSurfaceId = available ? surface.id : '';
   const openModal = document.querySelector('.logi-advisor-modal:not([hidden])');
-  if (openModal?._logiNavigatingForOperation) return;
+  if (openModal?._logiNavigatingForOperation || !openModal?._ctx?.workbenchScope) return;
   const currentOrg = String(surface.getOrgId?.() || '');
   const modalOrg = String(openModal?._ctx?.payload?.orgId || '');
   const modalSurfaceId = openModal?._ctx?.surface?.id;
-  if (openModal && (modalSurfaceId !== surface.id || currentOrg !== modalOrg)) {
+  const context = workbenchLogiContext(surface);
+  if (modalSurfaceId !== surface.id || currentOrg !== modalOrg || openModal._ctx.workbenchScope !== context.workbenchScope) {
     const { updateLogiAdvisorContext } = await import('../lib/logi/logiAdvisorModal.js');
     if (token !== renderToken) return;
-    await updateLogiAdvisorContext(buildLogiChatContext(surface, '', surface.id === HOME_SURFACE_ID ? surface.getContext() : {}));
+    await updateLogiAdvisorContext(context);
   }
 }
 
 /* ------------------------------------------------------- global (header) entry */
 
 /** Opens the generic chat for the active surface (Ctrl+Shift+L and the header button). */
-async function openGlobalChat() {
+async function openGlobalChat(options) {
   if (!(await isLogiAvailable())) return;
   const surface = resolveActiveSurface();
-  if (surface && !(await isLogiSurfaceAvailable(surface.id))) return;
+  if (surface && !(await isLogiSurfaceAvailable(surface.id))) {
+    showToast(t('logi.error.surfaceDisabled'), 'info');
+    return;
+  }
   const { openLogiAdvisor } = await import('../lib/logi/logiAdvisorModal.js');
   if (!surface) {
     await openLogiAdvisor({
       getParsed: () => ({}), getRawContent: () => '', getComparisonContext: () => ({}),
-      payload: { logId: 'surface:logi.app', title: 'Logi' }
+      payload: { logId: 'surface:logi.app', surfaceId: 'logi.app', title: 'Logi' }
     });
     return;
   }
   if (resolveActiveSurface()?.id === surface.id) {
-    await openLogiAdvisor(buildLogiChatContext(surface, surface.actionIds[0], {}));
+    await openLogiAdvisor(workbenchLogiContext(surface), options);
   }
 }
 
@@ -217,6 +229,7 @@ export async function setupLogiSurfaceEntrypoints({ handoffToken = '' } = {}) {
   for (const register of [registerWave1Surfaces, registerWave2Surfaces, registerWave3Surfaces]) {
     try { register({ registerLogiSurface: registerWorkbenchSurface }); } catch (error) { console.warn('[logi] surface registration failed', error); }
   }
+  registerWorkbenchSurface(flowAnalyzerSurface);
   registerLogiSurface(HOME_SURFACE);
   if (handoffToken) {
     const { takeLogiOperationHandoff } = await import('../lib/logi/logiOperationHandoff.js');
@@ -228,7 +241,7 @@ export async function setupLogiSurfaceEntrypoints({ handoffToken = '' } = {}) {
     const surface = resolveActiveSurface();
     if (handoff && surface?.id === handoff.surfaceId && activeToolId() === handoff.toolId &&
         String(surface.getOrgId?.() || '') === handoff.orgId) {
-      await openGlobalChat();
+      await openGlobalChat({ resumeSessionKey: handoff.sessionKey });
       const { resumeLogiOperationHandoff } = await import('../lib/logi/logiAdvisorModal.js');
       await resumeLogiOperationHandoff(handoff);
     }

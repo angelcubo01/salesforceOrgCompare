@@ -21,6 +21,7 @@ export const state = {
   updateDiffNavButtons: null,
   lastLeftContent: '',
   lastRightContent: '',
+  renderedComparison: null,
   diffDecorationsOriginal: [],
   diffDecorationsModified: [],
   bundleCollapsed: {},

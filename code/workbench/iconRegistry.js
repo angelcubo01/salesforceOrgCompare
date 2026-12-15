@@ -32,6 +32,7 @@ export const TOOL_ICONS = Object.freeze({
   PermissionAccess: 'shield-cog',
   DebugLogBrowser: 'file-search',
   EventMonitor: 'activity',
+  FlowAnalyzer: 'hierarchy-3',
   FieldDependency: 'list-tree',
   DependencyExplorer: 'hierarchy-3',
   CustomSettingsCompare: 'settings',

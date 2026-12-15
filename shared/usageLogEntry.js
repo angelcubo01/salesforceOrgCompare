@@ -24,6 +24,11 @@ const USAGE_LOG_ALLOWED_KEYS = new Set([
   'reason',
   'error',
   'errorMessage',
+  'retrieveFailureSide',
+  'leftRetrieveCode',
+  'rightRetrieveCode',
+  'leftRetrieveDurationMs',
+  'rightRetrieveDurationMs',
   'leftFilesCount',
   'rightFilesCount',
   'leftChars',
@@ -36,6 +41,8 @@ const USAGE_LOG_ALLOWED_KEYS = new Set([
 ]);
 
 const USAGE_LOG_NUMBER_KEYS = new Set([
+  'leftRetrieveDurationMs',
+  'rightRetrieveDurationMs',
   'leftFilesCount',
   'rightFilesCount',
   'leftChars',
@@ -50,6 +57,9 @@ const USAGE_LOG_NUMBER_KEYS = new Set([
 const USAGE_LOG_BOOLEAN_KEYS = new Set(['ok', 'success', 'viaRetrieveZip', 'leftIsSandbox', 'rightIsSandbox']);
 
 const USAGE_LOG_STRING_KEYS = new Set([
+  'retrieveFailureSide',
+  'leftRetrieveCode',
+  'rightRetrieveCode',
   'kind',
   'artifactType',
   'phase',

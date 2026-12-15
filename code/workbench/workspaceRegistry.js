@@ -28,7 +28,7 @@ export const WORKBENCH_CATEGORIES = Object.freeze([
     id: 'analysis', labelKey: 'workbench.category.analysis', icon: CATEGORY_ICONS.analysis,
     workspaceIds: Object.freeze([
       'field-dependency', 'dependencies', 'security-access', 'data-compare',
-      'object-describe'
+      'object-describe', 'flow-analyzer'
     ])
   },
   {
@@ -225,6 +225,12 @@ export const WORKBENCH_WORKSPACES = Object.freeze([
     tabs: [tab('main', 'workbench.tab.events', 'EventMonitor', 'development', 'eventMonitorPanel', 'single', 'read', [WORKBENCH_HEADER_ACTIONS.eventLoadChannels])]
   }),
   workspace({
+    id: 'flow-analyzer', categoryId: 'analysis', labelKey: 'flowAnalyzer.title',
+    descriptionKey: 'flowAnalyzer.description', icon: 'hierarchy-3',
+    aliases: ['flow analyzer', 'flow'], keywords: ['salesforce', 'flow', 'analysis', 'compare', 'analizar', 'comparar'],
+    tabs: [tab('main', 'flowAnalyzer.title', 'FlowAnalyzer', 'analysis', 'flowAnalyzerPanel', 'dual', 'read')]
+  }),
+  workspace({
     id: 'field-dependency', categoryId: 'analysis', labelKey: 'workbench.workspace.fieldDependency',
     descriptionKey: 'workbench.workspace.fieldDependencyDescription', icon: 'list-tree',
     aliases: ['picklist'], keywords: ['fields', 'dependent picklist'],
@@ -334,6 +340,7 @@ export const LEGACY_TOOL_ROUTES = Object.freeze({
   PermissionAccess: { workspaceId: 'permission-access', tabId: 'main' },
   DebugLogBrowser: { workspaceId: 'diagnostics', tabId: 'main' },
   EventMonitor: { workspaceId: 'event-monitor', tabId: 'main' },
+  FlowAnalyzer: { workspaceId: 'flow-analyzer', tabId: 'main' },
   FieldDependency: { workspaceId: 'field-dependency', tabId: 'main' },
   DependencyExplorer: { workspaceId: 'dependencies', tabId: 'main' },
   CustomSettingsCompare: { workspaceId: 'data-compare', tabId: 'custom-settings' },

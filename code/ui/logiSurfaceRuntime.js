@@ -10,6 +10,7 @@
  */
 import { bg } from '../core/bridge.js';
 import { isLogiAccessAllowed } from '../lib/logi/logiAccessSettings.js';
+import { readLogiRecordAccess, setLogiRecordGrant } from '../lib/logi/logiRecordAccess.js';
 import { t } from '../../shared/i18n.js';
 import { createIcon, LOGI_ICON } from '../workbench/iconRegistry.js';
 import { getLogiPrompt } from '../../shared/logi/logiPromptRegistry.js';
@@ -20,13 +21,9 @@ import { renderLogiError, renderLogiInsight, renderLogiLoading } from './logiIns
 import {
   buildChatSessionPayload,
   buildSendPreview,
-  createRecordDataConsent,
-  isNoContextError,
-  needsRecordDataConfirmation
+  isNoContextError
 } from './logiSurfaceLogic.js';
 
-/** Per-page, in-memory only: consent never survives a reload and never crosses orgs. */
-const consent = createRecordDataConsent();
 /** @type {Map<string, AbortController>} */
 const inflight = new Map();
 let openMenuClose = /** @type {null | (() => void)} */ (null);
@@ -77,20 +74,19 @@ export function buildLogiChatContext(surface, actionId, context) {
   const getScopeOrgIds = () => surfaceScope(surface);
   const prompt = getLogiPrompt(surface.id, actionId);
   const dataClass = prompt?.dataClass || surface.dataClass || 'metadata';
-  const confirmed = dataClass === 'record-data' && consent.has(surface.id, orgId);
-  const safe = budgetLogiContext(context, { dataClass, confirmedRecordData: confirmed }).context;
+  const safe = budgetLogiContext(context, { dataClass }).context;
   return {
     getParsed: () => ({}),
     getRawContent: () => '',
     getComparisonContext: () => ({ surface: { id: surface.id, actionId }, context: safe }),
     getScopeOrgIds,
-    getLiveSurfaceContext: async (sessionKey, requestedActionId) => {
+    getLiveSurfaceContext: async (sessionKey, requestedActionId, authorizeRecordSample) => {
       const currentActionId = requestedActionId || actionId || surface.actionIds[0];
       const active = { id: surface.id, toolId: surface.toolId, actionId: currentActionId };
       if (!currentActionId) return { surface: active, context: {} };
       const read = async (id) => {
-        const { context: live, meta } = await readSurfaceContextForChat(surface, id, { sessionKey });
-        return { surface: { ...active, actionId: id }, context: live, contextMeta: meta };
+        const { context: live, meta, recordShare } = await readSurfaceContextForChat(surface, id, { sessionKey, authorizeRecordSample });
+        return { surface: { ...active, actionId: id }, context: live, contextMeta: meta, recordShare };
       };
       try {
         // A generic query chat should see the result already on screen before
@@ -128,37 +124,36 @@ export async function readSurfaceContextForChat(surface, actionId, opts = {}) {
     throw new Error('LOGI_ACTION_UNKNOWN');
   }
   const activeScope = logiOrgScope(surfaceScope(surface));
-  const scope = opts.scopeOrgId ? logiOrgScope([opts.scopeOrgId]) : activeScope;
+  const orgIds = opts.scopeOrgId ? [opts.scopeOrgId] : surfaceScope(surface);
   const raw = await surface.getContext({ actionId, ...(opts.scopeOrgId ? { scopeOrgId: opts.scopeOrgId } : {}) });
   if (activeScope !== logiOrgScope(surfaceScope(surface))) throw new Error('LOGI_CONTEXT_CHANGED');
-  const consentSession = String(opts.sessionKey || 'page');
-  if (prompt.dataClass === 'record-data' && opts.requestRecordData === true) {
-    consent.grant(surface.id, scope, consentSession);
-  }
-  const confirmed = prompt.dataClass === 'record-data' && consent.has(surface.id, scope, consentSession);
-  const budgeted = budgetLogiContext(raw, {
-    dataClass: prompt.dataClass,
-    confirmedRecordData: confirmed
+  const { context, truncated, droppedRecordData, recordShare } = await prepareLogiRecordContext(raw, {
+    ...opts, orgIds, surfaceId: surface.id, dataClass: prompt.dataClass
   });
+  if (activeScope !== logiOrgScope(surfaceScope(surface))) throw new Error('LOGI_CONTEXT_CHANGED');
   return {
-    context: budgeted.context,
-    meta: {
-      dataClass: prompt.dataClass,
-      confirmedRecordData: confirmed,
-      truncated: budgeted.truncated,
-      droppedRecordData: budgeted.droppedRecordData
-    }
+    context, recordShare,
+    meta: { dataClass: prompt.dataClass, confirmedRecordData: Boolean(recordShare), truncated, droppedRecordData }
   };
 }
 
+export async function prepareLogiRecordContext(raw, { dataClass = 'metadata', sessionKey, surfaceId, orgIds, authorizeRecordSample } = {}) {
+  const budgeted = budgetLogiContext(raw, {
+    dataClass
+  });
+  if (dataClass !== 'record-data' || !budgeted.droppedRecordData) return budgeted;
+  const scope = { sessionKey, surfaceId, orgIds };
+  const access = await readLogiRecordAccess(scope);
+  if (!access.allowed) return budgeted;
+  const preview = budgetLogiContext(raw, { dataClass, confirmedRecordData: true });
+  const recordShare = access.grant || (authorizeRecordSample && await authorizeRecordSample({ scope, access, preview }));
+  return recordShare ? { ...preview, recordShare } : budgeted;
+}
+
 /** Chat operation results use the same masking and row limits as contextual inspection. */
-export function prepareLogiOperationEvidence(surface, raw, { sessionKey, dataClass = 'metadata' } = {}) {
-  const confirmed = dataClass === 'record-data';
-  if (confirmed) {
-    consent.grant(surface.id, logiOrgScope(surfaceScope(surface)), sessionKey);
-  }
-  const result = budgetLogiContext(raw, { dataClass, confirmedRecordData: confirmed });
-  return { evidence: result.context, truncated: result.truncated, dataOmitted: result.droppedRecordData };
+export async function prepareLogiOperationEvidence(surface, raw, opts = {}) {
+  const result = await prepareLogiRecordContext(raw, { ...opts, surfaceId: surface.id, orgIds: opts.orgIds || surfaceScope(surface) });
+  return { evidence: result.context, truncated: result.truncated, dataOmitted: result.droppedRecordData, recordShare: result.recordShare };
 }
 
 /**
@@ -264,6 +259,8 @@ export async function runSurfaceAction(surface, actionId, resultHost) {
   inflight.set(surface.id, controller);
   const requestId = `logi-${surface.id}-${Date.now().toString(36)}`;
   const orgId = orgIdFor(surface);
+  const recordScope = { sessionKey: requestId, surfaceId: surface.id, orgIds: surfaceScope(surface) };
+  const orgScope = logiOrgScope(recordScope.orgIds);
 
   /** @type {object} */
   let context;
@@ -284,21 +281,23 @@ export async function runSurfaceAction(surface, actionId, resultHost) {
   }
 
   // Transparency + consent (record data) before anything leaves the page.
-  let confirmedRecordData = consent.has(surface.id, orgId);
-  const needsConsent = needsRecordDataConfirmation(prompt, confirmedRecordData);
+  const access = prompt.dataClass === 'record-data' ? await readLogiRecordAccess(recordScope) : null;
+  const needsConsent = Boolean(access?.allowed);
   const preview = (withRows) => buildSendPreview(context, {
     dataClass: prompt.dataClass,
-    confirmedRecordData: withRows || confirmedRecordData
+    confirmedRecordData: withRows
   });
   const choice = await showDisclosure(resultHost, { surface, prompt, preview, needsConsent });
   if (controller.signal.aborted) return;
   if (!choice.send) { resultHost.replaceChildren(); inflight.delete(surface.id); return; }
-  if (prompt.dataClass === 'record-data' && choice.confirmedRecordData) {
-    consent.grant(surface.id, orgId);
-    confirmedRecordData = true;
-  }
+  const recordShare = choice.confirmedRecordData && access?.allowed
+    ? await setLogiRecordGrant(recordScope, access.key, true) : null;
 
   const run = async () => {
+    if (orgScope !== logiOrgScope(surfaceScope(surface))) {
+      renderLogiError(resultHost, { message: t('logi.framework.chat.contextChanged') });
+      return;
+    }
     renderLogiLoading(resultHost, {
       onCancel: () => { controller.abort(); void bg({ type: 'aiAdvisor:cancel', requestId }); resultHost.replaceChildren(); }
     });
@@ -307,7 +306,7 @@ export async function runSurfaceAction(surface, actionId, resultHost) {
       surfaceId: surface.id,
       actionId,
       context,
-      confirmedRecordData: prompt.dataClass === 'record-data' && confirmedRecordData,
+      recordShare,
       orgId: orgId || undefined,
       requestId
     });
@@ -319,7 +318,7 @@ export async function runSurfaceAction(surface, actionId, resultHost) {
     }
     const sentPreview = buildSendPreview(context, {
       dataClass: prompt.dataClass,
-      confirmedRecordData: confirmedRecordData && prompt.dataClass === 'record-data'
+      confirmedRecordData: Boolean(recordShare)
     });
     renderLogiInsight(resultHost, {
       result: response.result,

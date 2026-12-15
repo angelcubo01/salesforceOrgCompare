@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { marked } from 'marked';
-import { buildLogiArtifactTools, chartHasEvidence, diagramHasEvidence, isLogiArtifactRequested, logiArtifactCsv, logiArtifactFilename, normalizeLogiArtifact, readLogiDocumentReply } from '../shared/logi/logiArtifacts.js';
-import { documentBody, renderLogiArtifact } from '../code/lib/logi/logiArtifactsUi.js';
+import { jsPDF } from 'jspdf';
+import { inflateSync } from 'node:zlib';
+import { buildLogiArtifactTools, chartHasEvidence, diagramHasEvidence, isLogiArtifactRequested, logiArtifactCsv, logiArtifactFilename, logiArtifactFormats, normalizeLogiArtifact, readLogiDocumentReply, requestedLogiArtifactFormats } from '../shared/logi/logiArtifacts.js';
+import { documentBody, prepareLogiArtifact, renderLogiArtifact } from '../code/lib/logi/logiArtifactsUi.js';
+import { createLogiArtifactPdf } from '../code/lib/logi/logiArtifactPdf.js';
 import { sanitizeLogiTelemetryProps } from '../shared/logi/logiTelemetrySanitize.js';
 
 const chart = { kind: 'chart', title: 'Errors', unit: 'errors', points: [{ label: 'Apex', value: 3 }, { label: 'Flow', value: 2 }] };
@@ -26,6 +29,22 @@ describe('Logi result contracts', () => {
     expect(readLogiDocumentReply('¿Sobre qué entorno preparo el documento?')).toBeNull();
     expect(readLogiDocumentReply('# Reporte de errores')).toBeNull();
   });
+
+  it('offers only the requested format and ignores formats mentioned as input sources', () => {
+    const artifact = normalizeLogiArtifact({ kind: 'document', title: 'Result', body: 'Details' });
+    const request = { content: 'Genera un informe en formato PDF a partir de un CSV' };
+    expect(requestedLogiArtifactFormats({ content: 'Export this as a PDF and TXT' })).toEqual(['pdf', 'txt']);
+    expect(requestedLogiArtifactFormats(request)).toEqual(['pdf']);
+    expect(requestedLogiArtifactFormats({ content: 'Genera un informe a partir de datos CSV en PDF' })).toEqual(['pdf']);
+    expect(logiArtifactFormats(artifact, { content: 'Quiero un informe PDF' })).toEqual(['pdf']);
+    expect(logiArtifactFormats(artifact, { content: 'Crea el informe en Word' })).toEqual([]);
+    const markup = renderLogiArtifact(artifact, 0, t, request);
+    expect(markup).toContain('logi-Result.pdf');
+    expect(markup).toContain('data-logi-artifact-open="pdf"');
+    expect(markup).toContain('data-logi-artifact-download="pdf"');
+    expect(markup).not.toContain('data-logi-artifact-format');
+    expect(markup).not.toContain('<details');
+  });
   it('validates bounded document and chart schemas', () => {
     expect(normalizeLogiArtifact({ kind: 'document', title: 'Report', body: 'Details', columns: ['Name'], rows: [['Test']] })).toMatchObject({ kind: 'document' });
     expect(normalizeLogiArtifact({ kind: 'document', title: 'Report', body: 'x'.repeat(60001) })).toBeNull();
@@ -45,7 +64,7 @@ describe('Logi result contracts', () => {
     expect(diagramHasEvidence(diagram, ['Invoice -> Account'])).toBe(false);
     expect(diagramHasEvidence(diagram, [{ items: ['Account', 'Invoice'] }])).toBe(false);
     expect(normalizeLogiArtifact({ ...diagram, edges: [{ from: 'a', to: 'unknown' }] })).toBeNull();
-    expect(renderLogiArtifact(diagram, 0, t)).toContain('logi-artifact-diagram');
+    expect(renderLogiArtifact(diagram, 0, t)).toContain('logi-Dependencies.svg');
   });
   it('requires chart label/value pairs from the same source item or line', () => {
     expect(chartHasEvidence(chart, [{ rows: [['Apex', 3], ['Flow', 2]] }])).toBe(true);
@@ -57,13 +76,36 @@ describe('Logi result contracts', () => {
     const markup = renderLogiArtifact({ kind: 'document', title: '<img src=x>', body: '<script>alert(1)</script>' }, 0, t);
     expect(markup).not.toContain('<img');
     expect(markup).not.toContain('<script>');
-    expect(markup).toContain('&lt;script&gt;');
+    expect(markup).not.toContain('alert(1)');
     const graph = renderLogiArtifact({ ...chart, points: [{ label: '<svg onload=alert(1)>', value: 1 }] }, 0, t);
     expect(graph).not.toContain('<svg onload');
     const body = documentBody({ body: '![tracker](https://example.com/pixel) <img src=x>', columns: ['![x](https://example.com/a)'], rows: [['<script>x</script>']] }, true);
     expect(body).not.toContain('![');
     expect(body).not.toContain('<img');
     expect(body).not.toContain('<script>');
+  });
+  it('renders Markdown structure into a styled PDF without the export note', async () => {
+    const artifact = normalizeLogiArtifact({
+      kind: 'document', title: 'Comparación',
+      body: '## Resumen\n\n- **Cambios** revisados\n\n| Nivel | Impacto |\n| --- | --- |\n| Alto | Pruebas |'
+    });
+    const pdf = Buffer.from(await createLogiArtifactPdf(jsPDF, artifact).arrayBuffer());
+    const source = pdf.toString('latin1');
+    const operations = [...source.matchAll(/\bstream\r?\n/g)].map((match) => {
+      const start = match.index + match[0].length;
+      return inflateSync(pdf.subarray(start, source.indexOf('endstream', start))).toString('latin1');
+    }).join('\n');
+    expect(source).toContain('/Helvetica-Bold');
+    for (const text of ['Comparación', 'Resumen', 'Cambios', 'Nivel', 'Pruebas']) expect(operations).toContain(`(${text}) Tj`);
+    expect(operations).not.toMatch(/##|\*\*|Source:|Fuente:/);
+  });
+
+  it('uses the single table returned by a text-only model when the requested file is CSV', () => {
+    const request = { content: 'Exporta este informe a CSV en formato CSV' };
+    const artifact = normalizeLogiArtifact({ kind: 'document', title: 'Tests', body: '| Name | Value |\n| --- | --- |\n| **Apex** | 3 |' });
+    const prepared = prepareLogiArtifact(artifact, request);
+    expect(prepared).toMatchObject({ columns: ['Name', 'Value'], rows: [['Apex', '3']] });
+    expect(logiArtifactFormats(prepared, request)).toEqual(['csv']);
   });
   it('keeps literal pipes and backslashes inside their Markdown table cells', () => {
     const body = documentBody({ body: 'Details', columns: ['Name', 'Value'], rows: [['one\\|two', 'next']] }, true);

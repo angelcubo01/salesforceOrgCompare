@@ -44,7 +44,8 @@ describe('linkifyLogiLineRefs', () => {
   it('does not break existing tags or code blocks', () => {
     const md = renderLogiMarkdown('Error at L99\n\n```\nL100 inside code\n```');
     expect(md).toContain('data-line="99"');
-    expect(md).toContain('logi-md-pre-copy');
+    expect(md).toContain('logi-md-pre');
+    expect(md).not.toContain('data-logi-copy-code');
     expect(md).toContain('L100 inside code');
     expect(md.match(/data-line="100"/)).toBeNull();
   });

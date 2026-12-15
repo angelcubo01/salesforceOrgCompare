@@ -64,19 +64,28 @@ function date(day) {
   return new Date(2026, 11, day, 12);
 }
 
-async function openLogi(context, extensionId, day, { controlTimers = false } = {}) {
+async function openLogi(context, extensionId, day, { controlTimers = false, interruptTour = false } = {}) {
   const page = await context.newPage();
   if (controlTimers) await page.clock.install({ time: date(day) });
   else await page.clock.setFixedTime(date(day));
   await page.goto(`chrome-extension://${extensionId}/code/code.html`);
   await waitForCodeBoot(page);
+  if (interruptTour) {
+    await page.evaluate(async () => {
+      const { navigateToModeAndTool } = await import('./ui/appModeNav.js');
+      const { startDriverToolOnboarding } = await import('./ui/driverOnboarding.js');
+      await navigateToModeAndTool('development', 'AnonymousApex', { userInitiated: true });
+      await startDriverToolOnboarding('AnonymousApex');
+    });
+    await expect(page.locator('body')).toHaveClass(/driver-active/);
+  }
   await page.evaluate(async () => {
     const original = chrome.runtime.sendMessage.bind(chrome.runtime);
     window.logiSurveyChatCalls = [];
     chrome.runtime.connect = () => { throw new Error('test fallback'); };
     chrome.runtime.sendMessage = async (message, ...rest) => {
       if (message?.type === 'aiAdvisor:getConfig') {
-        return { config: { enabled: true, operational: true, showButton: true, maxIterationsPerChat: 20 } };
+        return { ok: true, config: { enabled: true, operational: true, showButton: true, maxIterationsPerChat: 20 } };
       }
       if (message?.type === 'aiAdvisor:getSessionIteration') return { ok: true, iteration: 0 };
       if (message?.type === 'aiAdvisor:checkUsageLimits' || message?.type === 'telemetry:logiUsage') return { ok: true };
@@ -103,7 +112,7 @@ async function moveToDay(page, day) {
 }
 
 function logiCard(page) {
-  return page.locator('#logiAdvisorApproval .sfoc-feedback-panel--inline');
+  return page.locator('#logiAdvisorFeedback .sfoc-feedback-panel--inline');
 }
 
 async function trackSubmissions(page) {
@@ -125,7 +134,8 @@ test('opens at 30 in the shared slot, yields to Logi and sends the optional bloc
   await setLocalStorage(extensionWorker, {
     soc_language: 'es', sfoc_telemetry_install_id: spanishInstallId, [countKey]: 29
   });
-  const page = await openLogi(context, extensionId, 7);
+  const page = await openLogi(context, extensionId, 7, { interruptTour: true });
+  await expect(page.locator('body')).not.toHaveClass(/driver-active/);
   const feedback = logiCard(page);
   const composer = page.locator('#logiAdvisorInput');
   await composer.fill('Draft for Logi');
@@ -154,6 +164,9 @@ test('opens at 30 in the shared slot, yields to Logi and sends the optional bloc
   expect(cardBounds.y + cardBounds.height).toBeLessThan(inputBounds.y);
   const footerBounds = await feedback.locator('.sfoc-feedback-footer').boundingBox();
   expect(footerBounds.y + footerBounds.height).toBeLessThanOrEqual(cardBounds.y + cardBounds.height + 1);
+  const questions = feedback.locator('.sfoc-feedback-questions');
+  const hasInternalScroll = (element) => element.scrollHeight > element.clientHeight;
+  expect(await questions.evaluate(hasInternalScroll)).toBe(false);
 
   await trackSubmissions(page);
   await feedback.getByRole('radio', { name: '4', exact: true }).focus();
@@ -181,6 +194,7 @@ test('opens at 30 in the shared slot, yields to Logi and sends the optional bloc
   await feedback.getByRole('button', { name: 'Responder 8 preguntas más' }).click();
   await expect(feedback.getByRole('heading', { name: 'Preguntas opcionales' })).toBeFocused();
   await expect(feedback.locator('.sfoc-feedback-section:not([hidden]) .sfoc-feedback-question')).toHaveCount(8);
+  expect(await questions.evaluate(hasInternalScroll)).toBe(false);
   await feedback.getByRole('textbox', { name: 'Pregunta de Logi 11' }).fill('Probar Apex de principio a fin');
   await feedback.getByRole('button', { name: 'Enviar con lo respondido' }).click();
   await expect(feedback.getByRole('status')).toHaveText('Gracias por tu opinión.');

@@ -97,86 +97,67 @@
     </footer>
 
     <div id="popupWelcomeModal" class="popup-welcome-modal hidden" aria-hidden="true">
-      <div class="popup-welcome-backdrop" data-popup-welcome-backdrop="1"></div>
-      <div
-        class="popup-welcome-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="popupWelcomeTitle"
-      >
-        <div class="popup-welcome-top">
-          <div class="popup-welcome-lang">
-            <label for="popupLangSelect" class="popup-lang-label" data-i18n="popup.language">Idioma</label>
-            <select
-              id="popupLangSelect"
-              class="popup-lang-select"
-              data-i18n-aria-label="popup.language"
-            ></select>
+      <div class="popup-welcome-panel" role="dialog" aria-modal="true"
+        aria-labelledby="popupWelcomeTitle" aria-describedby="popupWelcomeSubtitle">
+        <header class="popup-welcome-top">
+          <div class="popup-welcome-brand">
+            <img class="popup-welcome-logo" src="../icons/icon-128.png" width="40" height="40" alt="" />
+            <span>Salesforce Org Compare</span>
           </div>
-          <button
-            type="button"
-            id="popupWelcomeCloseBtn"
-            class="popup-welcome-close"
-            data-i18n-title="popup.help.close"
-            data-i18n-aria-label="popup.help.close"
-          >
-            <span aria-hidden="true">×</span>
-          </button>
-        </div>
-        <header class="popup-welcome-head">
-          <img id="popupWelcomeLogo" class="popup-welcome-logo" width="32" height="32" alt="" />
-          <div class="popup-welcome-head-text">
-            <h2 id="popupWelcomeTitle" class="popup-welcome-title"></h2>
-            <p id="popupWelcomeSubtitle" class="popup-welcome-subtitle"></p>
+          <div class="popup-welcome-controls">
+            <label for="popupLangSelect" class="sr-only" data-i18n="popup.language"></label>
+            <select id="popupLangSelect" class="popup-lang-select"></select>
+            <button type="button" id="popupWelcomeCloseBtn" class="popup-welcome-close"
+              data-i18n-title="popup.help.close" data-i18n-aria-label="popup.help.close">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
           </div>
         </header>
-        <ol class="popup-welcome-steps">
-          <li class="popup-welcome-step">
-            <span class="popup-welcome-step-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-                <line x1="8" y1="21" x2="16" y2="21"></line>
-                <line x1="12" y1="17" x2="12" y2="21"></line>
+
+        <div class="popup-welcome-content">
+          <h2 id="popupWelcomeTitle" class="popup-welcome-title" tabindex="-1" data-i18n="popup.welcome.title"></h2>
+          <p id="popupWelcomeSubtitle" class="popup-welcome-subtitle" data-i18n="popup.welcome.subtitle"></p>
+          <ol class="popup-welcome-steps" role="list">
+            <li class="popup-welcome-step" data-welcome-step="login">
+              <span class="popup-welcome-step-number" aria-hidden="true">1</span>
+              <span data-i18n="popup.welcome.step1.title"></span>
+            </li>
+            <li class="popup-welcome-step" data-welcome-step="save">
+              <span class="popup-welcome-step-number" aria-hidden="true">2</span>
+              <span data-i18n="popup.welcome.step2.title"></span>
+            </li>
+            <li class="popup-welcome-step" data-welcome-step="saved">
+              <span class="popup-welcome-step-number" aria-hidden="true">3</span>
+              <span data-i18n="popup.welcome.step3.title"></span>
+            </li>
+          </ol>
+
+          <div class="popup-welcome-status" role="status" aria-atomic="true">
+            <span class="popup-welcome-status-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path class="popup-welcome-icon-login" d="M3 5h18v13H3zM8 21h8m-4-3v3M3 9h18" />
+                <path class="popup-welcome-icon-save" d="M12 5v14M5 12h14" />
+                <path class="popup-welcome-icon-saved" d="m5 12 4 4L19 6" />
               </svg>
             </span>
-            <div class="popup-welcome-step-body">
-              <strong id="popupWelcomeStep1Title" class="popup-welcome-step-title"></strong>
-              <p id="popupWelcomeStep1Text" class="popup-welcome-step-text"></p>
+            <div class="popup-welcome-status-copy">
+              <h3 id="popupWelcomeStatusTitle"></h3>
+              <p id="popupWelcomeStatusText"></p>
             </div>
-          </li>
-          <li class="popup-welcome-step">
-            <span class="popup-welcome-step-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="16"></line>
-                <line x1="8" y1="12" x2="16" y2="12"></line>
-              </svg>
-            </span>
-            <div class="popup-welcome-step-body">
-              <strong id="popupWelcomeStep2Title" class="popup-welcome-step-title"></strong>
-              <p id="popupWelcomeStep2Text" class="popup-welcome-step-text"></p>
-            </div>
-          </li>
-          <li class="popup-welcome-step">
-            <span class="popup-welcome-step-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="3" width="7" height="7"></rect>
-                <rect x="14" y="3" width="7" height="7"></rect>
-                <rect x="14" y="14" width="7" height="7"></rect>
-                <rect x="3" y="14" width="7" height="7"></rect>
-              </svg>
-            </span>
-            <div class="popup-welcome-step-body">
-              <strong id="popupWelcomeStep3Title" class="popup-welcome-step-title"></strong>
-              <p id="popupWelcomeStep3Text" class="popup-welcome-step-text"></p>
-            </div>
-          </li>
-        </ol>
-        <aside class="popup-welcome-warning popup-telemetry-notice popup-telemetry-notice--warn" role="note">
-          <p id="popupWelcomeWarningText" class="popup-welcome-warning-text popup-telemetry-notice-text"></p>
-        </aside>
+          </div>
+          <p id="popupWelcomeError" class="popup-welcome-error hidden" role="alert"></p>
+        </div>
+
         <footer class="popup-welcome-foot">
-          <button type="button" id="popupWelcomePrimaryBtn" class="popup-welcome-primary"></button>
+          <button type="button" id="popupWelcomeSecondaryBtn" class="popup-welcome-secondary"></button>
+          <button type="button" id="popupWelcomePrimaryBtn" class="popup-welcome-primary">
+            <span id="popupWelcomePrimaryLabel"></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14m-6-6 6 6-6 6" />
+            </svg>
+          </button>
         </footer>
       </div>
     </div>

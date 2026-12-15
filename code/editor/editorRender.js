@@ -107,6 +107,7 @@ export function disposeDiffEditorModels() {
 
 /** Cierra editores Monaco y oculta el visor (estado vacío tras cambio de menú o sin fichero). */
 export function resetMonacoComparisonView() {
+  state.renderedComparison = null;
   disposeDiffEditorModels();
   if (state.diffListenerDisposable) {
     try {
@@ -527,6 +528,7 @@ export async function renderEditor(opts = {}) {
   const rightRaw = r.content || '';
   const maxIn = Math.max(leftRaw.length, rightRaw.length);
   const useNativeDiff = maxIn <= getNativeDiffMaxChars();
+  const comparison = { item, leftOrgId, rightOrgId, checkedAt: Date.now() };
 
   if (orgSwap && state.diffEditor && useNativeDiff) {
     const existing = state.diffEditor.getModel();
@@ -538,6 +540,7 @@ export async function renderEditor(opts = {}) {
       clearViewerChunkState();
       state.lastLeftContent = leftRaw;
       state.lastRightContent = rightRaw;
+      state.renderedComparison = comparison;
       existing.original.setValue(leftRaw);
       existing.modified.setValue(rightRaw);
       const onDiffReady = () => {
@@ -581,6 +584,7 @@ export async function renderEditor(opts = {}) {
     clearViewerChunkState();
     state.lastLeftContent = leftRaw;
     state.lastRightContent = rightRaw;
+    state.renderedComparison = comparison;
     if (state.diffListenerDisposable) {
       state.diffListenerDisposable.dispose();
       state.diffListenerDisposable = null;
@@ -636,6 +640,7 @@ export async function renderEditor(opts = {}) {
 
     state.lastLeftContent = prepared.leftText;
     state.lastRightContent = prepared.rightText;
+    state.renderedComparison = comparison;
     const original = state.monaco.editor.createModel(prepared.leftText, languageForFileName(l.fileName));
     const modified = state.monaco.editor.createModel(prepared.rightText, languageForFileName(r.fileName));
     replaceDiffEditorModels(original, modified);

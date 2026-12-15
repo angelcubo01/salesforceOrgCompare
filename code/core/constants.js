@@ -42,7 +42,8 @@ export const APP_NAV_ANALYSIS_TOOLS = Object.freeze([
   'CustomSettingsCompare',
   'CustomMetadataCompare',
   'RecordCompare',
-  'ObjectDescribe'
+  'ObjectDescribe',
+  'FlowAnalyzer'
 ]);
 
 /** Modo «Límites y auditoría»: salud del entorno e historiales. */

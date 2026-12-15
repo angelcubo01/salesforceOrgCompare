@@ -12,7 +12,7 @@ test('Logi asks multiple questions, resumes with answers and shows the count', a
     window.telemetryCalls = [];
     chrome.runtime.connect = () => { throw new Error('test fallback'); };
     chrome.runtime.sendMessage = async (message, ...rest) => {
-      if (message?.type === 'aiAdvisor:getConfig') return { config: { enabled: true, operational: true, showButton: true, maxIterationsPerChat: 20 } };
+      if (message?.type === 'aiAdvisor:getConfig') return { ok: true, config: { enabled: true, operational: true, showButton: true, maxIterationsPerChat: 20 } };
       if (message?.type === 'aiAdvisor:getSessionIteration') return { ok: true, iteration: 0 };
       if (message?.type === 'aiAdvisor:checkUsageLimits') return { ok: true };
       if (message?.type === 'telemetry:logiUsage') { window.telemetryCalls.push(message); return { ok: true }; }
@@ -70,7 +70,7 @@ test('Logi asks multiple questions, resumes with answers and shows the count', a
   await expect(card).toBeVisible();
   await page.evaluate(() => window.openClarificationSession('another-session'));
   await expect(card).toHaveCount(0);
-  await expect(modal.locator('#logiAdvisorMessages')).not.toContainText('2 questions answered');
+  await expect(modal.locator('.logi-clarification-result')).toContainText('2 questions answered');
   expect(await page.evaluate(() => window.chatCalls.length)).toBe(3);
   await page.evaluate(() => window.openClarificationSession('clarification-test'));
   await expect(modal.locator('.logi-clarification-result')).toContainText(/2 (preguntas respondidas|questions answered)/);

@@ -528,6 +528,7 @@ const SAFE_VALUE_KEYS = new Set([
   'errorCode', 'message', 'statusCode', 'error', 'error_description', 'type', 'version', 'nextRecordsUrl', 'status'
 ]);
 const DESCRIBE_PARENT_KEYS = new Set(['fields', 'childRelationships', 'recordTypeInfos', 'sobjects']);
+const RESPONSE_SUMMARY_KEYS = new Set(['totalSize', 'done', 'success']);
 
 /** @param {string} soql */
 export function redactSoqlLiterals(soql) {
@@ -599,7 +600,7 @@ export function safeResponseHeaders(headers) {
 
 /**
  * Structure of a JSON value. With `values: false` (request bodies) no value is ever kept; with
- * `values: true` (responses) numbers, booleans and a few safe string keys are kept, and Salesforce
+ * `values: true` (responses) keeps known response summaries and metadata labels. Salesforce
  * records (objects with `attributes.type`) are reduced to their field names.
  * @param {unknown} value
  * @param {{ values?: boolean }} [opts]
@@ -615,8 +616,7 @@ export function shapeOf(value, opts = {}, depth = 0, parentKey = '') {
   }
   const kind = typeof value;
   if (kind === 'string') return 'string';
-  if (kind === 'number') return keepValues ? value : 'number';
-  if (kind === 'boolean') return keepValues ? value : 'boolean';
+  if (kind === 'number' || kind === 'boolean') return keepValues && depth === 1 && RESPONSE_SUMMARY_KEYS.has(parentKey) ? value : kind;
   if (kind !== 'object') return kind;
   const obj = /** @type {Record<string, unknown>} */ (value);
   const attributes = /** @type {any} */ (obj).attributes;

@@ -103,7 +103,7 @@ describe('onboardingPrefs', () => {
   });
 
   it('lista de herramientas alineada con onboarding (27)', () => {
-    expect(ALL_ONBOARDING_TOOLS).toHaveLength(27);
+    expect(ALL_ONBOARDING_TOOLS).toHaveLength(28);
     expect(ALL_ONBOARDING_TOOLS).toContain('Comparator');
     expect(ALL_ONBOARDING_TOOLS).toContain('FieldHistory');
     expect(ALL_ONBOARDING_TOOLS).toContain('LightningQuickEdit');
@@ -137,9 +137,11 @@ describe('popup help i18n keys', () => {
       expect(t('popup.welcome.title')).not.toBe('popup.welcome.title');
       expect(t('popup.welcome.subtitle')).not.toBe('popup.welcome.subtitle');
       expect(t('popup.welcome.step1.title')).not.toBe('popup.welcome.step1.title');
-      expect(t('popup.welcome.step3.text')).not.toBe('popup.welcome.step3.text');
-      expect(t('popup.welcome.sessionWarning.text')).not.toBe('popup.welcome.sessionWarning.text');
-      expect(t('popup.welcome.cta')).not.toBe('popup.welcome.cta');
+      expect(t('popup.welcome.step3.title')).not.toBe('popup.welcome.step3.title');
+      for (const state of ['login', 'save', 'saved']) {
+        expect(t(`popup.welcome.${state}.text`, { name: 'UAT' })).not.toBe(`popup.welcome.${state}.text`);
+        expect(t(`popup.welcome.${state}.action`)).not.toBe(`popup.welcome.${state}.action`);
+      }
     });
 
     it(`claves popup.telemetryNotice.* en ${lang}`, () => {
@@ -191,6 +193,7 @@ describe('helpToolIds', () => {
   it('incluye home y vistas auxiliares', () => {
     expect(HELP_TOOL_IDS).toContain(HELP_HOME_ID);
     expect(HELP_TOOL_IDS).toContain('ApexCoverageViewer');
+    expect(HELP_TOOL_IDS).toContain('FlowAnalyzer');
     expect(HELP_TOOL_IDS.length).toBe(ALL_ONBOARDING_TOOLS.length + 2);
   });
 });

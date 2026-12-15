@@ -1,6 +1,16 @@
 /** Textos de ayuda (help.tool.*) y onboarding (onboarding.tool.*) — ES y EN. */
 
 export const helpOnboardingEs = {
+  'help.tool.FlowAnalyzer.title': 'Ayuda de Flow Analyzer',
+  'help.tool.FlowAnalyzer.lead': 'Busca un flow por etiqueta o nombre API. Elige una o dos versiones del entorno de origen, o activa Comparar entornos en la cabecera y elige el destino.',
+  'help.tool.FlowAnalyzer.body1': 'En Visual puedes mover el lienzo y arrastrar nodos. Usa Ajustar vista para ver el conjunto o elige un elemento para centrarlo. Aislar conexiones muestra sus vecinos directos.',
+  'help.tool.FlowAnalyzer.body2': 'El inspector muestra condiciones, configuración, conexiones y referencias. Los cambios llevan a la propiedad correspondiente en Texto, donde puedes consultar el JSON original.',
+  'help.tool.FlowAnalyzer.body3': 'Los hallazgos son comprobaciones estáticas. Logi puede ayudarte a interpretarlos a partir de un resumen de recuentos y tipos. Los valores y el JSON permanecen en el visor.',
+  'onboarding.tool.FlowAnalyzer.title': 'Guía de Flow Analyzer',
+  'onboarding.tool.FlowAnalyzer.lead': 'Revisa el comportamiento de un flow en el diagrama o en sus metadatos.',
+  'onboarding.tool.FlowAnalyzer.step1': 'Selecciona el entorno de origen. Para comparar con otro entorno, activa Comparar entornos en la cabecera y selecciona el destino.',
+  'onboarding.tool.FlowAnalyzer.step2': 'Busca por etiqueta o nombre API, selecciona el flow y elige las versiones que quieres revisar.',
+  'onboarding.tool.FlowAnalyzer.step3': 'Usa este interruptor para comparar el mismo flow en los dos entornos. Desactívalo para volver a revisar solo el entorno de origen.',
   'help.open': 'Ayuda',
   'help.openTitle': 'Guía de la herramienta actual',
   'help.close': 'Cerrar',
@@ -561,6 +571,16 @@ export const helpOnboardingEs = {
 };
 
 export const helpOnboardingEn = {
+  'help.tool.FlowAnalyzer.title': 'Flow Analyzer help',
+  'help.tool.FlowAnalyzer.lead': 'Find a flow by label or API name. Choose one or two versions from the source org, or turn on Compare orgs in the header and choose a target.',
+  'help.tool.FlowAnalyzer.body1': 'In Visual, pan the canvas and drag nodes. Fit to view shows the whole graph. Select an element to center it, or isolate connections to see its immediate neighbors.',
+  'help.tool.FlowAnalyzer.body2': 'The inspector shows conditions, configuration, connections and references. A changed property links to its location in Text, where you can read the original JSON.',
+  'help.tool.FlowAnalyzer.body3': 'Findings are static checks. Logi can help interpret them from a summary of counts and types. Values and raw JSON stay in the viewer.',
+  'onboarding.tool.FlowAnalyzer.title': 'Flow Analyzer guide',
+  'onboarding.tool.FlowAnalyzer.lead': 'Review a flow in the diagram or inspect its metadata.',
+  'onboarding.tool.FlowAnalyzer.step1': 'Choose a source org. To compare with another org, turn on Compare orgs in the header and select a target.',
+  'onboarding.tool.FlowAnalyzer.step2': 'Search by label or API name, select a flow, and choose the versions to review.',
+  'onboarding.tool.FlowAnalyzer.step3': 'Use this switch to compare the same flow in both orgs. Turn it off to review the source org on its own.',
   'help.open': 'Help',
   'help.openTitle': 'Guide for the current tool',
   'help.close': 'Close',

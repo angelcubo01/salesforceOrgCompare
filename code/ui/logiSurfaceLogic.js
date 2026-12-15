@@ -27,24 +27,6 @@ export function pickActiveSurface(surfaces, state = {}) {
 }
 
 /**
- * Per-session record-data confirmation, isolated per org: confirming rows for one
- * org never carries over to another, and `reset()` forgets everything.
- */
-export function createRecordDataConsent() {
-  /** @type {Set<string>} */
-  const granted = new Set();
-  const key = (surfaceId, orgId, sessionId = 'page') =>
-    `${String(orgId || '_')}::${String(surfaceId || '')}::${String(sessionId || 'page')}`;
-  return {
-    has: (surfaceId, orgId, sessionId) => granted.has(key(surfaceId, orgId, sessionId)),
-    grant: (surfaceId, orgId, sessionId) => { granted.add(key(surfaceId, orgId, sessionId)); },
-    revoke: (surfaceId, orgId, sessionId) => { granted.delete(key(surfaceId, orgId, sessionId)); },
-    reset: () => granted.clear(),
-    size: () => granted.size
-  };
-}
-
-/**
  * Builds exactly what the background will send, so "What will be sent" shows the
  * real payload (same budget function, same confirmation rule as `logi:runAction`).
  * @param {unknown} rawContext
@@ -62,15 +44,6 @@ export function buildSendPreview(rawContext, opts) {
     maskedRows: opts.dataClass === 'record-data' && opts.confirmedRecordData === true,
     rowCap: LOGI_RECORD_ROW_CAP
   };
-}
-
-/**
- * Whether the action needs the one-time record-data confirmation before sending.
- * @param {{ dataClass: string }} prompt
- * @param {boolean} alreadyConfirmed
- */
-export function needsRecordDataConfirmation(prompt, alreadyConfirmed) {
-  return prompt?.dataClass === 'record-data' && !alreadyConfirmed;
 }
 
 /**

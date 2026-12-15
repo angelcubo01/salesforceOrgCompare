@@ -1,6 +1,8 @@
 import { visibleLogiUserMessage } from '../../../shared/logi/logiVisibleMessage.js';
+import { normalizeLogiImages } from '../../../shared/logi/logiImages.js';
+import { normalizeLogiTextFiles } from '../../../shared/logi/logiConversation.js';
 
-/** @typedef {{ id: string, text: string, quickActionId?: string, surfaceActionId?: string, inputKind?: string, lineRef?: object, quoteRef?: object, summaryRef?: object, displayText?: string }} QueuedMessage */
+/** @typedef {{ id: string, text: string, images?: string[], textFiles?: { name: string, text: string }[], answerOnly?: boolean, quickActionId?: string, surfaceActionId?: string, inputKind?: string, lineRef?: object, quoteRef?: object, summaryRef?: object, displayText?: string }} QueuedMessage */
 
 /**
  * @typedef {object} LogiQueueDeps
@@ -31,9 +33,14 @@ export function normalizeQueueItem(item, deps) {
   if (!item || typeof item !== 'object') return null;
   const o = /** @type {Record<string, unknown>} */ (item);
   const text = String(o.text || '').trim();
-  if (!text) return null;
+  const images = normalizeLogiImages(o.images);
+  const textFiles = normalizeLogiTextFiles(o.textFiles);
+  if (!text && !images.length && !textFiles.length) return null;
   /** @type {QueuedMessage} */
   const out = { id: String(o.id || deps.createRequestId()), text };
+  if (images.length) out.images = images;
+  if (textFiles.length) out.textFiles = textFiles;
+  if (o.answerOnly === true) out.answerOnly = true;
   if (o.quickActionId && typeof o.quickActionId === 'string') {
     out.quickActionId = o.quickActionId;
   }
@@ -95,7 +102,9 @@ export function renderQueuePanel(modal, deps) {
 
   listEl.innerHTML = items
     .map((item) => {
-      const visibleText = visibleLogiUserMessage({ ...item, content: item.text }, deps.t('apexLogViewer.logi.quickActionRan'));
+      const text = visibleLogiUserMessage({ ...item, content: item.text }, deps.t('apexLogViewer.logi.quickActionRan'));
+      const images = item.images?.length ? deps.t('logi.ui.images.count', { count: item.images.length }) : '';
+      const visibleText = [images, text].filter(Boolean).join(' · ');
       const preview = visibleText.length > 96 ? `${visibleText.slice(0, 96)}…` : visibleText;
       const editLabel = deps.t('apexLogViewer.logi.queueEdit');
       const removeLabel = deps.t('apexLogViewer.logi.queueRemove');
@@ -150,7 +159,7 @@ export function editQueueItem(modal, itemId, deps) {
   const cancelLabel = deps.t('apexLogViewer.logi.queueEditCancel');
   li.classList.add('logi-advisor-queue-item--editing');
   li.innerHTML = `
-    <textarea class="logi-advisor-queue-edit-input" rows="2" aria-label="${deps.escapeHtml(deps.t('apexLogViewer.logi.queueEditPrompt'))}">${deps.escapeHtml(current.text)}</textarea>
+    <textarea class="logi-advisor-queue-edit-input" rows="2" aria-label="${deps.escapeHtml(deps.t('apexLogViewer.logi.queueEditPrompt'))}">${deps.escapeHtml(current.displayText ?? current.text)}</textarea>
     <span class="logi-advisor-queue-item-actions">
       <button type="button" class="logi-advisor-queue-edit-save" data-queue-id="${deps.escapeHtml(itemId)}">${deps.escapeHtml(saveLabel)}</button>
       <button type="button" class="logi-advisor-queue-edit-cancel" data-queue-id="${deps.escapeHtml(itemId)}">${deps.escapeHtml(cancelLabel)}</button>
@@ -163,10 +172,11 @@ export function editQueueItem(modal, itemId, deps) {
   const finish = (save) => {
     if (save) {
       const trimmed = String(input?.value || '').trim();
-      if (!trimmed) {
+      if (!trimmed && !current.images?.length && !current.textFiles?.length) {
         removeQueueItem(modal, itemId, deps);
         return;
       }
+      current.displayText = trimmed;
       current.text = trimmed;
       rt.messageQueue[idx] = current;
       deps.bindSession(sessionKey);

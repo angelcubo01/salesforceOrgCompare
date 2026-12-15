@@ -6,7 +6,7 @@
 import { t } from '../../../shared/i18n.js';
 
 /** @typedef {{ startLine: number, endLine: number, logId: string }} LogiLineRef */
-/** @typedef {{ content: string }} LogiQuoteRef */
+/** @typedef {{ content: string, recordShares?: object[] }} LogiQuoteRef */
 /** @typedef {{ content: string }} LogiSummaryRef */
 
 /**
@@ -51,8 +51,9 @@ export function formatLineRefBadgeLabel(ref) {
  */
 export function normalizeQuoteRef(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const content = String(/** @type {Record<string, unknown>} */ (raw).content || '').trim();
-  return content ? { content } : null;
+  const { content, recordShares } = /** @type {Record<string, unknown>} */ (raw);
+  const text = String(content || '').trim();
+  return text ? { content: text, ...(Array.isArray(recordShares) && recordShares.length ? { recordShares } : {}) } : null;
 }
 
 /**

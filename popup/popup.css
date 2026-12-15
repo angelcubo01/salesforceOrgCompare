@@ -54,11 +54,6 @@ body {
   border: 0;
 }
 
-.popup-lang-label {
-  font-size: 11px;
-  color: #888;
-  font-weight: 500;
-}
 .popup-lang-select {
   font-family: inherit;
   font-size: 11px;
@@ -595,205 +590,214 @@ li.dragging {
   margin-bottom: 0;
 }
 
-.popup-welcome-modal {
-  position: fixed;
-  inset: 0;
-  z-index: calc(var(--sfoc-z-modal, 1500) + 1);
-  display: flex;
-  align-items: stretch;
-  justify-content: stretch;
-  padding: 0;
-}
-.popup-welcome-modal.hidden {
-  display: none;
-}
-.popup-welcome-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.72);
-  pointer-events: none;
-}
-.popup-welcome-panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-height: none;
-  overflow: hidden;
-  background: #1f1f1f;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  color: #e0e0e0;
-  margin: auto;
-  align-self: center;
-}
 body.popup-welcome-active {
-  overflow: hidden;
-  min-height: 420px;
-  padding: 0;
+  padding: clamp(8px, 2.5vw, 16px);
 }
-body.popup-welcome-active > header,
-body.popup-welcome-active > section,
-body.popup-welcome-active > .popup-telemetry-notice {
+
+body.popup-welcome-active > :not(#popupWelcomeModal) {
   display: none;
 }
-body.popup-welcome-active .popup-welcome-modal {
+
+.popup-welcome-panel {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.popup-welcome-top,
+.popup-welcome-foot {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  padding: 10px;
+  gap: var(--sfoc-space-2);
+  padding: var(--sfoc-space-3) clamp(12px, 4vw, 24px);
+  background: var(--sfoc-color-surface-subtle);
 }
-body.popup-welcome-active .popup-welcome-panel {
-  max-width: 100%;
-  border: 1px solid #444;
-  border-radius: 12px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
-}
+
 .popup-welcome-top {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px 0;
-  flex-shrink: 0;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--sfoc-color-border);
 }
-.popup-welcome-lang {
+
+.popup-welcome-brand,
+.popup-welcome-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sfoc-space-2);
 }
-.popup-welcome-close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  margin: 0;
-  flex-shrink: 0;
-  border-radius: 8px;
-  background: #2a2a2a;
-  border: 1px solid #444;
-  color: #b0b8c4;
-  font-size: 18px;
-  line-height: 1;
-  box-shadow: none;
-  transform: none;
+
+.popup-welcome-brand {
+  font-size: 13px;
+  font-weight: 700;
 }
-.popup-welcome-close span {
-  display: block;
-  margin-top: -1px;
+
+.popup-welcome-controls {
+  margin-inline-start: auto;
 }
-.popup-welcome-close:hover {
-  background: #353535;
-  border-color: #666;
-  color: #e8e8e8;
-  transform: none;
-  box-shadow: none;
+
+.popup-welcome-controls .popup-lang-select {
+  min-height: 36px;
+  padding-inline: var(--sfoc-space-2);
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md);
+  background: var(--sfoc-color-surface);
+  color: var(--sfoc-color-text);
+  font-size: 12px;
 }
-.popup-welcome-close:focus {
-  outline: none;
-  border-color: #e0e0e0;
-  box-shadow: 0 0 0 2px rgba(224, 224, 224, 0.2);
+
+.popup-welcome-content {
+  padding: clamp(16px, 4vw, 24px);
 }
-.popup-welcome-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px 6px;
-  border-bottom: 1px solid #333;
-  background: linear-gradient(135deg, #2a2a2a 0%, #1a1a1a 100%);
-  flex-shrink: 0;
-}
-.popup-welcome-logo {
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid #444;
-}
-.popup-welcome-head-text {
-  min-width: 0;
-}
+
 .popup-welcome-title {
-  margin: 0 0 1px;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: #f3f4f6;
+  margin: 0;
+  font-size: clamp(21px, 4.4vw, 26px);
+  line-height: 1.2;
+  outline: none;
 }
+
 .popup-welcome-subtitle {
-  margin: 0;
-  font-size: 11px;
-  line-height: 1.3;
-  color: #999;
+  margin: var(--sfoc-space-2) 0 0;
+  color: var(--sfoc-color-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
 }
+
 .popup-welcome-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sfoc-space-2);
+  margin: var(--sfoc-space-5) 0 var(--sfoc-space-3);
+  padding: 0;
   list-style: none;
-  margin: 0;
-  padding: 4px 0 0;
-  flex-shrink: 0;
 }
+
 .popup-welcome-step {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 5px 12px;
-  border-bottom: 1px solid #2d3748;
-}
-.popup-welcome-step:last-child {
-  border-bottom: none;
-}
-.popup-welcome-step-icon {
-  flex-shrink: 0;
-  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: #2a2a2a;
-  border: 1px solid #444;
-  color: #b0b8c4;
-}
-.popup-welcome-step-icon svg {
-  width: 14px;
-  height: 14px;
-}
-.popup-welcome-step-body {
+  gap: var(--sfoc-space-2);
   min-width: 0;
-}
-.popup-welcome-step-title {
-  display: block;
-  margin-bottom: 3px;
+  padding: 8px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md);
+  color: var(--sfoc-color-text-secondary);
   font-size: 12px;
   font-weight: 600;
-  color: #e0e0e0;
+  line-height: 1.25;
 }
-.popup-welcome-step-text {
-  display: block;
-  margin: 0;
+
+.popup-welcome-step-number,
+.popup-welcome-status-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  background: var(--sfoc-color-surface-elevated);
+  color: var(--sfoc-color-text);
+}
+
+.popup-welcome-step-number {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--sfoc-radius-pill);
   font-size: 11px;
-  line-height: 1.4;
-  color: #888;
 }
-.popup-welcome-warning {
-  margin: 4px 10px 0;
-  padding: 6px 10px;
-  flex-shrink: 0;
+
+.popup-welcome-step[aria-current="step"] {
+  border-color: var(--sfoc-color-primary);
+  background: var(--sfoc-color-primary-soft);
+  color: var(--sfoc-color-text);
 }
-.popup-welcome-warning-text {
+
+.popup-welcome-step[aria-current="step"] .popup-welcome-step-number {
+  background: var(--sfoc-color-primary);
+  color: #fff;
+}
+
+.popup-welcome-status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sfoc-space-3);
+  padding: var(--sfoc-space-4);
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md);
+  background: var(--sfoc-color-surface-subtle);
+}
+
+.popup-welcome-status-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--sfoc-radius-md);
+  color: var(--sfoc-color-info);
+}
+
+.popup-welcome-modal[data-welcome-state="saved"] .popup-welcome-status-icon {
+  color: var(--sfoc-color-success);
+}
+
+.popup-welcome-status-icon path {
+  display: none;
+}
+
+[data-welcome-state="login"] .popup-welcome-icon-login,
+[data-welcome-state="save"] .popup-welcome-icon-save,
+[data-welcome-state="saved"] .popup-welcome-icon-saved {
+  display: inline;
+}
+
+.popup-welcome-status-copy {
+  min-width: 0;
+}
+
+.popup-welcome-status-copy #popupWelcomeStatusTitle {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.popup-welcome-status-copy p,
+.popup-welcome-error {
   margin: 0;
+  color: var(--sfoc-color-text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
 }
+
+.popup-welcome-error {
+  margin-top: var(--sfoc-space-3);
+  color: var(--sfoc-color-danger);
+}
+
 .popup-welcome-foot {
-  padding: 6px 12px 8px;
-  border-top: 1px solid #333;
+  justify-content: flex-end;
+  border-top: 1px solid var(--sfoc-color-border);
+}
+
+.popup-welcome-foot button svg {
   flex-shrink: 0;
 }
-.popup-welcome-primary {
-  width: 100%;
-  padding: 7px 12px;
-  font-size: 12px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+
+.popup-welcome-primary[aria-disabled="true"],
+.popup-welcome-secondary[aria-disabled="true"] {
+  cursor: wait;
+}
+
+.popup-welcome-panel :is(button, select):focus-visible {
+  outline: 2px solid var(--sfoc-color-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 400px) {
+  .popup-welcome-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .popup-welcome-step {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .popup-welcome-foot button {
+    flex: 1 1 auto;
+  }
 }
 
 .popup-open-overlay {

@@ -70,7 +70,7 @@ test('Logi uses current permissions throughout the conversation and never infers
   expect((await page.evaluate(() => window.chatCalls[0])).surfaceCanApply).toBe(false);
   await send('hazlo');
   expect(await page.evaluate(() => window.editorBuffer)).toBe('Original');
-  await expect(modal.locator('#logiAdvisorMessages')).toContainText('could not apply');
+  await expect(modal.locator('#logiAdvisorMessages')).toContainText(/local editing is disabled|edición local está desactivada/i);
   await setPreset('sandbox');
   await send('hazlo');
   expect(await page.evaluate(() => window.editorBuffer)).toBe('System.debug(42);');

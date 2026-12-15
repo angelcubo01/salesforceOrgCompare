@@ -46,7 +46,7 @@ export const TOOL_NAV_GROUPS = Object.freeze({
     Object.freeze({
       id: 'dataOps',
       i18nKey: 'code.toolGroup.dataOps',
-      tools: Object.freeze(['ObjectDescribe'])
+      tools: Object.freeze(['ObjectDescribe', 'FlowAnalyzer'])
     }),
     Object.freeze({
       id: 'dataCompare',

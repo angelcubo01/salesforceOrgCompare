@@ -5,11 +5,9 @@ import {
   buildChatSessionPayload,
   buildHealthMonitorContext,
   buildSendPreview,
-  createRecordDataConsent,
   errorKeyForReason,
   insightToPlainText,
   isNoContextError,
-  needsRecordDataConfirmation,
   pickActiveSurface,
   safeHttpUrl,
   usableNextSteps
@@ -33,25 +31,6 @@ describe('pickActiveSurface', () => {
   it('returns null when no registered surface matches (tool without Logi)', () => {
     expect(pickActiveSurface(surfaces, { toolId: 'DataWorkbench', isPanelVisible: () => false })).toBeNull();
     expect(pickActiveSurface([], { toolId: 'OrgLimits' })).toBeNull();
-  });
-});
-
-describe('record-data consent', () => {
-  it('is per surface AND per org, and can be reset', () => {
-    const consent = createRecordDataConsent();
-    expect(consent.has('logi.query-explorer', 'orgA')).toBe(false);
-    consent.grant('logi.query-explorer', 'orgA');
-    expect(consent.has('logi.query-explorer', 'orgA')).toBe(true);
-    expect(consent.has('logi.query-explorer', 'orgB')).toBe(false);
-    expect(consent.has('logi.data-import', 'orgA')).toBe(false);
-    consent.reset();
-    expect(consent.has('logi.query-explorer', 'orgA')).toBe(false);
-  });
-
-  it('only record-data actions need confirmation, and only once', () => {
-    expect(needsRecordDataConfirmation({ dataClass: 'record-data' }, false)).toBe(true);
-    expect(needsRecordDataConfirmation({ dataClass: 'record-data' }, true)).toBe(false);
-    expect(needsRecordDataConfirmation({ dataClass: 'metadata' }, false)).toBe(false);
   });
 });
 

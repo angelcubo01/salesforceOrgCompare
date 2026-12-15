@@ -1,8 +1,32 @@
 import { describe, expect, it, vi } from 'vitest';
 import './setup.js';
 import { LOGI_ACCESS_SETTINGS_KEY, getLogiAccessPreset, getLogiTurnAccess, isLogiAccessAllowed, loadLogiAccessSettings, normalizeLogiAccessSettings, saveLogiAccessPreset, saveLogiAccessSetting } from '../code/lib/logi/logiAccessSettings.js';
+import { saveLogiRecordSamplePolicy } from '../code/lib/logi/logiAccessSettings.js';
+import { readLogiRecordAccess, setLogiRecordGrant, validLogiRecordShares } from '../code/lib/logi/logiRecordAccess.js';
+import { LOGI_USER_SETTINGS_KEY } from '../shared/logi/logiUserSettings.js';
 
 describe('persistent Logi access', () => {
+  it('requires explicit consent and isolates record samples by organization, surface, chat and provider', async () => {
+    const scope = { sessionKey: 'chat-a', surfaceId: 'logi.query-explorer', orgIds: ['org-a', 'org-b'] };
+    await saveLogiAccessPreset({ orgId: 'org-a', preset: 'confirm' });
+    await saveLogiAccessPreset({ orgId: 'org-b', preset: 'edit' });
+    expect(await readLogiRecordAccess(scope)).toMatchObject({ allowed: false, grant: null });
+    await saveLogiRecordSamplePolicy('org-b', true);
+    const access = await readLogiRecordAccess(scope);
+    expect(access).toMatchObject({ allowed: true, grant: null });
+    const grant = await setLogiRecordGrant(scope, access.key, true);
+    expect((await readLogiRecordAccess({ ...scope, orgIds: ['org-b', 'org-a'] })).grant).toEqual(grant);
+    for (const change of [{ orgIds: ['org-a'] }, { surfaceId: 'logi.record-compare' }, { sessionKey: 'chat-b' }]) {
+      expect((await readLogiRecordAccess({ ...scope, ...change })).grant).toBeNull();
+    }
+    await chrome.storage.local.set({ [LOGI_USER_SETTINGS_KEY]: { logiMode: 'byok', logiByokOpenRouterKey: 'local-test-key' } });
+    expect(await validLogiRecordShares(scope.sessionKey, [grant])).toBe(false);
+    await chrome.storage.local.remove(LOGI_USER_SETTINGS_KEY);
+    expect(await validLogiRecordShares(scope.sessionKey, [grant], 'free')).toBe(true);
+    await saveLogiRecordSamplePolicy('org-b', false);
+    await saveLogiRecordSamplePolicy('org-b', true);
+    expect(await validLogiRecordShares(scope.sessionKey, [grant])).toBe(false);
+  });
   it('reflects permission changes immediately and blocks execution in read-only orgs', async () => {
     await saveLogiAccessPreset({ orgId: 'org-a', preset: 'read' });
     expect(await getLogiTurnAccess({ surfaceId: 'logi.anonymous-apex', orgId: 'org-a', canApply: true })).toMatchObject({ edit: false, execute: false });

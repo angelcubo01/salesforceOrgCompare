@@ -4,6 +4,10 @@ test('log viewer actions use contextual cards and retain the current log context
   const page = await openExtensionPage(extensionContext, extensionId, 'code/code.html');
   await waitForCodeBoot(page);
   await page.evaluate(async () => {
+    const { getCurrentLang, setLang } = await import('../shared/i18n.js');
+    const previousLanguage = getCurrentLang();
+    window.restoreLogiLanguage = () => setLang(previousLanguage);
+    setLang('es');
     const original = chrome.runtime.sendMessage.bind(chrome.runtime);
     chrome.runtime.connect = () => { throw new Error('test fallback'); };
     window.logViewerCalls = [];
@@ -46,4 +50,27 @@ test('log viewer actions use contextual cards and retain the current log context
   expect(call.entryActionId).toBe('debug_errors');
   expect(call.inputKind).toBe('contextual_action');
   expect(JSON.stringify(call.initialContext)).toContain('Example exception');
+
+  await expect(modal.locator('#logiAdvisorStop')).toBeHidden();
+  await modal.locator('#logiAdvisorSuggestions').click();
+  await modal.locator('#logiAdvisorQuickAdd').click();
+  const editor = page.locator('.logi-advisor-edit-modal');
+  await editor.locator('#logiQuickActionEditLabel').fill('Review the stack');
+  await editor.locator('#logiQuickActionEditText').fill('Explain the current exception and stack.');
+  await editor.locator('#logiQuickActionEditSave').click();
+  await expect(editor).toBeHidden();
+  await expect(modal.locator('#logiAdvisorQuickAdd')).toBeFocused();
+  const custom = modal.locator('.logi-advisor-custom-actions');
+  await custom.locator('summary').click();
+  await custom.getByRole('button', { name: /Edit quick action|Editar acción rápida/ }).click();
+  await editor.locator('#logiQuickActionEditLabel').fill('Explain stack');
+  await editor.locator('#logiQuickActionEditSave').click();
+  await expect(editor).toBeHidden();
+  if (!await custom.getByRole('button', { name: 'Explain stack', exact: true }).isVisible()) await custom.locator('summary').click();
+  await custom.getByRole('button', { name: 'Explain stack', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.logViewerCalls.length)).toBe(2);
+  const customCall = await page.evaluate(() => window.logViewerCalls.at(-1));
+  expect(customCall).toMatchObject({ inputKind: 'custom_action', inspectionOnly: true });
+  expect(customCall.messages.findLast(({ role }) => role === 'user').content).toBe('Explain the current exception and stack.');
+  await page.evaluate(() => window.restoreLogiLanguage());
 });

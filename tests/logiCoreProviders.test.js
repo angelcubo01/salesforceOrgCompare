@@ -440,6 +440,14 @@ describe('retries: bounded, and never for quota / client errors', () => {
     expect(outcome).toMatchObject({ content: 'ok', retryCount: 1 });
   });
 
+  it('rechecks record sharing before retrying a completion', async () => {
+    const beforeProviderRequest = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const { outcome, calls } = await run([new Error('LOGI_PROVIDER_HTTP_503: overloaded')], { beforeProviderRequest });
+    expect(beforeProviderRequest).toHaveBeenCalledTimes(2);
+    expect(calls).toBe(1);
+    expect(outcome).toMatchObject({ reason: 'LOGI_RECORD_ACCESS_CHANGED' });
+  });
+
   it('gives up after the bounded number of retries and tags the error', async () => {
     const { outcome, calls } = await run([1, 2, 3, 4].map(() => new Error('LOGI_PROVIDER_HTTP_503: overloaded')));
     expect(calls).toBe(3); // 1 + 2 retries

@@ -39,11 +39,12 @@ async function loadPublishedSurvey(ph, language) {
 export function setupLogiFeedbackSurvey(modal) {
   if (!isPosthogApiConfigured()) return;
 
-  const mount = modal.querySelector('#logiAdvisorApproval');
+  const approval = modal.querySelector('#logiAdvisorApproval');
+  const mount = modal.querySelector('#logiAdvisorFeedback');
   const messages = modal.querySelector('#logiAdvisorMessages');
   const history = modal.querySelector('#logiAdvisorHistory');
   const archivedNotice = modal.querySelector('#logiAdvisorHistoryNotice');
-  if (!mount || !messages || !history || !archivedNotice) return;
+  if (!approval || !mount || !messages || !history || !archivedNotice) return;
 
   let active;
   let checking = false;
@@ -54,7 +55,13 @@ export function setupLogiFeedbackSurvey(modal) {
   function canPresent() {
     return getTelemetryEnabled() && document.visibilityState === 'visible' && !modal.hidden &&
       history.hidden && archivedNotice.hidden && messages.getAttribute('aria-busy') !== 'true' &&
-      Array.from(mount.children).every((child) => child === active?.panel.element);
+      approval.childElementCount === 0;
+  }
+
+  function showPanel(panel) {
+    const nearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 72;
+    mount.append(panel.element);
+    if (nearBottom) panel.element.scrollIntoView({ block: 'nearest' });
   }
 
   function closePanel() {
@@ -78,7 +85,7 @@ export function setupLogiFeedbackSurvey(modal) {
     if (!published) {
       closePanel();
     } else if (canPresent()) {
-      if (!current.panel.element.isConnected) mount.append(current.panel.element);
+      if (!current.panel.element.isConnected) showPanel(current.panel);
       schedulePublicationCheck();
     }
   }
@@ -199,7 +206,7 @@ export function setupLogiFeedbackSurvey(modal) {
           return;
         }
         active = { key, state, panel, confirmPublication };
-        mount.append(panel.element);
+        showPanel(panel);
         schedulePublicationCheck();
         ph.capture('survey shown', eventProperties);
       });
@@ -219,6 +226,7 @@ export function setupLogiFeedbackSurvey(modal) {
     observer.observe(element, { attributeFilter: ['hidden'] });
   }
   observer.observe(messages, { attributeFilter: ['aria-busy'] });
+  observer.observe(approval, { childList: true });
   observer.observe(mount, { childList: true });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;

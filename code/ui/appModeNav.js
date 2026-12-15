@@ -65,6 +65,7 @@ export const TOOL_I18N = {
   DeployStatus: 'code.opDeployStatus',
   SetupAuditTrail: 'code.opSetupAuditTrail',
   FieldHistory: 'code.opFieldHistory',
+  FlowAnalyzer: 'flowAnalyzer.title',
   FieldDependency: 'code.opFieldDep',
   DependencyExplorer: 'code.opDepExplorer',
   PermissionDiff: 'code.opPermissionDiff',

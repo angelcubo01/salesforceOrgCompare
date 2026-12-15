@@ -24,10 +24,10 @@ export function installLogiChatStreamPort() {
       void (async () => {
         try {
           const result = await handleLogiAdvisorChat(payload, {
-            onDelta: (text) => {
+            onDelta: (text, imageCount) => {
               if (closed || !text) return;
               try {
-                port.postMessage({ type: 'delta', text: String(text) });
+                port.postMessage({ type: 'delta', text: String(text), imageCount });
               } catch {
                 /* port closed */
               }

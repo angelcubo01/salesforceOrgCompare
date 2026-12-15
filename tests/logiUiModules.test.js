@@ -308,6 +308,19 @@ describe('logiTransport: streaming port with one-shot fallback', () => {
     expect(bg).not.toHaveBeenCalled();
   });
 
+  it('discards an old background reply that did not acknowledge the attachment', async () => {
+    const port = fakePort();
+    const onDelta = vi.fn();
+    const promise = requestLogiChat({ messages: [{ role: 'user', images: ['attached'] }] }, { onDelta }, {
+      bg: vi.fn(),
+      chromeApi: { runtime: { connect: () => port } }
+    });
+    port.emitMessage({ type: 'delta', text: 'I cannot see it.' });
+    port.emitMessage({ type: 'done', result: { ok: true, content: 'I cannot see it.' } });
+    expect(onDelta).not.toHaveBeenCalled();
+    expect(await promise).toEqual({ ok: false, reason: 'LOGI_IMAGES_EXTENSION_RELOAD' });
+  });
+
   it('keeps the real reason and errorKey from a port error (no raw text is surfaced)', async () => {
     const port = fakePort();
     const promise = requestLogiChat({}, { onDelta: () => {} }, {
