@@ -2,7 +2,8 @@
   var BOOT_PREFS_KEY = 'sfoc_boot_presentation';
   var OPENING_APP_TEXT = {
     es: 'Abriendo Salesforce Org Compare',
-    en: 'Opening Salesforce Org Compare'
+    en: 'Opening Salesforce Org Compare',
+    fr: 'Ouverture de Salesforce Org Compare'
   };
   var isReady = false;
 
@@ -12,7 +13,7 @@
 
   function applyBootSplashPrefs(prefs) {
     var el = document.getElementById('appBootSplashText');
-    var code = prefs && prefs.lang === 'en' ? 'en' : 'es';
+    var code = prefs && ['en', 'es', 'fr'].includes(prefs.lang) ? prefs.lang : 'es';
     var theme = normalizeTheme(prefs && prefs.theme);
     if (el) el.textContent = OPENING_APP_TEXT[code];
     document.documentElement.lang = code;
@@ -46,20 +47,20 @@
   var cached = readCachedPrefs();
   try {
     var fromUrl = new URLSearchParams(location.search).get('lang');
-    if (fromUrl === 'en' || fromUrl === 'es') cached.lang = fromUrl;
+    if (['en', 'es', 'fr'].includes(fromUrl)) cached.lang = fromUrl;
   } catch (e) {}
 
   // Con caché local el primer frame ya usa el idioma y tema correctos.
-  if ((cached.lang === 'en' || cached.lang === 'es') && (cached.theme === 'light' || cached.theme === 'dark')) {
+  if (['en', 'es', 'fr'].includes(cached.lang) && (cached.theme === 'light' || cached.theme === 'dark')) {
     revealSplash(cached);
   }
 
   try {
     chrome.storage.local.get(['soc_language', 'soc_extension_config'], function (result) {
       var prefs = {
-        lang: fromUrl === 'en' || fromUrl === 'es'
+        lang: ['en', 'es', 'fr'].includes(fromUrl)
           ? fromUrl
-          : result && result.soc_language === 'en' ? 'en' : 'es',
+          : result && ['en', 'es', 'fr'].includes(result.soc_language) ? result.soc_language : 'es',
         theme: result && result.soc_extension_config && result.soc_extension_config.uiTheme === 'light'
           ? 'light' : 'dark'
       };

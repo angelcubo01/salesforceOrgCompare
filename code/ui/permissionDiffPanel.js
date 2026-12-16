@@ -3,7 +3,7 @@ import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
 import { showToast, showToastWithSpinner, dismissSpinnerToast } from './toast.js';
-import { applyArtifactTypeUi } from './artifactTypeUi.js';
+import { applyArtifactTypeUi, getSelectedArtifactType } from './artifactTypeUi.js';
 import { updateOrgDropdownLayout } from './orgs.js';
 import { renderPermissionFlagsHtml } from '../lib/permissionFlagsUi.js';
 import {
@@ -13,7 +13,8 @@ import {
   compareAccessByResourceBundles,
   formatSetupEntityLabel,
   resolveFieldResourceSuggestPhase,
-  minFieldResourceSuggestLength
+  minFieldResourceSuggestLength,
+  parseExactPermissionResource
 } from '../../shared/permissionsDiffCore.js';
 import { handleToolError } from '../../shared/reportToolError.js';
 import {
@@ -40,8 +41,11 @@ const MIN_SUGGEST_LEN = 2;
 
 /** @type {{ containerType: 'Profile'|'PermissionSet', name: string, id?: string }|null} */
 let committedContainer = null;
-/** @type {{ resourceType: 'object'|'field', name: string }|null} */
+/** @type {{ resourceType: 'object'|'field', name: string, exact?: boolean }|null} */
 let committedResource = null;
+let pendingDeepLinkedResource = null;
+let resourceRequest = null;
+let resourceResultsContext = null;
 /** @type {{ id: string, name: string, username: string, profileName?: string }|null} */
 let committedUserLeft = null;
 /** @type {{ id: string, name: string, username: string, profileName?: string }|null} */
@@ -402,7 +406,8 @@ function hasActiveResults() {
     return usersCommitActive() && !!(lastUserCompare || lastUserSingle);
   }
   if (isResourceMode()) {
-    return resourceCommitActive() && !!(lastAccessCompare || lastAccessSingle);
+    return resourceCommitActive() && matchesResourceOrgs(resourceResultsContext) &&
+      !!(lastAccessCompare || lastAccessSingle);
   }
   return containerCommitActive() && !!(lastCompare || lastSingle);
 }
@@ -1049,13 +1054,14 @@ async function fetchBundle(orgId, containerType, containerName) {
   return buildPermissionDiffBundle(res);
 }
 
-async function fetchAccessBundle(orgId, rt, resourceInput, containerFilter) {
+async function fetchAccessBundle(orgId, rt, resourceInput, containerFilter, exactResource) {
   const res = await bg({
     type: 'permissionsDiff:fetchByResource',
     orgId,
     resourceType: rt,
     resourceInput,
-    containerFilter
+    containerFilter,
+    ...(exactResource && { exactResource })
   });
   if (!res?.ok) {
     const msg = res?.reason === 'NO_SID' ? t('toast.noSession') : res?.error || t('permDiff.fetchError');
@@ -1078,6 +1084,8 @@ async function fetchUserBundle(orgId, userId) {
 }
 
 function clearResults() {
+  cancelResourceRequest();
+  resourceResultsContext = null;
   lastCompare = null;
   lastSingle = null;
   lastAccessCompare = null;
@@ -1090,6 +1098,23 @@ function clearResults() {
     userAssignments.classList.add('hidden');
   }
   clearCustomPermResults();
+}
+
+function matchesResourceOrgs(context) {
+  const compare = !!state.permissionDiffCompareMode;
+  return !!context && context.left === state.leftOrgId && context.compare === compare &&
+    context.right === (compare ? state.rightOrgId : null);
+}
+
+function cancelResourceRequest() {
+  if (resourceRequest?.spinner && resourceRequest.spinner === state.spinnerToast) dismissSpinnerToast();
+  resourceRequest = null;
+}
+
+function isCurrentResourceRequest(request) {
+  return resourceRequest === request && matchesResourceOrgs(request) &&
+    getSelectedArtifactType() === 'PermissionDiff' && isResourceMode() &&
+    committedResource === request.resource && resourceCommitActive();
 }
 
 async function runLoad() {
@@ -1182,41 +1207,49 @@ async function runLoad() {
     if (!resourceCommitActive() || !committedResource) {
       return;
     }
-    const resourceInput = committedResource.name;
-    const rt = committedResource.resourceType;
+    const resource = committedResource;
+    const { name: resourceInput, resourceType: rt, exact } = resource;
+    const compare = !!state.permissionDiffCompareMode;
+    const left = state.leftOrgId;
+    const right = compare ? state.rightOrgId : null;
     resourceType = rt;
     hideSuggestions();
+    clearResults();
+    setResultsVisible(false);
     showToastWithSpinner(t('permDiff.loading'));
     setStatus(t('permDiff.loading'));
-    clearResults();
+    const request = { left, right, compare, resource, spinner: state.spinnerToast };
+    resourceRequest = request;
     try {
       const containerFilter = getContainerFilter();
-      if (state.permissionDiffCompareMode) {
-        const [left, right] = await Promise.all([
-          fetchAccessBundle(state.leftOrgId, rt, resourceInput, containerFilter),
-          fetchAccessBundle(state.rightOrgId, rt, resourceInput, containerFilter)
-        ]);
-        lastAccessCompare = compareAccessByResourceBundles(left, right, rt);
-      } else {
-        lastAccessSingle = await fetchAccessBundle(state.leftOrgId, rt, resourceInput, containerFilter);
-      }
+      const [leftBundle, rightBundle] = await Promise.all([
+        fetchAccessBundle(left, rt, resourceInput, containerFilter, exact),
+        right ? fetchAccessBundle(right, rt, resourceInput, containerFilter, exact) : null
+      ]);
+      if (!isCurrentResourceRequest(request)) return;
+      if (compare) lastAccessCompare = compareAccessByResourceBundles(leftBundle, rightBundle, rt);
+      else lastAccessSingle = leftBundle;
+      resourceResultsContext = { left, right, compare };
       setStatus('');
       showToast(t('permDiff.loaded'), 'success');
-      const rowCount = state.permissionDiffCompareMode
+      const rowCount = compare
         ? lastAccessCompare?.summary?.total ?? 0
         : lastAccessSingle?.grants?.length ?? 0;
       void logPermissionDiffQuery({
         queryDirection: 'resource',
         resourceType: rt,
-        name: resourceInput,
-        objectApiName: resourceInput.includes('.') ? resourceInput.split('.')[0] : resourceInput,
-        fieldApiName: rt === 'field' ? resourceInput : '',
+        ...(!exact && {
+          name: resourceInput,
+          objectApiName: rt === 'field' ? resourceInput.split('.')[0] : resourceInput,
+          fieldApiName: rt === 'field' ? resourceInput : ''
+        }),
         section: rt,
         rowCount
       });
       setResultsVisible(true);
       repaint();
     } catch (e) {
+      if (!isCurrentResourceRequest(request)) return;
       committedResource = null;
       void handleToolError(e, { artifact_type: 'PermissionDiff', phase: 'resource_query' });
       setResultsVisible(false);
@@ -1224,7 +1257,7 @@ async function runLoad() {
       showToast(String(e?.message || e), 'error');
       repaint();
     } finally {
-      dismissSpinnerToast();
+      if (resourceRequest === request) cancelResourceRequest();
     }
     return;
   }
@@ -1284,6 +1317,34 @@ async function runLoad() {
 
 export async function refreshPermissionDiffPanel() {
   const toggle = document.getElementById('permissionDiffCompareToggle');
+  if ((resourceRequest && !matchesResourceOrgs(resourceRequest)) ||
+      (resourceResultsContext && !matchesResourceOrgs(resourceResultsContext))) {
+    clearResults();
+    committedResource = null;
+    if (isResourceMode()) {
+      setStatus(getResourceInput() ? t('permDiff.pickResourceFromList') : '');
+      repaint();
+    }
+  }
+  if (pendingDeepLinkedResource && getSelectedArtifactType() === 'PermissionDiff') {
+    const { orgId, name, resourceType: type } = pendingDeepLinkedResource;
+    pendingDeepLinkedResource = null;
+    if (state.leftOrgId !== orgId || !state.orgsList.some((org) => org.id === orgId)) {
+      setStatus(t('permDiff.selectOrg'), 'error');
+      return;
+    }
+    state.permissionDiffCompareMode = false;
+    applyArtifactTypeUi();
+    if (toggle) toggle.checked = false;
+    updateOrgDropdownLayout();
+    queryDirection = 'resource';
+    committedResource = { resourceType: type, name, exact: true };
+    const { resourceInput } = els();
+    if (resourceInput) resourceInput.value = name;
+    syncDirectionUi();
+    void runLoad();
+    return;
+  }
   if (toggle) toggle.checked = !!state.permissionDiffCompareMode;
   updateOrgDropdownLayout();
   syncDirectionUi();
@@ -1312,7 +1373,13 @@ export async function refreshPermissionDiffPanel() {
   }
 }
 
-export function setupPermissionDiffPanel() {
+export function setupPermissionDiffPanel(startupParams) {
+  const name = startupParams?.get('permissionDiffResource');
+  const orgId = startupParams?.get('left');
+  const resource = parseExactPermissionResource(name);
+  if (startupParams?.get('op') === 'PermissionDiff' && getSelectedArtifactType() === 'PermissionDiff' && resource && orgId) {
+    pendingDeepLinkedResource = { orgId, name, resourceType: resource.resourceType };
+  }
   const toggle = document.getElementById('permissionDiffCompareToggle');
   const {
     nameInput,
@@ -1325,6 +1392,7 @@ export function setupPermissionDiffPanel() {
     tab.addEventListener('click', () => {
       const next = tab.dataset.permissionDiffTab;
       if (!['container', 'resource', 'customPermission', 'user'].includes(next)) return;
+      if (next !== 'resource') cancelResourceRequest();
       queryDirection = next;
       hideSuggestions();
       setStatus('');
@@ -1430,6 +1498,14 @@ export function setupPermissionDiffPanel() {
   diffOnly?.addEventListener('change', () => {
     showDiffOnly = !!diffOnly.checked;
     repaint();
+  });
+
+  document.addEventListener('sfoc:navigationchange', () => {
+    if (getSelectedArtifactType() === 'PermissionDiff') return;
+    pendingDeepLinkedResource = null;
+    if (!resourceRequest) return;
+    cancelResourceRequest();
+    setStatus('');
   });
 
   syncDirectionUi();

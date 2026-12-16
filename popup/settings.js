@@ -37,6 +37,7 @@ import {
 } from '../shared/apexTestRunProfilesCore.js';
 import { mountLogiSettingsPanel } from './logi/logiSettingsPanel.js';
 import { mountLogiAccessRequest } from './logi/logiAccessRequest.js';
+import { mountLogiRevokeAccess } from './logi/logiRevokeAccess.js';
 import {
   LOGI_QUICK_ACTION_PROMPTS_KEY,
   importLogiQuickActionPromptStore,
@@ -577,7 +578,7 @@ function wireLanguageSelect() {
   sel.value = getCurrentLang();
   sel.addEventListener('change', () => {
     setLang(sel.value);
-    document.documentElement.lang = sel.value === 'en' ? 'en' : 'es';
+    document.documentElement.lang = sel.value;
     syncPosthogAppLanguage();
     applyStaticTranslations();
     document.title = t('settings.pageTitle');
@@ -875,12 +876,13 @@ async function main() {
   await loadExtensionSettings();
   await initPosthogClient();
   applyUiThemeToDocument(document);
-  document.documentElement.lang = getCurrentLang() === 'en' ? 'en' : 'es';
+  document.documentElement.lang = getCurrentLang();
   document.title = t('settings.pageTitle');
   applyStaticTranslations();
   const setActiveSettingsTab = wireSettingsTabs();
   wireLanguageSelect();
   mountLogiAccessRequest();
+  mountLogiRevokeAccess();
   wireAppearanceSettings();
   wireGeneralTraceSettings();
   wireAdvancedPanel();

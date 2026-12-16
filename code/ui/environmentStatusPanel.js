@@ -28,7 +28,7 @@ const historyDaysByOrg = new Map();
 const historyFiltersByOrg = new Map();
 let trustDialogRestoreFocus = null;
 
-function lang() { return getCurrentLang() === 'en' ? 'en' : 'es'; }
+function lang() { return getCurrentLang(); }
 function date(value) { return formatTrustDate(value, lang()); }
 function host(url) { try { return new URL(String(url)).hostname; } catch { return '—'; } }
 function array(value) { return Array.isArray(value) ? value : []; }
@@ -131,7 +131,7 @@ function agendaHtml(items, labels, all = false) {
   const shown = all ? items : items.slice(0, 5);
   if (!shown.length) return `<p class="env-status-empty-inline">${escapeHtml(t('envStatus.noUpcomingMaintenances'))}</p>`;
   const groups = new Map();
-  shown.forEach((item) => { const key = new Date(item.plannedStartTime).toLocaleDateString(lang() === 'en' ? 'en-GB' : 'es-ES'); groups.set(key, [...(groups.get(key) || []), item]); });
+  shown.forEach((item) => { const key = new Date(item.plannedStartTime).toLocaleDateString(lang() === 'fr' ? 'fr-FR' : lang() === 'en' ? 'en-GB' : 'es-ES'); groups.set(key, [...(groups.get(key) || []), item]); });
   return `<div class="env-status-agenda">${[...groups.entries()].map(([day, events]) => `<section><h5>${escapeHtml(day)}</h5>${events.map((item) => maintenanceCard(item, labels)).join('')}</section>`).join('')}</div>`;
 }
 function historyHtml(detail, labels, orgId) {

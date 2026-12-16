@@ -1,5 +1,5 @@
 import '../shared/installEarlyExceptionCapture.js';
-import { t, loadLang, getCurrentLang, setLang, getAvailableLanguages } from '../shared/i18n.js';
+import { t, loadLang, getCurrentLang, setLang } from '../shared/i18n.js';
 import { sameGroupKey, isOrgAlreadySaved } from '../shared/orgPrefs.js';
 import { loadExtensionSettings, applyUiThemeToDocument } from '../shared/extensionSettings.js';
 import {
@@ -23,9 +23,7 @@ import {
 import { setupPopupHelp, refreshPopupHelpModalContent } from './popupHelp.js';
 import {
   setupPopupWelcome,
-  maybeShowPopupWelcome,
-  refreshPopupWelcomeContent,
-  updatePopupWelcomeOrg
+  maybeShowPopupWelcome
 } from './popupWelcome.js';
 import { UI_MODE_V2, loadUiMode, saveUiMode } from '../shared/uiMode.js';
 
@@ -163,31 +161,12 @@ function applyStaticTranslations() {
   });
 }
 
-function setupPopupLanguageSelect() {
-  const sel = document.getElementById('popupLangSelect');
-  if (!sel) return;
-  sel.innerHTML = '';
-  for (const { code, label } of getAvailableLanguages()) {
-    const o = document.createElement('option');
-    o.value = code;
-    o.textContent = new Intl.DisplayNames([code], { type: 'language' }).of(code) || label;
-    sel.appendChild(o);
-  }
-  sel.value = getCurrentLang();
-  sel.addEventListener('change', () => {
-    void applyPopupLangChange(sel.value);
-  });
-}
-
 async function applyPopupLangChange(lang) {
   setLang(lang);
-  document.documentElement.lang = lang === 'en' ? 'en' : 'es';
+  document.documentElement.lang = lang;
   syncPosthogAppLanguage();
   applyStaticTranslations();
-  refreshPopupWelcomeContent();
   refreshPopupHelpModalContent();
-  const sel = document.getElementById('popupLangSelect');
-  if (sel) sel.value = getCurrentLang();
   await refresh();
   await setupPopupControls(null);
 }
@@ -535,18 +514,15 @@ async function refreshDetected(savedOrgs) {
   const res = await bg({ type: 'discoverActiveOrg' }).catch(() => null);
   row.replaceChildren();
   if (!res?.ok || !res.org) {
-    updatePopupWelcomeOrg(null);
     row.classList.add('muted');
     row.textContent = t('popup.noDetectedTab');
     return;
   }
   const list = savedOrgs ?? window.__savedOrgs ?? [];
   if (isOrgAlreadySaved(res.org, list)) {
-    updatePopupWelcomeOrg(null);
     row.classList.add('muted');
     row.textContent = t('popup.alreadyAdded');
   } else {
-    updatePopupWelcomeOrg(res.org);
     row.classList.remove('muted');
     const left = el('div');
     const nameRow = el('div', 'org-name-row');
@@ -733,13 +709,12 @@ document.getElementById('openSettingsBtn')?.addEventListener('click', async () =
   await loadExtensionSettings();
   applyUiThemeToDocument(document);
   await loadLang();
-  document.documentElement.lang = getCurrentLang() === 'en' ? 'en' : 'es';
+  document.documentElement.lang = getCurrentLang();
   const versionEl = document.getElementById('popupVersion');
   if (versionEl) versionEl.textContent = `v${chrome.runtime.getManifest().version}`;
-  setupPopupLanguageSelect();
   applyStaticTranslations();
   setupPopupHelp();
-  setupPopupWelcome({ saveOrg: addDetectedOrg, refreshOrgs: refresh });
+  setupPopupWelcome({ selectLanguage: applyPopupLangChange });
   await ensurePopupUiModeV2();
   // El popup se destruye al cerrarse. Restauramos el último listado durante
   // la sesión del navegador y refrescamos el origen de datos sin bloquear la UI.

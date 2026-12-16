@@ -14,6 +14,7 @@ import {
 } from '../../shared/deployCoverage.js';
 import { randomStagingId } from '../../shared/randomId.js';
 import { showToast } from './toast.js';
+import { copyTextToClipboard } from '../lib/copyText.js';
 import { handleToolError } from '../../shared/reportToolError.js';
 import { getReturnContext, returnToQuickEditEditor } from '../lib/quickEditDeployContext.js';
 import { mountSfocOverlay, unmountSfocOverlay } from './sfocModal.js';
@@ -280,7 +281,7 @@ function formatDateTime(value) {
 function formatBytes(n) {
   const num = Number(n);
   if (!Number.isFinite(num) || num < 0) return '—';
-  return `${num.toLocaleString(getCurrentLang() === 'en' ? 'en-GB' : 'es-ES')} bytes`;
+  return `${num.toLocaleString(getCurrentLang() === 'fr' ? 'fr-FR' : getCurrentLang() === 'en' ? 'en-GB' : 'es-ES')} bytes`;
 }
 
 function parseDeployDateMs(value) {
@@ -662,6 +663,7 @@ function showPanelError(message) {
 
 function navigateToDetail(asyncId) {
   selectedAsyncId = asyncId || '';
+  updateDeployCopyErrorsButton();
   componentSearchQuery = '';
   const searchInput = /** @type {HTMLInputElement | null} */ (document.getElementById('deployStatusComponentsSearch'));
   if (searchInput) searchInput.value = '';
@@ -986,7 +988,7 @@ function renderInlineTestFailures(failures) {
 
 function renderInlineCoverageWarnings(warnings) {
   if (!warnings.length) return '';
-  const rows = warnings.map((warning) => `<tr><td>${escapeHtml([decodeDeployText(warning?.namespace), decodeDeployText(warning?.name)].filter(Boolean).join('.') || decodeDeployText(warning?.id) || t('deployStatus.coverageFailure'))}</td><td>${escapeHtml(decodeDeployText(warning?.message))}</td></tr>`).join('');
+  const rows = warnings.map((warning) => `<tr><td>${escapeHtml(getDeployCoverageWarningLabel(warning))}</td><td>${escapeHtml(decodeDeployText(warning?.message))}</td></tr>`).join('');
   return `<section><h4>${escapeHtml(t('deployStatus.sectionCoverageWarnings'))}</h4><div class="deploy-status-table-wrap"><table class="deploy-status-table"><thead><tr><th>${escapeHtml(t('deployStatus.colClass'))}</th><th>${escapeHtml(t('deployStatus.colMessage'))}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
@@ -1350,6 +1352,11 @@ function renderTestFailuresSection(soap) {
   }
 }
 
+function getDeployCoverageWarningLabel(warning) {
+  return [decodeDeployText(warning?.namespace), decodeDeployText(warning?.name)].filter(Boolean).join('.') ||
+    decodeDeployText(warning?.id) || t('deployStatus.coverageFailure');
+}
+
 function renderCoverageWarningsSection(soap) {
   const section = document.getElementById('deployStatusCoverageWarningsSection');
   const tbody = document.getElementById('deployStatusCoverageWarningsTbody');
@@ -1359,8 +1366,7 @@ function renderCoverageWarningsSection(soap) {
   section.classList.toggle('hidden', !warnings.length);
   tbody.innerHTML = '';
   for (const w of warnings) {
-    const classLabel =
-      [decodeDeployText(w.namespace), decodeDeployText(w.name)].filter(Boolean).join('.') || decodeDeployText(w.id) || t('deployStatus.coverageFailure');
+    const classLabel = getDeployCoverageWarningLabel(w);
     const message = decodeDeployText(w.message);
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -1419,6 +1425,50 @@ function updateDeployCoverageButton(row, soap) {
   const show = canShowDeployCoverage(soap, row);
   btn.classList.toggle('hidden', !show);
   btn.disabled = !show;
+}
+
+function collectDeployErrorRows(row, soap) {
+  const failures = soap?.runTestResult?.failures || [];
+  const codeCoverageWarnings = soap?.runTestResult?.codeCoverageWarnings || [];
+  const testRows = failures.map(({ className, methodName, message, stackTrace }) =>
+    [className, methodName, message, stackTrace].map(decodeDeployText));
+  const coverageRows = codeCoverageWarnings.map((warning) =>
+    [getDeployCoverageWarningLabel(warning), '', decodeDeployText(warning.message), '']);
+
+  const { errorMessage, errorStatusCode } = soap || {};
+  const coverageError = decodeDeployText(hasCoverageFailureInSoap({ errorMessage, errorStatusCode })
+    ? errorMessage || errorStatusCode
+    : hasCoverageFailureInRow(row) ? row.errorMessage || row.errorStatusCode : '').trim();
+  if (coverageError && !coverageRows.some(([, , message]) => message.trim() === coverageError)) {
+    coverageRows.push([t('deployStatus.coverageFailure'), '', coverageError, '']);
+  }
+
+  return [...testRows, ...coverageRows];
+}
+
+function formatDeployErrorsMarkdown(rows) {
+  const header = ['colClass', 'colMethod', 'colMessage', 'colStackTrace'].map((key) => t(`deployStatus.${key}`));
+  const formatRow = (cells) => `| ${cells.join(' | ')} |`;
+  const formatCell = (value) => escapeHtml(value)
+    .replace(/([\\`*_\[\]~])/g, '\\$1')
+    .replace(/\|/g, '&#124;')
+    .replace(/\r\n|\r|\n/g, '<br>');
+  return [formatRow(header), '| --- | --- | --- | --- |', ...rows.map((row) => formatRow(row.map(formatCell)))].join('\n');
+}
+
+function updateDeployCopyErrorsButton(row, soap) {
+  const btn = document.getElementById('deployStatusCopyErrorsBtn');
+  btn?.classList.toggle('hidden', !collectDeployErrorRows(row, soap).length);
+}
+
+async function copyDeployErrors() {
+  const detail = lastPollData?.detail;
+  if (viewMode !== 'detail' || lastPollData?.orgId !== state.leftOrgId || detail?.row?.asyncId !== selectedAsyncId) return;
+
+  const rows = collectDeployErrorRows(detail.row, detail.soap);
+  if (!rows.length) return;
+  const copied = await copyTextToClipboard(formatDeployErrorsMarkdown(rows));
+  showToast(t(copied ? 'deployStatus.errorsCopied' : 'deployStatus.copyErrorsFailed'), copied ? 'success' : 'error');
 }
 
 function closeDeployCoverageModal() {
@@ -1684,7 +1734,10 @@ async function openDeployCoverageModal() {
 
 function renderDetailView(data) {
   const detail = data?.detail;
-  if (!detail?.row) return;
+  if (!detail?.row) {
+    updateDeployCopyErrorsButton();
+    return;
+  }
 
   const row = detail.row;
   const rawSoap = detail.soap || {};
@@ -1740,6 +1793,7 @@ function renderDetailView(data) {
 
   updateCancelButton(row, viewSoap);
   updateDeployCoverageButton(row, soapReady ? rawSoap : viewSoap);
+  updateDeployCopyErrorsButton(row, soapReady ? rawSoap : null);
 }
 
 function renderSummaryView(data) {
@@ -1825,20 +1879,23 @@ export function updateDeployStatusPollingState() {
 }
 
 async function tickDeployStatus(opts = {}) {
-  if (!state.leftOrgId) return;
+  const orgId = state.leftOrgId;
+  if (!orgId) return;
+  const asyncId = viewMode === 'detail' ? selectedAsyncId : '';
   const showLoading = !!opts.showLoading;
   if (showLoading) setPanelLoading(true);
   try {
     const res = await bg({
       type: 'deployStatus:poll',
-      orgId: state.leftOrgId,
-      selectedAsyncId: viewMode === 'detail' ? selectedAsyncId : '',
+      orgId,
+      selectedAsyncId: asyncId,
       failedPage,
       succeededPage,
       pageSize: PAGE_SIZE,
-      fetchDetail: viewMode === 'detail' && !!selectedAsyncId,
+      fetchDetail: !!asyncId,
       knownCoverageHintIds: [...deployRowHintById.keys()]
     });
+    if (orgId !== state.leftOrgId || asyncId !== (viewMode === 'detail' ? selectedAsyncId : '')) return;
     if (!res?.ok) {
       if (viewMode === 'summary') {
         showPanelError(
@@ -1847,7 +1904,7 @@ async function tickDeployStatus(opts = {}) {
       }
       return;
     }
-    lastPollData = res;
+    lastPollData = { ...res, orgId };
     mergeFailedCoverageHints(res.failedCoverageHints);
     lastFetchedAt = Date.now();
     showPanelError('');
@@ -1991,6 +2048,10 @@ export function setupDeployStatusPanel() {
 
   document.getElementById('deployStatusCoverageBtn')?.addEventListener('click', () => {
     void openDeployCoverageModal();
+  });
+
+  document.getElementById('deployStatusCopyErrorsBtn')?.addEventListener('click', () => {
+    void copyDeployErrors();
   });
 
   document.getElementById('deployStatusCoverageModalClose')?.addEventListener('click', () => {

@@ -107,7 +107,7 @@ export function createDateTimePicker(input, opts = {}) {
   input.parentNode?.insertBefore(group, input);
   group.appendChild(input);
   group.appendChild(button);
-  const locale = getCurrentLang() === 'en' ? 'en' : 'es';
+  const locale = getCurrentLang();
   let settingValue = false;
   let api = null;
   let releaseFixedCalendar = null;

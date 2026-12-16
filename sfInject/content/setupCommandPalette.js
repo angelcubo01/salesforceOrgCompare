@@ -1,3 +1,4 @@
+import { externalGroup } from '../../shared/i18n/external.js';
 import { SETUP_PALETTE_PAGES } from './setupPaletteCatalog.js';
 import { isQuickLinksSalesforcePage } from './matchers/quickLinksPages.js';
 import { SFOC_TOOL_MODES, buildCustomQuickLinkUrl } from '../lib/quickLinkNavigation.js';
@@ -22,45 +23,10 @@ export const INTEGRATION_ID = 'setupCommandPalette';
 const ROOT_ID = 'sfoc-setup-command-palette';
 const MAX_RESULTS = 60;
 
-const COPY = Object.freeze({
-  es: {
-    title: 'Paleta de configuración Salesforce',
-    search: 'Buscar Setup, Quick links, herramientas, scripts o ficheros…',
-    searchLabel: 'Buscar en la paleta de configuración Salesforce',
-    hint: '↑↓ navegar · Enter abrir · Esc cerrar',
-    noResults: 'No hay resultados.', loadingFiles: 'Buscando ficheros del entorno…',
-    setup: 'Setup Salesforce',
-    users: 'Usuarios', active: 'Activo', inactive: 'Inactivo', openUser: 'Abrir usuario', loginAs: 'Login As', viewUser: 'Ver usuario',
-    loginCurrent: 'Login As en esta pestaña', loginNew: 'Login As en una nueva pestaña', loginIncognito: 'Login As en incógnito',
-    summary: 'Resumen', permissionSets: 'Permission Sets', permissionGroups: 'Permission Set Groups', logs: 'Logs', close: 'Cerrar', copyId: 'Copiar ID', copied: 'Copiado.',
-    name: 'Nombre', username: 'Username', email: 'Email', alias: 'Alias', federation: 'Federation Identifier', profile: 'Perfil', role: 'Rol', userType: 'Tipo de usuario', language: 'Idioma', locale: 'Configuración regional', timeZone: 'Zona horaria', lastLogin: 'Último acceso', created: 'Creado', userId: 'User ID',
-    available: 'Disponibles', assigned: 'Asignados', filter: 'Filtrar', assign: 'Asignar →', remove: '← Retirar', direct: 'Directo', inherited: 'Heredado por grupo', empty: 'No hay elementos.', loading: 'Cargando…', done: 'Actualizado.', partial: 'Actualización parcial; revisa los elementos.', confirmRemove: '¿Quieres retirar las asignaciones seleccionadas?',
-    debugLevel: 'Debug Level', expires: 'Expira', activate: 'Activar logs', renew: 'Renovar', changeLevel: 'Cambiar Debug Level', deactivate: 'Desactivar', openLogs: 'Abrir Debug Logs', trace_none: 'Logs no configurados', trace_active: 'Logs activos', trace_soon: 'Los logs caducan pronto', trace_expired: 'Logs caducados', unavailable: 'No disponible', error: 'No se pudo completar la operación.', incognitoAuth: 'Si Salesforce solicita autenticación en incógnito, inicia sesión como administrador y Login As continuará automáticamente.', INCOGNITO_NOT_ENABLED: 'Activa «Permitir en incógnito» en la configuración de la extensión.', USER_INACTIVE: 'Login As no está disponible para un usuario inactivo.',
-    quickLinks: 'Quick links del entorno', tools: 'Herramientas SFOC', scripts: 'Scripts',
-    savedScripts: 'Scripts Apex guardados', savedFiles: 'Ficheros del entorno',
-    openInNewTab: 'Abrir en una nueva pestaña', anonymousApex: 'Abrir Anonymous Apex en SFOC'
-  },
-  en: {
-    title: 'Salesforce Setup palette',
-    search: 'Search Setup, Quick links, tools, scripts, or files…',
-    searchLabel: 'Search Salesforce Setup palette',
-    hint: '↑↓ navigate · Enter open · Esc close',
-    noResults: 'No results.', loadingFiles: 'Searching environment files…',
-    setup: 'Salesforce Setup',
-    users: 'Users', active: 'Active', inactive: 'Inactive', openUser: 'Open user', loginAs: 'Login As', viewUser: 'View user',
-    loginCurrent: 'Login As in this tab', loginNew: 'Login As in a new tab', loginIncognito: 'Login As in incognito',
-    summary: 'Summary', permissionSets: 'Permission Sets', permissionGroups: 'Permission Set Groups', logs: 'Logs', close: 'Close', copyId: 'Copy ID', copied: 'Copied.',
-    name: 'Name', username: 'Username', email: 'Email', alias: 'Alias', federation: 'Federation Identifier', profile: 'Profile', role: 'Role', userType: 'User type', language: 'Language', locale: 'Locale', timeZone: 'Time zone', lastLogin: 'Last login', created: 'Created', userId: 'User ID',
-    available: 'Available', assigned: 'Assigned', filter: 'Filter', assign: 'Assign →', remove: '← Remove', direct: 'Direct', inherited: 'Inherited from group', empty: 'No items.', loading: 'Loading…', done: 'Updated.', partial: 'Partial update; review the items.', confirmRemove: 'Remove the selected assignments?',
-    debugLevel: 'Debug Level', expires: 'Expires', activate: 'Enable logs', renew: 'Renew', changeLevel: 'Change Debug Level', deactivate: 'Disable', openLogs: 'Open Debug Logs', trace_none: 'Logs not configured', trace_active: 'Logs active', trace_soon: 'Logs expire soon', trace_expired: 'Logs expired', unavailable: 'Unavailable', error: 'The operation could not be completed.', incognitoAuth: 'If Salesforce requests authentication in incognito, sign in as an administrator and Login As will continue automatically.', INCOGNITO_NOT_ENABLED: 'Enable “Allow in incognito” in the extension settings.', USER_INACTIVE: 'Login As is unavailable for an inactive user.',
-    quickLinks: 'Environment Quick links', tools: 'SFOC tools', scripts: 'Scripts',
-    savedScripts: 'Saved Apex scripts', savedFiles: 'Environment files',
-    openInNewTab: 'Open in a new tab', anonymousApex: 'Open Anonymous Apex in SFOC'
-  }
-});
+
 
 function copyFor(lang) {
-  return COPY[lang === 'en' ? 'en' : 'es'];
+  return externalGroup(lang, 'setupPalette');
 }
 
 function humanize(value) {
@@ -329,9 +295,7 @@ function createPalette(doc, ctx) {
         scriptId: entry.scriptId, bundleId: entry.bundleId, openInNewTab
       });
     } catch {
-      ctx.onError?.(ctx.lang === 'en'
-        ? 'The selected item could not be opened in SFOC.'
-        : 'No se pudo abrir el elemento seleccionado en SFOC.');
+      ctx.onError?.(externalGroup(ctx.lang, 'setupPalette').openError);
     }
   };
   const render = () => {

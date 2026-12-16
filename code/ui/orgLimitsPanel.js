@@ -129,7 +129,7 @@ function left(entry) {
 
 function formatCount(value) {
   const lang = getCurrentLang && getCurrentLang() ? getCurrentLang() : 'es';
-  return Number(value || 0).toLocaleString(lang === 'es' ? 'es-ES' : 'en-US');
+  return Number(value || 0).toLocaleString(lang);
 }
 
 function usageLine(label, entry) {

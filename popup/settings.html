@@ -67,6 +67,7 @@
             </div>
             <button type="button" class="sfoc-btn sfoc-btn--primary" id="settingsLogiAccessOpen" aria-haspopup="dialog" data-i18n="settings.logiAccess.open"></button>
           </section>
+          <div id="settingsLogiRevokeGeneral"></div>
           <label class="settings-label" for="settingsDateDisplayFormat" data-i18n="settings.dateDisplayFormat"></label>
           <select id="settingsDateDisplayFormat" class="settings-select settings-select--full"></select>
           <p class="settings-hint" data-i18n="settings.dateDisplayFormatHint"></p>
@@ -155,8 +156,12 @@
           <h2 id="settings-logi-heading" class="settings-card-title" data-i18n="settings.logi.sectionTitle">Logi · IA</h2>
           <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.leadAll"></p>
           <label class="settings-label" for="settingsLogiLanguage" data-i18n="settings.logi.language"></label>
-          <select id="settingsLogiLanguage" class="settings-logi-select settings-select--full"></select>
-          <p class="settings-hint" data-i18n="settings.logi.languageHint"></p>
+          <div class="settings-btn-row settings-logi-language-row">
+            <select id="settingsLogiLanguage" class="settings-logi-select" aria-describedby="settingsLogiLanguageHint"></select>
+            <button type="button" id="settingsLogiSave" class="settings-secondary settings-primary-action" data-i18n="settings.logi.saveLanguage"></button>
+          </div>
+          <p id="settingsLogiLanguageHint" class="settings-hint" data-i18n="settings.logi.languageHint"></p>
+          <p id="settingsLogiStatus" class="settings-status settings-logi-status" role="status"></p>
           <div id="settingsLogiUsage" class="settings-logi-usage" hidden>
             <h3 class="settings-logi-usage-title" data-i18n="settings.logi.usageTitle">Uso</h3>
             <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.usageHint"></p>
@@ -165,14 +170,14 @@
           <h3 class="settings-logi-usage-title" id="settingsLogiModesHeading" data-i18n="settings.logi.modesTitle"></h3>
           <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.pickProvider"></p>
           <div id="settingsLogiModes" class="settings-logi-modes" role="radiogroup" aria-labelledby="settingsLogiModesHeading"></div>
-          <div class="settings-btn-row">
-            <button type="button" id="settingsLogiSave" class="settings-secondary settings-primary-action" data-i18n="settings.logi.saveLanguage"></button>
-          </div>
-          <p id="settingsLogiStatus" class="settings-status" role="status"></p>
-          <div class="settings-actions">
+          <div class="settings-btn-row settings-logi-account-actions">
             <button type="button" class="settings-secondary settings-logi-danger" id="settingsLogiClearHistory" data-i18n="settings.logi.clearHistory" aria-haspopup="dialog"></button>
+            <div id="settingsLogiRevokeControl" hidden>
+              <button type="button" class="settings-secondary settings-logi-danger" id="settingsLogiRevokeAccess" data-i18n="settings.logi.revokeAccess" aria-haspopup="dialog"></button>
+              <p id="settingsLogiRevokeStatus" class="settings-status" role="status" tabindex="-1" data-i18n="settings.logi.revokePending" hidden></p>
+            </div>
           </div>
-          <p id="settingsLogiHistoryStatus" class="settings-status" role="status"></p>
+          <p id="settingsLogiHistoryStatus" class="settings-status settings-logi-status" role="status"></p>
         </section>
 
         <section class="settings-card" aria-labelledby="settings-orgs-heading" data-settings-tab-content="general">

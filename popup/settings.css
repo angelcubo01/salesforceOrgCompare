@@ -1199,6 +1199,39 @@ html[data-ui-theme='light'] .settings-secondary:hover {
   border-color: var(--sfoc-light-border);
 }
 
+.settings-logi-language-row {
+  margin-top: 0;
+  align-items: center;
+}
+
+.settings-logi-language-row select {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.settings-logi-account-actions {
+  align-items: center;
+}
+
+.settings-logi-account-actions #settingsLogiRevokeControl:not([hidden]) {
+  display: contents;
+}
+
+#settingsLogiRevokeGeneral #settingsLogiRevokeControl {
+  margin-block: 12px;
+}
+
+.settings-logi-account-actions .settings-status {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.settings-logi-status:empty {
+  position: absolute;
+  margin: 0;
+  min-height: 0;
+}
+
 .settings-logi-modes {
   display: flex;
   flex-direction: column;
@@ -1290,8 +1323,8 @@ html[data-ui-theme='light'] .settings-logi-actions button:disabled {
   background: var(--sfoc-light-bg-surface, #f1f5f9);
   border-color: var(--sfoc-light-border);
 }
-.settings-logi-danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); }
-.settings-logi-danger:hover:not(:disabled) { background: rgba(248, 113, 113, 0.12); }
+html[data-sfoc-document='settings'] .settings-logi-danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); }
+html[data-sfoc-document='settings'] .settings-logi-danger:hover:not(:disabled) { background: rgba(248, 113, 113, 0.12); }
 .settings-logi-link { font-size: 0.85rem; color: #7dd3fc; }
 .settings-logi-confirm {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;

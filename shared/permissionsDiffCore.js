@@ -321,6 +321,19 @@ export function parseResourceInput(raw, resourceType) {
   };
 }
 
+export function isPermissionResourceApiName(value) {
+  return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,127}$/.test(value);
+}
+
+/** Reads an exact object or Object.Field name from a Setup link. */
+export function parseExactPermissionResource(value) {
+  if (typeof value !== 'string') return null;
+  const [objectApiName, fieldApiName, extra] = value.split('.');
+  if (extra !== undefined || !isPermissionResourceApiName(objectApiName) ||
+      (fieldApiName !== undefined && !isPermissionResourceApiName(fieldApiName))) return null;
+  return parseResourceInput(value, fieldApiName ? 'field' : 'object');
+}
+
 /**
  * Fase del autocompletado en modo campo: objetos hasta «.», campos del objeto después.
  * @param {string} raw

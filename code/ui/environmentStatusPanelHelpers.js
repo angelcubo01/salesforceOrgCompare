@@ -69,7 +69,7 @@ export function formatDuration(milliseconds) {
 export function formatTrustDate(value, locale = 'es') {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString(locale === 'en' ? 'en-GB' : 'es-ES', {
+  return date.toLocaleString(locale === 'fr' ? 'fr-FR' : locale === 'en' ? 'en-GB' : 'es-ES', {
     day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
   });
 }

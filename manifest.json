@@ -33,6 +33,7 @@
     "storage",
     "tabs"
   ],
+  "optional_permissions": ["browsingData"],
   "host_permissions": [
   "https://*.salesforce.com/*",
   "https://*.my.salesforce.com/*",

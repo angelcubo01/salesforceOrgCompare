@@ -1,3 +1,4 @@
+import { externalGroup } from '../shared/i18n/external.js';
 import {
   fetchOrgLimits,
   fetchOrganizationStatus,
@@ -33,13 +34,14 @@ const EN = {
 };
 function toEnglish(value) { if (typeof value !== 'string') return value; const raw = value; return EN[raw] || raw.replace(/^Trace flags activos$/, 'Active trace flags'); }
 function localizeResult(result, locale) {
-  if (locale !== 'en') return result;
+  if (locale !== 'en' && locale !== 'fr') return result;
+  const translate = locale === 'fr' ? (value) => externalGroup('fr', 'healthResult')[value] || value : toEnglish;
   return {
     ...result,
-    columns: (result.columns || []).map(toEnglish),
-    rows: (result.rows || []).map((row) => row.map(toEnglish)),
-    metrics: (result.metrics || []).map((metric) => ({ ...metric, label: toEnglish(metric.label) })),
-    chart: result.chart ? { ...result.chart, labels: (result.chart.labels || []).map(toEnglish), suffix: toEnglish(result.chart.suffix) } : result.chart,
+    columns: (result.columns || []).map(translate),
+    rows: (result.rows || []).map((row) => row.map(translate)),
+    metrics: (result.metrics || []).map((metric) => ({ ...metric, label: translate(metric.label), ...(locale === 'fr' ? { sourceLabel: metric.label } : {}) })),
+    chart: result.chart ? { ...result.chart, labels: (result.chart.labels || []).map(translate), suffix: translate(result.chart.suffix) } : result.chart,
     note: result.note === 'Salesforce solo expone esta información cuando la funcionalidad está disponible en la organización.' ? 'Salesforce exposes this information only when the feature is available in the organization.' : result.note
   };
 }

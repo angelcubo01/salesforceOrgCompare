@@ -8,9 +8,14 @@ import {
   normalizeOnboardingPrefs,
   markFirstInstallWelcomeDismissedInPrefs
 } from '../shared/onboardingPrefs.js';
-import { getOrCreateTelemetryInstallId } from '../shared/telemetryInstallId.js';
+import {
+  TELEMETRY_INSTALL_ID_KEY,
+  getOrCreateTelemetryInstallId
+} from '../shared/telemetryInstallId.js';
 import { sendPosthogLifecycleEvent } from './posthogTelemetry.js';
 
+/** Clave donde `shared/i18n.js` guarda el idioma elegido en la app (`es` | `en`). */
+const UI_LANGUAGE_KEY = 'soc_language';
 const HEARTBEAT_ALARM = 'sfoc_extension_active';
 /** Mínimo entre pings `extension_active` (12 h). */
 const ACTIVE_PING_MIN_MS = 12 * 60 * 60 * 1000;
@@ -35,6 +40,15 @@ export function installExtensionLifecycleTelemetry() {
     }
   });
 
+  // La URL de desinstalación lleva el idioma de la app y el installId: se mantiene al día
+  // cuando cambian (Chrome la conserva, pero el usuario puede cambiar de idioma en cualquier momento).
+  chrome.storage?.onChanged?.addListener((changes, area) => {
+    if (area === 'local' && (changes[UI_LANGUAGE_KEY] || changes[TELEMETRY_INSTALL_ID_KEY])) {
+      void refreshUninstallFeedbackUrl();
+    }
+  });
+  void refreshUninstallFeedbackUrl();
+
   void ensureActiveHeartbeatAlarm();
   void maybeSendExtensionActive('service_worker_boot');
 }
@@ -43,6 +57,14 @@ export function installExtensionLifecycleTelemetry() {
  * @param {chrome.runtime.InstalledDetails} details
  */
 export async function handleExtensionInstalled(details) {
+  if (details?.reason === 'install') {
+    try {
+      await chrome.tabs.create({ url: 'https://salesforceorgcompare.com/welcome' });
+    } catch {
+      /* No impedir el resto de la inicialización si no se puede abrir la página. */
+    }
+  }
+
   const installId = await getOrCreateTelemetryInstallId();
   await configureUninstallFeedbackUrl(installId);
 
@@ -147,18 +169,56 @@ async function ensureActiveHeartbeatAlarm() {
 }
 
 /**
- * Al desinstalar, Chrome abre esta URL (allí puedes capturar `extension_uninstalled` con PostHog web).
+ * Idioma de la app (el mismo que ve el usuario en el popup y el Workbench). Sin preferencia guardada
+ * la app arranca en inglés (ver `shared/i18n.js`), así que aquí también.
+ * @returns {Promise<'es' | 'en'>}
+ */
+export async function resolveUninstallFeedbackLang() {
+  try {
+    const r = await chrome.storage.local.get(UI_LANGUAGE_KEY);
+    const stored = r?.[UI_LANGUAGE_KEY];
+    if (stored === 'es' || stored === 'en') return stored;
+  } catch {
+    /* ignore */
+  }
+  return 'en';
+}
+
+/**
+ * @param {{ installId: string, version?: string, lang?: string }} params
+ * @returns {string}
+ */
+export function buildUninstallFeedbackUrl({ installId, version = '', lang = 'en' }) {
+  const url = new URL(UNINSTALL_FEEDBACK_URL);
+  url.searchParams.set('sfoc', 'uninstall');
+  url.searchParams.set('id', installId);
+  url.searchParams.set('v', String(version || '').slice(0, 32));
+  url.searchParams.set('lang', lang === 'es' ? 'es' : 'en');
+  return url.href;
+}
+
+/**
+ * Al desinstalar, Chrome abre esta URL (allí se captura `extension_uninstalled` con PostHog web
+ * y se muestra la página en el idioma de la app).
  * @param {string} installId
  */
 export async function configureUninstallFeedbackUrl(installId) {
   if (!UNINSTALL_FEEDBACK_URL || !installId) return;
   try {
     const manifest = chrome.runtime.getManifest();
-    const url = new URL(UNINSTALL_FEEDBACK_URL);
-    url.searchParams.set('sfoc', 'uninstall');
-    url.searchParams.set('id', installId);
-    url.searchParams.set('v', String(manifest.version || '').slice(0, 32));
-    await chrome.runtime.setUninstallURL(url.href);
+    const lang = await resolveUninstallFeedbackLang();
+    await chrome.runtime.setUninstallURL(
+      buildUninstallFeedbackUrl({ installId, version: manifest.version, lang })
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Vuelve a calcular la URL de desinstalación con el installId e idioma actuales. */
+export async function refreshUninstallFeedbackUrl() {
+  try {
+    await configureUninstallFeedbackUrl(await getOrCreateTelemetryInstallId());
   } catch {
     /* ignore */
   }

@@ -1,3 +1,4 @@
+import { externalGroup } from '../../../shared/i18n/external.js';
 import { isQuickLinksSalesforcePage } from '../matchers/quickLinksPages.js';
 import { mountDebouncedDomObserver } from './observer.js';
 import { sfInjectSend } from '../bridge.js';
@@ -90,9 +91,7 @@ function appendQuickLinksSectionTitle(doc, menu, title) {
 }
 
 function recordQuickActionSuccessMessage(name, lang) {
-  return lang === 'en'
-    ? `Record Quick Action “${name}” completed successfully.`
-    : `La Record Quick Action “${name}” se ha ejecutado correctamente.`;
+  return externalGroup(lang, 'quickAction').success.replace('{name}', name);
 }
 
 function queueRecordQuickActionNotice(message) {
@@ -133,15 +132,15 @@ function createRecordQuickActionRow(doc, action, ctx) {
     if (option.disabled) return;
     option.disabled = true;
     const originalLabel = label.textContent;
-    label.textContent = ctx.lang === 'en' ? 'Running…' : 'Ejecutando…';
-    const dismissLoading = ctx.onLoading?.(ctx.lang === 'en' ? 'Running Record Quick Action…' : 'Ejecutando Record Quick Action…') || (() => {});
+    label.textContent = externalGroup(ctx.lang, 'quickAction').running;
+    const dismissLoading = ctx.onLoading?.(externalGroup(ctx.lang, 'quickAction').runningAction) || (() => {});
     void sfInjectSend({
       type: 'sfInject:executeRecordQuickAction', orgId: ctx.orgId,
       recordId: ctx.recordId, actionId: action.id
     }).then((result) => {
       dismissLoading();
       if (!result?.ok) {
-        ctx.onError?.(ctx.lang === 'en' ? 'The Record Quick Action could not be completed.' : 'No se ha podido ejecutar la Record Quick Action.');
+        ctx.onError?.(externalGroup(ctx.lang, 'quickAction').failed);
         option.disabled = false;
         label.textContent = originalLabel;
         return;
@@ -150,7 +149,7 @@ function createRecordQuickActionRow(doc, action, ctx) {
       window.location.reload();
     }).catch(() => {
       dismissLoading();
-      ctx.onError?.(ctx.lang === 'en' ? 'The Record Quick Action could not be completed.' : 'No se ha podido ejecutar la Record Quick Action.');
+      ctx.onError?.(externalGroup(ctx.lang, 'quickAction').failed);
       option.disabled = false;
       label.textContent = originalLabel;
     });
@@ -158,7 +157,7 @@ function createRecordQuickActionRow(doc, action, ctx) {
   const configure = doc.createElement('button');
   configure.type = 'button';
   configure.className = 'sfoc-quick-links-menu-record-action-configure';
-  const configureLabel = ctx.lang === 'en' ? 'Configure Record Quick Action' : 'Configurar Record Quick Action';
+  const configureLabel = externalGroup(ctx.lang, 'quickAction').configure;
   configure.title = configureLabel;
   configure.setAttribute('aria-label', configureLabel);
   configure.appendChild(createQuickLinkIcon(doc, 'settings', '#0f9d72'));
@@ -169,8 +168,8 @@ function createRecordQuickActionRow(doc, action, ctx) {
       type: 'sfInject:openRecordQuickActionConfig', orgId: ctx.orgId,
       recordId: ctx.recordId, actionId: action.id
     }).then((result) => {
-      if (!result?.ok) ctx.onError?.(ctx.lang === 'en' ? 'The Record Quick Action configuration could not be opened.' : 'No se ha podido abrir la configuración de la Record Quick Action.');
-    }).catch(() => ctx.onError?.(ctx.lang === 'en' ? 'The Record Quick Action configuration could not be opened.' : 'No se ha podido abrir la configuración de la Record Quick Action.'));
+      if (!result?.ok) ctx.onError?.(externalGroup(ctx.lang, 'quickAction').configureFailed);
+    }).catch(() => ctx.onError?.(externalGroup(ctx.lang, 'quickAction').configureFailed));
   });
   row.append(option, configure);
   return row;

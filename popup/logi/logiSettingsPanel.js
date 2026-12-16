@@ -579,7 +579,9 @@ function applyLogiConfig(config) {
   if (!section) return;
   lastConfig = config || {};
   const visible = config?.showLogiSettings === true && config?.enabled === true;
-  document.dispatchEvent(new CustomEvent('sfoc:settings-logi-availability', { detail: { visible } }));
+  document.dispatchEvent(new CustomEvent('sfoc:settings-logi-availability', {
+    detail: { visible, canRevokeAccess: config?.enabled === true && config?.operational === true }
+  }));
   if (!visible) {
     const usageSection = document.getElementById('settingsLogiUsage');
     if (usageSection) usageSection.hidden = true;
@@ -616,7 +618,11 @@ export async function refreshLogiSettingsPanel() {
       applyLogiConfig(res.config);
     } else {
       document.dispatchEvent(new CustomEvent('sfoc:settings-logi-availability', {
-        detail: { visible: false, canRequestAccess: res?.reason === 'LOGI_NOT_ENTITLED' }
+        detail: {
+          visible: false,
+          canRequestAccess: res?.reason === 'LOGI_NOT_ENTITLED',
+          canRevokeAccess: res?.reason === 'TELEMETRY_REQUIRED'
+        }
       }));
     }
   } catch { /* the tab simply stays hidden */ }

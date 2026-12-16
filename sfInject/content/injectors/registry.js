@@ -8,6 +8,8 @@ import { userTraceFlagsEnhanceIntegration } from './userTraceFlagsEnhance.js';
 import { deployStatusInlineDetailsIntegration } from './deployStatusInlineDetails.js';
 import { deployStatusDetailSourceLinksIntegration } from './deployStatusDetailSourceLinks.js';
 import { quickLinksIntegration } from './quickLinksTestButton.js';
+import { cacheReloadIntegration } from './cacheReload.js';
+import { objectPermissionAnalysisIntegration } from './objectPermissionAnalysis.js';
 import { setupCommandPaletteIntegration } from '../setupCommandPalette.js';
 
 export const SF_INJECT_CONTENT_INTEGRATIONS = [
@@ -17,5 +19,7 @@ export const SF_INJECT_CONTENT_INTEGRATIONS = [
   deployStatusInlineDetailsIntegration,
   deployStatusDetailSourceLinksIntegration,
   quickLinksIntegration,
+  cacheReloadIntegration,
+  objectPermissionAnalysisIntegration,
   setupCommandPaletteIntegration
 ];

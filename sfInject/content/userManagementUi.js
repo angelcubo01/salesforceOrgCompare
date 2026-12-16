@@ -60,5 +60,5 @@ export function message(doc, text, kind = 'info') {
   node.append(icon(doc, kind === 'success' ? 'check' : 'warning'), element(doc, 'span', '', text)); return node;
 }
 export function formatUserDate(date, lang, fallback) {
-  const ms = Date.parse(date || ''); return Number.isFinite(ms) ? new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(ms) : fallback;
+  const ms = Date.parse(date || ''); return Number.isFinite(ms) ? new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : lang === 'en' ? 'en-GB' : 'es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(ms) : fallback;
 }

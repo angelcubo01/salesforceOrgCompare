@@ -4,6 +4,10 @@
  * Reuses the settings.logi.* keys already defined in logiUi.js / i18n.js.
  */
 export const logiSettingsEs = {
+  'settings.logi.revokeAccess': 'Solicitar baja de Logi',
+  'settings.logi.revokePrompt': 'Enviaremos el identificador de esta instalación al administrador de Logi. El acceso se retirará cuando apruebe la baja.',
+  'settings.logi.revokePending': 'Solicitud enviada. Pendiente de aprobación por el administrador.',
+  'settings.logi.revokeFailed': 'No pudimos enviar la solicitud de baja. Inténtalo de nuevo.',
   'settings.logi.clearHistory': 'Borrar historial de chats',
   'settings.logi.clearHistoryPrompt': 'Se borrarán todos los chats guardados en este perfil, incluidos los fijados. Esta acción no se puede deshacer.',
   'settings.logi.historyCleared': 'Historial de chats borrado.',
@@ -40,6 +44,10 @@ export const logiSettingsEs = {
 };
 
 export const logiSettingsEn = {
+  'settings.logi.revokeAccess': 'Request to leave Logi',
+  'settings.logi.revokePrompt': 'We will send this installation’s ID to the Logi administrator. Access will be revoked once they approve your request.',
+  'settings.logi.revokePending': 'Request sent. Waiting for administrator approval.',
+  'settings.logi.revokeFailed': 'Could not send your request to leave Logi. Try again.',
   'settings.logi.clearHistory': 'Clear chat history',
   'settings.logi.clearHistoryPrompt': 'This deletes every chat saved in this profile, including pinned chats. This cannot be undone.',
   'settings.logi.historyCleared': 'Chat history cleared.',

@@ -473,6 +473,7 @@ import {
   isReadOnlySalesforceQuery
 } from './logi/apexLogAiAdvisor.js';
 import { cancelAllLogiRequests } from './logi/logiAdvisorRequests.js';
+import { requestLogiAccessRevocation } from './logi/logiRevokeAccess.js';
 import { deleteAllLogiConversations } from '../shared/logi/logiAdvisorSession.js';
 import { slimQueryRecords } from '../shared/logi/apexLogAiContext.js';
 import { assertLogiEntitlement } from '../shared/logi/logiEntitlement.js';
@@ -3541,13 +3542,20 @@ export function installMessageHandlers() {
           }
           case 'permissionsDiff:fetchByResource': {
             const { orgId, resourceType, resourceInput, containerFilter } = message;
+            const exactResource = message.exactResource === true;
+            if (exactResource && sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL('code/code.html')) {
+              reply({ ok: false, reason: 'FORBIDDEN' });
+              break;
+            }
             const saved = await loadSavedOrgs();
-            const org = saved[orgId];
+            const org = Object.hasOwn(saved, orgId) ? saved[orgId] : null;
             if (!org) {
               reply({ ok: false, error: 'Org not saved' });
               break;
             }
-            const sid = await resolveSidForOrg(org);
+            const sid = exactResource
+              ? await resolveSidForOrgInTab(org, sender.tab?.id, { strictStore: true, allowCurrentContextFallback: true })
+              : await resolveSidForOrg(org);
             if (!sid) {
               reply({ ok: false, reason: 'NO_SID' });
               break;
@@ -3561,10 +3569,10 @@ export function installMessageHandlers() {
               const data = await fetchAccessByResource(
                 org.instanceUrl,
                 sid,
-                org.apiVersion,
+                org.apiVersion || '63.0',
                 rt,
                 resourceInput,
-                { containerFilter: filter }
+                { containerFilter: filter, exactResource }
               );
               reply({ ok: true, ...data });
             } catch (e) {
@@ -3836,6 +3844,10 @@ export function installMessageHandlers() {
           case 'aiAdvisor:compactHistory': {
             try { reply(await handleLogiAdvisorCompactHistory(message)); }
             catch (e) { replyLogiHandlerError(reply, e); }
+            break;
+          }
+          case 'logi:requestRevokeAccess': {
+            reply(await requestLogiAccessRevocation(sender));
             break;
           }
           case 'logi:clearConversations': {

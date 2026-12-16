@@ -175,6 +175,53 @@
   white-space: nowrap;
 }
 
+.sfoc-cache-reload-item {
+  display: flex;
+  align-items: center;
+  margin-inline-end: 0.5rem;
+}
+
+.sfoc-cache-reload-button {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1.875rem;
+  height: 1.875rem;
+  padding: 0;
+  border: 1px solid #5eb4ff;
+  border-radius: 0.3rem;
+  color: #f3f6fb;
+  background: #163a5f;
+  cursor: pointer;
+}
+
+.sfoc-cache-reload-button:hover:not(:disabled) {
+  border-color: #f3f6fb;
+  color: #fff;
+  background: #0b5cab;
+}
+
+.sfoc-cache-reload-button:focus-visible {
+  outline: 2px solid #0b5cab;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.sfoc-cache-reload-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.sfoc-cache-reload-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .sfoc-quick-links-menu {
   position: absolute;
   z-index: 2147483646;
@@ -738,4 +785,48 @@ span.sfoc-utf-badge {
     animation: none;
     transition: none;
   }
+}
+.sfoc-object-permissions-button.slds-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-end: .5rem;
+  padding: .25rem .75rem;
+  border: 1px solid #00665f;
+  border-radius: .25rem;
+  background: #00736b;
+  color: #fff;
+  line-height: 1.25;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.sfoc-object-permissions-button.sfoc-object-permissions-float,
+.sfoc-object-permissions-button.sfoc-object-permissions-fallback {
+  float: right;
+}
+
+.sfoc-object-permissions-menu {
+  min-inline-size: max-content;
+}
+
+.sfoc-object-permissions-menu a.sfoc-object-permissions-menu-action {
+  display: block;
+  padding: .375rem .75rem;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sfoc-object-permissions-button.slds-button:hover,
+.sfoc-object-permissions-button.slds-button:focus-visible {
+  background: #005952;
+  color: #fff;
+}
+
+.sfoc-object-permissions-button:focus-visible,
+.sfoc-object-permissions-menu-action:focus-visible {
+  outline: 2px solid #159b91;
+  outline-offset: 2px;
 }

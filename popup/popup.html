@@ -97,68 +97,32 @@
     </footer>
 
     <div id="popupWelcomeModal" class="popup-welcome-modal hidden" aria-hidden="true">
-      <div class="popup-welcome-panel" role="dialog" aria-modal="true"
-        aria-labelledby="popupWelcomeTitle" aria-describedby="popupWelcomeSubtitle">
-        <header class="popup-welcome-top">
-          <div class="popup-welcome-brand">
-            <img class="popup-welcome-logo" src="../icons/icon-128.png" width="40" height="40" alt="" />
-            <span>Salesforce Org Compare</span>
-          </div>
-          <div class="popup-welcome-controls">
-            <label for="popupLangSelect" class="sr-only" data-i18n="popup.language"></label>
-            <select id="popupLangSelect" class="popup-lang-select"></select>
-            <button type="button" id="popupWelcomeCloseBtn" class="popup-welcome-close"
-              data-i18n-title="popup.help.close" data-i18n-aria-label="popup.help.close">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <path d="m6 6 12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </div>
-        </header>
-
-        <div class="popup-welcome-content">
-          <h2 id="popupWelcomeTitle" class="popup-welcome-title" tabindex="-1" data-i18n="popup.welcome.title"></h2>
-          <p id="popupWelcomeSubtitle" class="popup-welcome-subtitle" data-i18n="popup.welcome.subtitle"></p>
-          <ol class="popup-welcome-steps" role="list">
-            <li class="popup-welcome-step" data-welcome-step="login">
-              <span class="popup-welcome-step-number" aria-hidden="true">1</span>
-              <span data-i18n="popup.welcome.step1.title"></span>
-            </li>
-            <li class="popup-welcome-step" data-welcome-step="save">
-              <span class="popup-welcome-step-number" aria-hidden="true">2</span>
-              <span data-i18n="popup.welcome.step2.title"></span>
-            </li>
-            <li class="popup-welcome-step" data-welcome-step="saved">
-              <span class="popup-welcome-step-number" aria-hidden="true">3</span>
-              <span data-i18n="popup.welcome.step3.title"></span>
-            </li>
-          </ol>
-
-          <div class="popup-welcome-status" role="status" aria-atomic="true">
-            <span class="popup-welcome-status-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <path class="popup-welcome-icon-login" d="M3 5h18v13H3zM8 21h8m-4-3v3M3 9h18" />
-                <path class="popup-welcome-icon-save" d="M12 5v14M5 12h14" />
-                <path class="popup-welcome-icon-saved" d="m5 12 4 4L19 6" />
-              </svg>
-            </span>
-            <div class="popup-welcome-status-copy">
-              <h3 id="popupWelcomeStatusTitle"></h3>
-              <p id="popupWelcomeStatusText"></p>
-            </div>
-          </div>
-          <p id="popupWelcomeError" class="popup-welcome-error hidden" role="alert"></p>
-        </div>
-
-        <footer class="popup-welcome-foot">
-          <button type="button" id="popupWelcomeSecondaryBtn" class="popup-welcome-secondary"></button>
-          <button type="button" id="popupWelcomePrimaryBtn" class="popup-welcome-primary">
-            <span id="popupWelcomePrimaryLabel"></span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 12h14m-6-6 6 6-6 6" />
-            </svg>
+      <div class="popup-welcome-panel" role="dialog" aria-modal="true" aria-labelledby="popupWelcomeTitle">
+        <img class="popup-welcome-logo" src="../icons/icon-128.png" width="40" height="40" alt="" />
+        <h2 id="popupWelcomeTitle" class="popup-welcome-title" tabindex="-1" data-i18n="popup.welcome.chooseLanguage">Choose your language</h2>
+        <div class="popup-welcome-languages">
+          <button type="button" class="popup-welcome-language" data-language="es" lang="es" aria-pressed="false">
+            <svg class="popup-welcome-flag" viewBox="0 0 36 24" aria-hidden="true"><rect width="36" height="24" fill="#c60b1e"/><path fill="#ffc400" d="M0 6h36v12H0z"/></svg>
+            <span>Espa&ntilde;ol</span>
           </button>
-        </footer>
+          <button type="button" class="popup-welcome-language" data-language="en" lang="en" aria-pressed="false">
+            <svg class="popup-welcome-flag" viewBox="0 0 36 24" aria-hidden="true"><rect width="36" height="24" fill="#012169"/><path d="M0 0l36 24M36 0L0 24" stroke="#fff" stroke-width="5"/><path d="M0 0l36 24M36 0L0 24" stroke="#c8102e" stroke-width="2"/><path d="M18 0v24M0 12h36" stroke="#fff" stroke-width="8"/><path d="M18 0v24M0 12h36" stroke="#c8102e" stroke-width="4"/></svg>
+            <span>English</span>
+          </button>
+          <button type="button" class="popup-welcome-language" data-language="fr" lang="fr" aria-pressed="false">
+            <svg class="popup-welcome-flag" viewBox="0 0 36 24" aria-hidden="true"><path fill="#002395" d="M0 0h12v24H0z"/><path fill="#fff" d="M12 0h12v24H12z"/><path fill="#ed2939" d="M24 0h12v24H24z"/></svg>
+            <span>Fran&ccedil;ais</span>
+          </button>
+        </div>
+        <div class="popup-welcome-themes" role="group" data-i18n-aria-label="settings.uiTheme">
+          <button type="button" class="popup-welcome-theme" data-theme="light" aria-pressed="false">
+            <span aria-hidden="true">&#9728;</span> <span data-i18n="settings.uiThemeLight"></span>
+          </button>
+          <button type="button" class="popup-welcome-theme" data-theme="dark" aria-pressed="false">
+            <span aria-hidden="true">&#9790;</span> <span data-i18n="settings.uiThemeDark"></span>
+          </button>
+        </div>
+        <button type="button" id="popupWelcomeContinue" class="popup-welcome-primary" data-i18n="popup.welcome.continue"></button>
       </div>
     </div>
 

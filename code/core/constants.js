@@ -15,7 +15,8 @@ export const PRIVACY_POLICY_URL = 'https://salesforceorgcompare.com/privacy-poli
 
 /**
  * Se abre al desinstalar la extensión (Chrome setUninstallURL).
- * Añade en esa página un ping PostHog `extension_uninstalled` con ?id= y ?v= de la URL.
+ * La página usa ?id= (installId), ?v= (versión) y ?lang= (idioma de la app, `es` | `en`) de la URL:
+ * lanza el ping PostHog `extension_uninstalled` y ofrece soporte con el installId ya rellenado.
  */
 export const UNINSTALL_FEEDBACK_URL = 'https://salesforceorgcompare.com/uninstall-feedback.html';
 

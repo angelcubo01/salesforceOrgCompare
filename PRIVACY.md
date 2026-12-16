@@ -23,6 +23,8 @@ When you ask Logi to prepare a document, chart or diagram, its structured conten
 
 Logi stores conversation history in this browser profile until you delete individual chats or clear the history. The locally stored context can include masked record samples. It is excluded from PostHog telemetry. When you continue a conversation, relevant saved context can be sent to your selected AI provider, subject to the conversation's organization scope. Regenerating or resuming answers uses a read-only request.
 
+If you request to leave Logi from Settings, the Logi proxy emails the project administrator your pseudonymous installation ID through Resend. If the administrator approves the request, the proxy removes that installation from the Logi beta cohort in PostHog. You can delete locally stored conversations separately.
+
 **Salesforce UI Integration (optional, Beta):** When you enable individual integrations in Settings, content scripts can add local SFOC controls to compatible Salesforce Setup and Lightning pages. They inspect only the URL and DOM needed to locate the supported table, row ID, Apex class reference, record ID, Setup path, or a configured Quick Link. The integration requires an opt-in master switch and individual capability toggles. Actions that access Salesforce data require a saved org and an active Salesforce session; the deployment source-link UI may be shown before a target org is selected. Page content is not sent to third parties by this feature.
 
 **User management from the Setup Command Palette (optional):** When that capability is enabled, searching a user and managing their permission sets, groups, trace flags, profile fields, password, or Login As sends requests only to the Salesforce org of the current tab, using your session. The extension checks that the tab belongs to the saved org before every action. A password you set is sent to Salesforce for that single action and is **never stored** by the extension.
@@ -98,6 +100,7 @@ Session replay may be enabled remotely via PostHog feature flags for a subset of
 | `tabs` | Detect the active Salesforce org from the current tab, open SFOC viewers from optional UI integrations, and open Login As in the current, a new, or an incognito tab |
 | `alarms` | Background refresh and scheduled tasks |
 | `notifications` | Optional status notifications |
+| `browsingData` (optional) | Clear the current Salesforce origin’s HTTP cache when you click Clear cache and reload in Salesforce UI. The operation retains cookies and other site storage. |
 
 ### Host permissions
 

@@ -61,7 +61,7 @@ function mergeCoverage(leftRows, rightRows) {
   const L = rowsToInfoByName(leftRows);
   const R = rowsToInfoByName(rightRows);
   const names = [...new Set([...L.keys(), ...R.keys()])].sort((a, b) =>
-    a.localeCompare(b, getCurrentLang() === 'en' ? 'en' : 'es', { sensitivity: 'base' })
+    a.localeCompare(b, getCurrentLang(), { sensitivity: 'base' })
   );
   return names.map((name) => {
     const li = L.get(name);
@@ -85,13 +85,13 @@ function mergeCoverage(leftRows, rightRows) {
 
 function formatPct(p) {
   if (p == null || !Number.isFinite(p)) return '—';
-  const lang = getCurrentLang() === 'en' ? 'en-US' : 'es-ES';
+  const lang = getCurrentLang() === 'fr' ? 'fr-FR' : getCurrentLang() === 'en' ? 'en-US' : 'es-ES';
   return `${p.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }
 
 function formatDelta(d) {
   if (d == null || !Number.isFinite(d)) return '—';
-  const lang = getCurrentLang() === 'en' ? 'en-US' : 'es-ES';
+  const lang = getCurrentLang() === 'fr' ? 'fr-FR' : getCurrentLang() === 'en' ? 'en-US' : 'es-ES';
   const formatted = d.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const plus = d > 0 ? '+' : '';
   return `${plus}${formatted} ${t('coverageCompare.deltaUnit')}`;

@@ -1,3 +1,6 @@
+import { CACHE_RELOAD_INTEGRATION } from './cacheReload.js';
+import { OBJECT_PERMISSION_ANALYSIS_INTEGRATION } from './objectPermissionAnalysis.js';
+
 /**
  * Registro de integraciones UI en Salesforce.
  * Añade aquí cada integración implementada (settings + content script).
@@ -46,6 +49,16 @@ export const SF_INJECT_SHIPPED = /** @type {const} */ ([
     settingsHintKey: 'settings.sfInjectQuickLinksHint',
     settingsConfigureLabelKey: 'settings.sfInjectQuickLinksConfigure',
     settingsConfigureModalTitleKey: 'settings.sfInjectQuickLinksConfigureTitle'
+  },
+  {
+    id: CACHE_RELOAD_INTEGRATION,
+    settingsLabelKey: 'settings.sfInjectClearCacheAndReload',
+    settingsHintKey: 'settings.sfInjectClearCacheAndReloadHint'
+  },
+  {
+    id: OBJECT_PERMISSION_ANALYSIS_INTEGRATION,
+    settingsLabelKey: 'settings.sfInjectObjectPermissionAnalysis',
+    settingsHintKey: 'settings.sfInjectObjectPermissionAnalysisHint'
   },
   {
     id: 'setupCommandPalette',

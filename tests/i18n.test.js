@@ -17,9 +17,16 @@ describe('i18n', () => {
     expect(getCurrentLang()).toBe('es');
   });
 
+  it('permite seleccionar franc?s y usar el ingl?s como alternativa', () => {
+    setLang('fr');
+    expect(getCurrentLang()).toBe('fr');
+    expect(t('popup.compare')).toBe('Ouvrir');
+    expect(t('toast.copied', { name: 'MyClass' })).toContain('MyClass');
+  });
+
   it('ignora idioma no soportado', () => {
     setLang('en');
-    setLang('fr');
+    setLang('xx');
     expect(getCurrentLang()).toBe('en');
   });
 
@@ -35,7 +42,7 @@ describe('i18n', () => {
 
   it('lista idiomas disponibles', () => {
     const langs = getAvailableLanguages();
-    expect(langs.map((l) => l.code)).toEqual(['es', 'en']);
+    expect(langs.map((l) => l.code)).toEqual(['es', 'en', 'fr']);
   });
 
   it('traduce el grupo de navegación Event Monitor por idioma', () => {

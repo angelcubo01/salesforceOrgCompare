@@ -9,6 +9,7 @@ vi.mock('../shared/salesforceApi.js', () => ({
 
 import { restQuery, restQueryAll } from '../shared/salesforceApi.js';
 import {
+  fetchAccessByResource,
   fetchPermissionContainerData,
   fetchPermissionUserData,
   resolveParentContainers,
@@ -18,6 +19,27 @@ import {
 
 describe('permissionsDiffApi', () => {
   beforeEach(() => vi.resetAllMocks());
+
+  it.each([
+    ['object', 'demo__Request__c', "FROM ObjectPermissions WHERE SobjectType = 'demo__Request__c'"],
+    ['field', 'demo__Request__c.demo__Status__c', "Field = 'demo__Request__c.demo__Status__c'"]
+  ])('queries only the exact %s name from the Setup link', async (type, resource, filter) => {
+    restQueryAll.mockResolvedValue([]);
+    await expect(fetchAccessByResource('https://example.my.salesforce.com', 'sid', '63.0', type, resource, {
+      exactResource: true
+    })).resolves.toEqual({ resourceType: type, resourceName: resource, grants: [] });
+    expect(restQueryAll).toHaveBeenCalledExactlyOnceWith(
+      'https://example.my.salesforce.com', 'sid', '63.0', expect.stringContaining(filter)
+    );
+    expect(restQuery).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed or partial names for an exact resource lookup', async () => {
+    await expect(fetchAccessByResource('https://example.my.salesforce.com', 'sid', '63.0', 'field', 'Account.', {
+      exactResource: true
+    })).rejects.toThrow('Invalid permission resource');
+    expect(restQueryAll).not.toHaveBeenCalled();
+  });
 
   it('resuelve un perfil por su nombre para consultar sus permisos', async () => {
     restQuery.mockResolvedValueOnce([{ Id: '00e000000000001', Name: 'CC_Usuario' }]);

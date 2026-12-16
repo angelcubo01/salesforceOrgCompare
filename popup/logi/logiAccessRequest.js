@@ -5,7 +5,7 @@ import { openSfocModal } from '../../code/ui/sfocModal.js';
 import { createIcon, ensureWorkbenchIconSprite, LOGI_ICON } from '../../code/workbench/iconRegistry.js';
 
 const ACCESS_REQUEST_URL = new URL('/v1/access-request', LOGI_PROXY_BOOTSTRAP_URL).href;
-const REQUESTED_INSTALL_ID_KEY = 'sfocLogiAccessRequestedInstallId';
+export const REQUESTED_INSTALL_ID_KEY = 'sfocLogiAccessRequestedInstallId';
 
 export function mountLogiAccessRequest() {
   const card = document.getElementById('settingsLogiAccessRequest');
@@ -35,7 +35,9 @@ export function mountLogiAccessRequest() {
 
   void refreshStatus();
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && (changes[REQUESTED_INSTALL_ID_KEY] || changes[TELEMETRY_INSTALL_ID_KEY])) void refreshStatus();
+    if (area !== 'local') return;
+    if (changes[REQUESTED_INSTALL_ID_KEY]?.oldValue && !changes[REQUESTED_INSTALL_ID_KEY].newValue) acceptedInstallId = '';
+    if (changes[REQUESTED_INSTALL_ID_KEY] || changes[TELEMETRY_INSTALL_ID_KEY]) void refreshStatus();
   });
   document.addEventListener('sfoc:settings-logi-availability', (event) => {
     card.hidden = event.detail?.canRequestAccess !== true;

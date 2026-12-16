@@ -11,7 +11,7 @@ import {
   normalizeObjectAccessGrant,
   normalizeFieldAccessGrant,
   normalizeCustomPermAssignment,
-  parseResourceInput,
+  parseExactPermissionResource,
   resolveFieldResourceSuggestPhase
 } from './permissionsDiffCore.js';
 
@@ -706,7 +706,7 @@ export async function resolveParentContainers(instanceUrl, sid, apiVersion, pare
 /**
  * @param {'object'|'field'} resourceType
  * @param {string} resourceInput
- * @param {{ containerFilter?: 'all'|'Profile'|'PermissionSet' }} [opts]
+ * @param {{ containerFilter?: 'all'|'Profile'|'PermissionSet', exactResource?: boolean }} [opts]
  */
 export async function fetchAccessByResource(
   instanceUrl,
@@ -716,11 +716,12 @@ export async function fetchAccessByResource(
   resourceInput,
   opts = {}
 ) {
-  const parsed = parseResourceInput(resourceInput, resourceType);
+  const exact = opts.exactResource ? parseExactPermissionResource(resourceInput) : null;
+  if (opts.exactResource && exact?.resourceType !== resourceType) throw new Error('Invalid permission resource');
   const filter = opts.containerFilter || 'all';
 
   if (resourceType === 'object') {
-    const objectApiName = await resolveObjectApiName(instanceUrl, sid, apiVersion, resourceInput);
+    const objectApiName = exact?.objectApiName || await resolveObjectApiName(instanceUrl, sid, apiVersion, resourceInput);
     const obj = escapeSoqlLiteral(objectApiName);
     const rows =
       (await restQueryAll(
@@ -755,7 +756,7 @@ export async function fetchAccessByResource(
     };
   }
 
-  const resolved = await resolveFieldQualifiedName(instanceUrl, sid, apiVersion, resourceInput);
+  const resolved = exact || await resolveFieldQualifiedName(instanceUrl, sid, apiVersion, resourceInput);
   const fieldEsc = escapeSoqlLiteral(resolved.fieldQualified);
   const objEsc = escapeSoqlLiteral(resolved.objectApiName);
   const fieldOnlyEsc = escapeSoqlLiteral(resolved.fieldApiName);

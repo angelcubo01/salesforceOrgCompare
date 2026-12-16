@@ -2,6 +2,7 @@
  * Panel de ajustes Salesforce UI Integration (generado desde el registro).
  */
 import { SF_INJECT_SHIPPED } from '../lib/registry.js';
+import { CACHE_RELOAD_INTEGRATION, CACHE_RELOAD_PERMISSION, hasCacheReloadPermission } from '../lib/cacheReload.js';
 import { loadSfInjectSettings, saveSfInjectSettings } from '../lib/settings.js';
 import { openQuickLinksSettingsModal } from './quickLinksSettings.js';
 import { openSetupCommandPaletteSettingsModal } from './setupCommandPaletteSettings.js';
@@ -71,6 +72,7 @@ export function wireSfInjectSettings(translate) {
   const integrationCbs = [
     ...document.querySelectorAll('input[data-sf-inject-integration]')
   ];
+  const cacheReloadCb = integrationCbs.find((cb) => cb.dataset.sfInjectIntegration === CACHE_RELOAD_INTEGRATION);
 
   const setStatus = (msg) => {
     if (statusEl) statusEl.textContent = msg || '';
@@ -106,27 +108,55 @@ export function wireSfInjectSettings(translate) {
     return cfg;
   };
 
-  const applyConfig = (cfg) => {
+  const applyConfig = async (cfg) => {
+    const cacheReloadAvailable = cfg.enabled && cfg.integrations?.[CACHE_RELOAD_INTEGRATION]
+      ? await hasCacheReloadPermission()
+      : false;
     for (const cb of integrationCbs) {
       const id = cb.getAttribute('data-sf-inject-integration');
       if (!id) continue;
       const integrationOn = cfg.integrations?.[id] === true;
-      cb.checked = cfg.enabled === true && integrationOn;
+      cb.checked = cfg.enabled === true && integrationOn && (cb !== cacheReloadCb || cacheReloadAvailable);
     }
     syncMasterFromChildren();
   };
 
-  void loadSfInjectSettings().then((cfg) => applyConfig(cfg));
+  const persistCacheReloadChoice = async () => {
+    if (!cacheReloadCb) return;
+    let permissionDenied = false;
+    if (cacheReloadCb.checked) {
+      const inputs = [enabledCb, ...integrationCbs].filter(Boolean);
+      inputs.forEach((input) => { input.disabled = true; });
+      try {
+        permissionDenied = !await chrome.permissions.request(CACHE_RELOAD_PERMISSION);
+      } catch {
+        permissionDenied = true;
+      } finally {
+        inputs.forEach((input) => { input.disabled = false; });
+      }
+      cacheReloadCb.checked = !permissionDenied;
+    }
+    syncMasterFromChildren();
+    await persist();
+    if (permissionDenied) setStatus(translate('settings.sfInjectClearCacheAndReloadPermissionDenied'));
+  };
+
+  void loadSfInjectSettings().then(applyConfig);
 
   enabledCb?.addEventListener('change', () => {
     const on = !!enabledCb.checked;
     enabledCb.indeterminate = false;
     for (const cb of integrationCbs) cb.checked = on;
-    void persist();
+    if (cacheReloadCb) void persistCacheReloadChoice();
+    else void persist();
   });
 
   for (const cb of integrationCbs) {
     cb.addEventListener('change', () => {
+      if (cb === cacheReloadCb) {
+        void persistCacheReloadChoice();
+        return;
+      }
       syncMasterFromChildren();
       void persist();
     });

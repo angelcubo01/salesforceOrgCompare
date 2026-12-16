@@ -1,3 +1,5 @@
+import { external_es, external_en, external_fr } from './i18n/external.js';
+import { fr } from './i18n/fr.js';
 import { helpOnboardingEs, helpOnboardingEn } from './i18nHelpOnboarding.js';
 import { apexLogViewerTabHelpEs, apexLogViewerTabHelpEn } from './i18nApexLogViewerTabHelp.js';
 import { logiCoreEs, logiCoreEn } from './i18n/logiCore.js';
@@ -12,7 +14,9 @@ import { supportEs, supportEn } from './i18n/support.js';
 import { saveBootPresentationPrefs } from './bootPresentationPrefs.js';
 
 const translations = {
+  fr: { ...fr, ...external_fr },
   es: {
+    ...external_es,
     'flowAnalyzer.title': 'Flow Analyzer',
     'flowAnalyzer.compareOrgs': 'Comparar entornos',
     'flowAnalyzer.compareTip': 'Compara el mismo flow en los entornos de origen y destino.',
@@ -353,6 +357,8 @@ const translations = {
     'popup.alreadyAdded': 'Este entorno ya está añadido',
     'popup.add': 'Añadir',
     'popup.language': 'Idioma',
+    'popup.welcome.chooseLanguage': 'Elige tu idioma',
+    'popup.welcome.continue': 'Continuar',
     'popup.editAlias': 'Editar alias',
     'popup.aliasPlaceholder': 'Alias (ej. PRO, UAT…)',
     'popup.group': 'Grupo',
@@ -650,6 +656,11 @@ const translations = {
       'Preparado para añadir accesos directos a herramientas de SFOC, Salesforce o páginas de configuración.',
     'settings.sfInjectQuickLinksConfigure': 'Configuraciones',
     'settings.sfInjectQuickLinksConfigureTitle': 'Configurar Quick links',
+    'settings.sfInjectClearCacheAndReload': 'Borrar caché y recargar',
+    'settings.sfInjectClearCacheAndReloadHint': 'Añade un icono junto a Quick Links para borrar la caché del sitio Salesforce abierto y recargar la pestaña. Requiere un permiso de Chrome para gestionar la caché.',
+    'settings.sfInjectClearCacheAndReloadPermissionDenied': 'Activa el permiso de Chrome para usar Borrar caché y recargar.',
+    'settings.sfInjectObjectPermissionAnalysis': 'Analizar permisos en Object Manager',
+    'settings.sfInjectObjectPermissionAnalysisHint': 'Abre el análisis de permisos de un objeto o campo directamente desde su página de configuración en Salesforce.',
     'settings.sfInjectQuickLinksAppearanceTitle': 'Icono y color',
     'settings.sfInjectQuickLinksOrg': 'Entorno',
     'settings.sfInjectQuickLinksGlobal': 'Global · Todos los entornos',
@@ -2485,6 +2496,9 @@ const translations = {
     'deployStatus.oneCoverageFailure': '1 fallo de cobertura',
     'deployStatus.nCoverageFailures': '{count} fallos de cobertura',
     'deployStatus.viewCoverage': 'Ver cobertura',
+    'deployStatus.copyErrors': 'Copiar errores',
+    'deployStatus.errorsCopied': 'Errores copiados al portapapeles.',
+    'deployStatus.copyErrorsFailed': 'No se pudieron copiar los errores.',
     'deployStatus.coverageModalTitle': 'Cobertura del deployment',
     'deployStatus.coverageModalClose': 'Cerrar',
     'deployStatus.coveragePreparingViewer': 'Cargando código del entorno origen…',
@@ -3533,6 +3547,7 @@ const translations = {
   },
 
   en: {
+    ...external_en,
     'flowAnalyzer.title': 'Flow Analyzer',
     'flowAnalyzer.compareOrgs': 'Compare orgs',
     'flowAnalyzer.compareTip': 'Compare the same flow in the source and target orgs.',
@@ -3873,6 +3888,8 @@ const translations = {
     'popup.alreadyAdded': 'Org already added',
     'popup.add': 'Add',
     'popup.language': 'Language',
+    'popup.welcome.chooseLanguage': 'Choose your language',
+    'popup.welcome.continue': 'Continue',
     'popup.editAlias': 'Edit alias',
     'popup.aliasPlaceholder': 'Alias (e.g. PROD, UAT…)',
     'popup.group': 'Group',
@@ -4177,6 +4194,11 @@ const translations = {
       'Ready to add shortcuts to SFOC tools, Salesforce, or Setup pages.',
     'settings.sfInjectQuickLinksConfigure': 'Settings',
     'settings.sfInjectQuickLinksConfigureTitle': 'Configure Quick links',
+    'settings.sfInjectClearCacheAndReload': 'Clear cache and reload',
+    'settings.sfInjectClearCacheAndReloadHint': 'Adds an icon next to Quick Links to clear the current Salesforce site’s cache and reload the tab. Requires Chrome permission to manage the cache.',
+    'settings.sfInjectClearCacheAndReloadPermissionDenied': 'Grant Chrome permission to use Clear cache and reload.',
+    'settings.sfInjectObjectPermissionAnalysis': 'Analyze permissions in Object Manager',
+    'settings.sfInjectObjectPermissionAnalysisHint': 'Open permission analysis for an object or field directly from its Salesforce Setup page.',
     'settings.sfInjectQuickLinksAppearanceTitle': 'Icon and color',
     'settings.sfInjectQuickLinksOrg': 'Environment',
     'settings.sfInjectQuickLinksGlobal': 'Global · All environments',
@@ -6017,6 +6039,9 @@ const translations = {
     'deployStatus.oneCoverageFailure': '1 code coverage failure',
     'deployStatus.nCoverageFailures': '{count} code coverage failures',
     'deployStatus.viewCoverage': 'View coverage',
+    'deployStatus.copyErrors': 'Copy errors',
+    'deployStatus.errorsCopied': 'Errors copied to the clipboard.',
+    'deployStatus.copyErrorsFailed': 'Could not copy the errors.',
     'deployStatus.coverageModalTitle': 'Deployment coverage',
     'deployStatus.coverageModalClose': 'Close',
     'deployStatus.coveragePreparingViewer': 'Loading code from the source org…',
@@ -7112,6 +7137,7 @@ export async function loadLang() {
 export function getAvailableLanguages() {
   return [
     { code: 'es', label: 'Spanish' },
-    { code: 'en', label: 'English' }
+    { code: 'en', label: 'English' },
+    { code: 'fr', label: 'Fran\u00e7ais' }
   ];
 }

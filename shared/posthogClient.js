@@ -62,7 +62,7 @@ function isPosthogConfigured() {
 
 /** Idioma activo de la app (Ajustes / i18n), no el del navegador. */
 function appLanguageCode() {
-  return getCurrentLang() === 'en' ? 'en' : 'es';
+  return getCurrentLang();
 }
 
 function applyAppLanguageToPosthog(ph = posthog) {

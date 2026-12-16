@@ -151,9 +151,10 @@ async function bootstrap() {
     return;
   }
 
-  const lang = bootstrapRes.lang === 'en' ? 'en' : 'es';
+  const lang = ['en', 'es', 'fr'].includes(bootstrapRes.lang) ? bootstrapRes.lang : 'es';
   const ctx = {
     orgId: orgRes?.ok && orgRes.orgId ? orgRes.orgId : '',
+    orgMatchesSenderTab: orgRes?.matchesSenderTab === true,
     orgLabel: String(orgRes?.org?.label || orgRes?.org?.displayName || orgRes?.org?.instanceUrl || ''),
     lang,
     prefs: settings.prefs || {},
@@ -180,6 +181,11 @@ async function bootstrap() {
     }
 
     if (!ctx.orgId && integration.requiresSavedOrg !== false) {
+      teardownIntegration(integration.id);
+      continue;
+    }
+
+    if (integration.requiresMatchingSavedOrg && !ctx.orgMatchesSenderTab) {
       teardownIntegration(integration.id);
       continue;
     }

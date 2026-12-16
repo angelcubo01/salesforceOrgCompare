@@ -247,7 +247,7 @@ function buildFullDiffBody(leftText, rightText) {
 
 /** Envuelve el cuerpo del diff en el documento HTML con estilos. */
 function wrapDiffExportHtml({ title, metaLeft, metaRight, exportedAt, body }) {
-  const lang = getCurrentLang() === 'es' ? 'es' : 'en';
+  const lang = getCurrentLang();
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>

@@ -18,13 +18,30 @@ function pair(mod) {
 }
 
 describe('i18n parity (es/en)', () => {
-  const { es, en } = getTranslationDictionaries();
+  const { es, en, fr } = getTranslationDictionaries();
 
   it('has exactly the same keys in es and en', () => {
     const esKeys = new Set(Object.keys(es));
     const enKeys = new Set(Object.keys(en));
     expect([...esKeys].filter((k) => !enKeys.has(k))).toEqual([]);
     expect([...enKeys].filter((k) => !esKeys.has(k))).toEqual([]);
+  });
+
+  it('has a French translation for every English key and preserves placeholders', () => {
+    expect(Object.keys(fr).sort()).toEqual(Object.keys(en).sort());
+    const placeholders = (value) => [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+    const mismatches = Object.keys(en).filter((key) =>
+      JSON.stringify(placeholders(en[key])) !== JSON.stringify(placeholders(fr[key])) ||
+      Boolean(en[key].trim()) !== Boolean(fr[key].trim())
+    );
+    expect(mismatches).toEqual([]);
+  });
+
+  it('contains no replacement characters, control characters or common UTF-8 mojibake in French', () => {
+    const broken = Object.entries(fr).filter(([, value]) =>
+      /[\uFFFD\u0080-\u009F]|\u00C3[\u0080-\u00BF]|\u00E2\u20AC/.test(value)
+    ).map(([key]) => key);
+    expect(broken).toEqual([]);
   });
 
   // A few keys are intentionally empty (the UI treats '' as "no text").

@@ -9,6 +9,10 @@ import {
   searchIndex
 } from '../../shared/salesforceApi.js';
 import { USER_MANAGEMENT_MESSAGES, handleUserManagementMessage } from './userManagementHandlers.js';
+import { clearCacheAndReload } from './cacheReload.js';
+import { openObjectPermissionAnalysis } from './objectPermissionAnalysis.js';
+import { CACHE_RELOAD_INTEGRATION, hasCacheReloadPermission } from '../lib/cacheReload.js';
+import { OBJECT_PERMISSION_ANALYSIS_MESSAGE } from '../lib/objectPermissionAnalysis.js';
 import { fetchDeployDetail } from '../../shared/deployStatusApi.js';
 import { fetchApexClassSource } from '../../shared/apexClassSource.js';
 import { buildOrgPicklistLabel } from '../../shared/orgPrefs.js';
@@ -303,7 +307,7 @@ async function resolveSavedOrgForInstance(instanceUrl, tabId) {
       for (const inst of candidates) {
         for (const org of Object.values(saved)) {
           if (instanceUrlsReferToSameOrg(org.instanceUrl, inst)) {
-            return { ok: true, orgId: org.id, org };
+            return { ok: true, orgId: org.id, org, matchesSenderTab: inst === tabInstance };
           }
         }
       }
@@ -336,6 +340,9 @@ export async function handleSfInjectMessage(message, sender) {
     case 'sfInject:getSettings': {
       await loadSfInjectSettings();
       const settings = getSfInjectSettingsSnapshot();
+      if (isSfInjectIntegrationEnabled(settings, CACHE_RELOAD_INTEGRATION) && !await hasCacheReloadPermission()) {
+        settings.integrations[CACHE_RELOAD_INTEGRATION] = false;
+      }
       const lang = await loadLang();
       return { ok: true, settings, lang };
     }
@@ -414,6 +421,10 @@ export async function handleSfInjectMessage(message, sender) {
       }
       return resolveSavedOrgForInstance(message.instanceUrl, sender?.tab?.id);
     }
+    case 'sfInject:clearCacheAndReload':
+      return clearCacheAndReload(sender, message.orgId, message.pageHref);
+    case OBJECT_PERMISSION_ANALYSIS_MESSAGE:
+      return openObjectPermissionAnalysis(message, sender);
     case 'sfInject:openQuickLink': {
       if (!isQuickLinksPageSender(sender)) return { ok: false, reason: 'FORBIDDEN' };
       const orgId = typeof message.orgId === 'string' ? message.orgId : '';

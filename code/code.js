@@ -182,6 +182,14 @@ function applyLandingDiscoverBanner() {
 }
 
 async function init() {
+  // Keep the Setup resource for boot without retaining its API name in the page URL.
+  const startupUrl = new URL(window.location.href);
+  const startupParams = new URLSearchParams(startupUrl.search);
+  if (startupUrl.searchParams.has('permissionDiffResource')) {
+    startupUrl.searchParams.delete('permissionDiffResource');
+    window.history.replaceState(null, '', startupUrl);
+  }
+
   const iconSpritePromise = ensureWorkbenchIconSprite();
   const uiModePromise = loadUiMode();
   const workbenchModulePromise = uiModePromise.then((mode) => (
@@ -211,9 +219,6 @@ async function init() {
 
   const typeSelect = document.getElementById('typeSelect');
   let urlDeepLink = parseCompareDeepLink(window.location.search);
-  // Estos parámetros son efímeros: la inicialización de navegación reescribe la URL
-  // antes de que el comparador esté preparado para cargar el fichero.
-  const startupParams = new URLSearchParams(window.location.search);
   const paletteBundleType = startupParams.get('paletteBundleType');
   const paletteBundleName = startupParams.get('paletteBundleName');
   const paletteBundleId = startupParams.get('paletteBundleId');
@@ -337,7 +342,7 @@ async function init() {
   setupComparatorSingleViewToggle();
   setupEnvironmentStatusPanel();
   setupDeployStatusPanel();
-  setupPermissionDiffPanel();
+  setupPermissionDiffPanel(startupParams);
   setupQueryExplorerPanel();
   setupDebugLogBrowserPanel();
   setupDebugLogTraceModal();

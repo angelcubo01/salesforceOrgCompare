@@ -25,7 +25,7 @@ export function saveBootPresentationPrefs(partial) {
   if (!storage) return;
   const current = readBootPresentationPrefs();
   const next = { ...current };
-  if (partial?.lang === 'en' || partial?.lang === 'es') next.lang = partial.lang;
+  if (['en', 'es', 'fr'].includes(partial?.lang)) next.lang = partial.lang;
   if (partial?.theme === 'light' || partial?.theme === 'dark') next.theme = partial.theme;
   try {
     storage.setItem(BOOT_PRESENTATION_PREFS_KEY, JSON.stringify(next));

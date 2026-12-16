@@ -1006,7 +1006,7 @@ async function openApexRunTimings(orgId, jobId) {
     );
     return;
   }
-  const locale = getCurrentLang() === 'en' ? 'en-GB' : 'es-ES';
+  const locale = getCurrentLang() === 'fr' ? 'fr-FR' : getCurrentLang() === 'en' ? 'en-GB' : 'es-ES';
   const summary = summarizeApexTestTimings(res.methods, { limit: 50 });
   const body = document.createElement('div');
   body.className = 'apex-tests-timings';
@@ -1569,7 +1569,7 @@ function shortId(id) {
 function formatTestRunStartedAt(startedAt) {
   const n = Number(startedAt);
   if (!Number.isFinite(n) || n <= 0) return '—';
-  const locale = getCurrentLang() === 'en' ? 'en-GB' : 'es-ES';
+  const locale = getCurrentLang() === 'fr' ? 'fr-FR' : getCurrentLang() === 'en' ? 'en-GB' : 'es-ES';
   try {
     return new Date(n).toLocaleString(locale, {
       day: '2-digit',
@@ -2965,7 +2965,7 @@ function formatOtherRunsJobDate(raw) {
     if (!Number.isNaN(t)) d = new Date(t);
   }
   if (!d || Number.isNaN(d.getTime())) return s;
-  const locale = getCurrentLang() === 'en' ? 'en-GB' : 'es-ES';
+  const locale = getCurrentLang() === 'fr' ? 'fr-FR' : getCurrentLang() === 'en' ? 'en-GB' : 'es-ES';
   try {
     return d.toLocaleString(locale, {
       day: '2-digit',

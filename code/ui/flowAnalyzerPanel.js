@@ -1,6 +1,6 @@
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
-import { getCurrentLang } from '../../shared/i18n.js';
+import { t } from '../../shared/i18n.js';
 import { buildFlowModel } from '../flowAnalyzer/model.js';
 import { matchFlow, defaultVersions } from '../flowAnalyzer/selection.js';
 import { mountFlowReview } from '../flowAnalyzer/review.js';
@@ -9,11 +9,8 @@ import { applyArtifactTypeUi } from './artifactTypeUi.js';
 import { createIcon } from '../workbench/iconRegistry.js';
 import { handleToolError } from '../../shared/reportToolError.js';
 
-const copy = {
-  es: { title:'Flow Analyzer', intro:'Revisa el comportamiento y los hallazgos de una o dos versiones.', mode:'Revisión', single:'Una versión', same:'Dos versiones en la misma org', cross:'Entre entornos', search:'Buscar por etiqueta o nombre API', flow:'Flow', choose:'Selecciona un flow', source:'Origen', target:'Destino', version:'Versión', view:'Visor', visual:'Visual', text:'Texto', elements:'Elementos y recursos', changes:'Cambios funcionales', findings:'Análisis', empty:'Selecciona un flow para comenzar.', noChanges:'No hay cambios funcionales detectados.', noFindings:'No se han detectado hallazgos con las reglas disponibles.', loading:'Cargando…', selectOrg:'Selecciona el entorno de origen.', selectRight:'Selecciona también el entorno de destino.', absent:'El flow no existe en el entorno de destino.', NO_SID:'La sesión ha caducado o no está disponible. Vuelve a conectar el entorno.', FORBIDDEN:'Acceso denegado a los metadatos de Flow.', PROTECTED:'Los metadatos de esta versión están protegidos.', NOT_FOUND:'La versión seleccionada ya no existe.', REQUEST_FAILED:'No se ha podido leer el flow. Comprueba los permisos y la conexión.', ORG_MISSING:'No se encuentra el entorno.', fallback:'Sin versión activa: se ha seleccionado la última.', noVersions:'No hay versiones disponibles.', added:'Añadido', removed:'Eliminado', modified:'Modificado', route:'Ruta modificada', new:'Nuevo', resolved:'Resuelto', present:'En ambas', recordInLoop:'Lectura o escritura dentro de un bucle', missingTarget:'Conector con destino inexistente', unreachable:'Elemento inalcanzable', missingFault:'Operación sin ruta de error', partial:'Interpretación parcial', partialWarning:'Algunos tipos de elementos no se interpretan completamente:', details:'Detalles', zoomIn:'Acercar', zoomOut:'Alejar', filter:'Buscar elemento o recurso', noResults:'Sin resultados', json:'Ver en texto', connections:'Conexiones', evidence:'Evidencia', original:'Origen', modifiedSide:'Destino' },
-  en: { title:'Flow Analyzer', intro:'Review behavior and findings in one or two versions.', mode:'Review', single:'One version', same:'Two versions in one org', cross:'Across environments', search:'Search by label or API name', flow:'Flow', choose:'Select a flow', source:'Source', target:'Target', version:'Version', view:'View', visual:'Visual', text:'Text', elements:'Elements and resources', changes:'Functional changes', findings:'Analysis', empty:'Select a flow to begin.', noChanges:'No functional changes detected.', noFindings:'No findings detected by the available rules.', loading:'Loading…', selectOrg:'Select the source environment.', selectRight:'Select the target environment as well.', absent:'The flow does not exist in the target environment.', NO_SID:'The session has expired or is unavailable. Reconnect the environment.', FORBIDDEN:'Access to Flow metadata was denied.', PROTECTED:'This version’s metadata is protected.', NOT_FOUND:'The selected version no longer exists.', REQUEST_FAILED:'The flow could not be read. Check permissions and connection.', ORG_MISSING:'The environment could not be found.', fallback:'No active version: the latest version was selected.', noVersions:'No versions available.', added:'Added', removed:'Removed', modified:'Modified', route:'Route changed', new:'New', resolved:'Resolved', present:'In both', recordInLoop:'Record read or write inside a loop', missingTarget:'Connector with missing destination', unreachable:'Unreachable element', missingFault:'Operation without a fault path', partial:'Partial interpretation', partialWarning:'Some element types are only partially interpreted:', details:'Details', zoomIn:'Zoom in', zoomOut:'Zoom out', filter:'Search elements or resources', noResults:'No results', json:'View in text', connections:'Connections', evidence:'Evidence', original:'Source', modifiedSide:'Target' }
-};
-const tr = key => (copy[getCurrentLang() === 'en' ? 'en' : 'es'][key] || key);
+
+const tr = key => { const lookup = `external.flowPanel.${key}`; const value = t(lookup); return value === lookup ? key : value; };
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const node = document.createElement(tag); if (text != null) node.textContent = text; if (cls) node.className = cls; return node; };
 const fa = {
@@ -168,7 +165,7 @@ export function setupFlowAnalyzerPanel() {
       <div id="faResults"></div>
     </div>`;
   $('faTitle').textContent = tr('title'); $('faIntro').textContent = tr('intro'); $('faModeLabel').textContent = tr('mode'); $('faSearchLabel').textContent = tr('search'); $('faFlowLabel').textContent = tr('flow'); $('faLeftVersionLabel').textContent = `${tr('source')} · ${tr('version')}`; $('faRightVersionLabel').textContent = `${tr('target')} · ${tr('version')}`; $('faViewLabel').textContent = tr('view'); $('faViewVisual').textContent = tr('visual'); $('faViewText').textContent = tr('text');
-  const retry = button(getCurrentLang() === 'en' ? 'Reload' : 'Recargar', () => { if (fa.selection) void selectFlow(); else void reloadCatalog(); }, 'fa-button fa-reload');
+  const retry = button(tr('reload'), () => { if (fa.selection) void selectFlow(); else void reloadCatalog(); }, 'fa-button fa-reload');
   $('faViewVisual').prepend(createIcon('hierarchy-3', { size: 16 }));
   $('faViewText').prepend(createIcon('code', { size: 16 }));
   retry.prepend(createIcon('refresh', { size: 16 }));
