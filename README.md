@@ -27,7 +27,7 @@ Skip Connected Apps, API keys, and CLI installs for day-to-day compare and debug
 | **Diff on screen** | Metadata and code comparison — export HTML when you need a report |
 | **A developer hub in Chrome** | Apex tests, SOQL, Quick Edit, REST, debug logs, data and permissions |
 | **Safe by design** | Direct browser-to-Salesforce calls, your own permissions, per-org read-only mode |
-| **Free** | Available on the Chrome Web Store, in English and Spanish |
+| **Free** | Available on the Chrome Web Store, in English, Spanish and French |
 
 ![Browser-first: advantages and considerations](media/readme/sfoc-readme-benefits-considerations.png)
 
@@ -81,6 +81,10 @@ Access is invite-only during beta — [request access](https://salesforceorgcomp
 
 Pick an object (and optionally a field), select any number of Profiles and Permission Sets, and queue the final state you want for each permission. Review the current-versus-final preview, then apply. A failure on one target does not stop the others, and you get an applied / unchanged / failed summary.
 
+### Check what a Flow does, and what changed ![New](https://img.shields.io/badge/New-4.6.0-0176d3)
+
+Open **Flow Analyzer** in the Workbench, search a Flow and view it as an interactive graph or as its original JSON. Compare two versions in one org, or the same Flow in two orgs, and review the functional changes and the static-check findings. It only reads Flow metadata.
+
 ### Manage a user without leaving Setup ![New](https://img.shields.io/badge/New-4.4.0-0176d3)
 
 Search for a user in the Setup Command Palette, open their summary, and manage permission sets, permission set groups, public-group membership, trace flags, profile data, passwords, and **Login As** — in the current tab, a new tab, or incognito.
@@ -120,6 +124,18 @@ Add personal Quick Links in the global Lightning header for SFOC tools or same-o
 ![Salesforce Lightning → SFOC Quick Links](media/readme/flow-sf-quick-links.png)
 
 ![Salesforce Setup → SFOC Command Palette](media/readme/flow-sf-setup-palette.png)
+
+#### Refresh a stale Salesforce page ![New](https://img.shields.io/badge/New-4.6.0-0176d3)
+
+When Salesforce keeps serving an old version of a page, **Clear cache and reload** clears only that site's cache and reloads the tab bypassing the cache. Cookies and your session are not touched.
+
+![Clear cache and reload from the Lightning header](media/readme/flow-sf-cache-reload.png)
+
+#### Who can access this object or field? ![New](https://img.shields.io/badge/New-4.6.0-0176d3)
+
+In Setup → Object Manager, **Analyze permissions** on an object or in a field's menu opens the Permission analyzer in a new SFOC tab with that exact resource already queried in the page's org.
+
+![Analyze permissions from Object Manager](media/readme/flow-sf-object-permissions.png)
 
 #### Run record actions without leaving the record
 
@@ -204,6 +220,7 @@ With the *View All Data & Editor* capability on, press the configurable shortcut
 | **Permission Diff** | Compare Profiles and Permission Sets (Object, Field, and Setup sections), or compare the effective permissions of two users |
 | **Field Dependency** | Explore dependent-picklist relationships |
 | **Dependency Explorer** | Analyze metadata dependencies and their graph |
+| **Flow Analyzer** ![New](https://img.shields.io/badge/New-4.6.0-0176d3) | Review a Flow as an interactive graph, compare two versions or the same Flow across two orgs, and run static checks (record access in loops, missing connector targets, unreachable elements, missing fault paths) |
 | **Object Describe** | Inspect object and field metadata |
 | **Custom Settings Compare** | Diff custom settings across orgs |
 | **Custom Metadata Compare** | Diff custom metadata types |
@@ -216,7 +233,7 @@ With the *View All Data & Editor* capability on, press the configurable shortcut
 | **Environment Status** | Review Trust status, instance health, and environment signals |
 | **Health Monitor** | On-demand environment diagnostic with a health score, critical limits, Apex coverage, async and scheduled-job failures, and PDF export |
 | **Org Limits** | Review org limits, consumption, and warning thresholds |
-| **Deploy Status** | Track deployments, read errors inline, inspect executed tests and coverage |
+| **Deploy Status** | Track deployments, read errors inline, copy test and coverage failures as a Markdown table, inspect executed tests and coverage |
 | **Bulk Job Monitor** | Monitor Bulk API v1/v2 jobs and download result files |
 | **Setup Audit Trail** | Review setup change history |
 | **Field History** | Inspect field history tracking |
@@ -231,7 +248,7 @@ With the *View All Data & Editor* capability on, press the configurable shortcut
 ### Standalone Viewers
 
 - **Apex Log Viewer** — execution tree, timeline, SOQL, DML, limits, callouts, profiling, validations, workflow, and errors; compare two logs; export timeline data as CSV or JSON
-- **Logi** ![Beta](https://img.shields.io/badge/Logi-Beta-0176d3) — optional contextual assistant in Workbench, Health Monitor and Apex Log Viewer. Open **Logi** in the header to ask about the active tool or choose a suggestion. [Request beta access](https://salesforceorgcompare.com/solicitar-acceso-logi/).
+- **Logi** ![Beta](https://img.shields.io/badge/Logi-Beta-0176d3) — optional contextual assistant in Workbench, Health Monitor, Apex Log Viewer and Apex Source Viewer. Open **Logi** in the header to ask about the active tool or choose a suggestion. [Request beta access](https://salesforceorgcompare.com/solicitar-acceso-logi/).
 - **Apex Coverage Viewer** — coverage visualization, using the archived deployment package when available
 - **Apex Source Viewer** — focused, multi-tab Apex source inspection with symbol navigation
 - **Record Viewer (View All Data & Editor)** — all fields of a record with object permissions and record access, inline editing, clone, delete, and Record Quick Actions
@@ -243,6 +260,8 @@ With the *View All Data & Editor* capability on, press the configurable shortcut
 - **User Trace Flags:** Filter to relevant active/recently expired traces and extend or reactivate eligible user traces.
 - **Deployments:** Expand errors inline; select an org and Ctrl/Cmd-click Apex references in status or deployment-detail errors to open source in SFOC.
 - **Quick Links and Record Quick Actions:** Add a global Lightning-header menu for SFOC tools and same-org custom URLs. On record pages, available Record Quick Actions appear in their own section, can be executed directly, and expose a configuration shortcut.
+- **Clear cache and reload** ![New](https://img.shields.io/badge/New-4.6.0-0176d3): Add an icon next to Quick Links that clears the cache of the open Salesforce site and reloads the tab. It needs an optional Chrome permission, requested when you enable it.
+- **Analyze permissions in Object Manager** ![New](https://img.shields.io/badge/New-4.6.0-0176d3): Open the Permission analyzer for an object or field from its Object Manager page.
 - **Setup Command Palette:** Use a configurable shortcut (default `Ctrl+K`) to search Setup, Quick Links, saved scripts, SFOC tools, and users. From a user result you can review the summary, manage permission sets, permission set groups, and public-group membership, enable or renew debug logs, edit selected user fields, set a password, or start **Login As**.
 - **View All Data & Editor:** Open the current record in Record Viewer with a configurable shortcut (default `Ctrl+Shift+E`).
 
@@ -252,7 +271,7 @@ With the *View All Data & Editor* capability on, press the configurable shortcut
 - Mark any org as **read-only** to block deploys, DML, REST writes, Anonymous Apex, and imports from the extension
 - Detect the org from the active browser tab
 - Workbench navigation, light/dark appearance, and theme controls
-- Language (EN/ES), telemetry opt-out, and export/import settings
+- Language (EN/ES/FR) chosen on first run, telemetry opt-out, and export/import settings
 - Favorites and recent tools in the main app
 - Works in incognito windows with their own session (`"incognito": "split"`); Login As in incognito requires **Allow in Incognito** for the extension
 
