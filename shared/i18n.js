@@ -967,8 +967,6 @@ const translations = {
     'code.wordWrapOff': 'Ajuste de línea desactivado',
     'code.reauth': 'Reautenticar',
     'code.swapOrgsTitle': 'Intercambiar entornos izquierda y derecha',
-    'toast.singleViewRetrieveOnly':
-      'Vista única no puede mostrar Profiles, Permission Sets ni FlexiPages: solo se obtienen con Retrieve. Desactiva Vista única para compararlos.',
     'code.singleView': 'Vista única',
     'code.singleViewTip':
       'Desactivado: compara el componente entre los dos entornos. Activado: abre el componente solo en el entorno izquierdo, sin comparar. Útil para revisar una clase rápidamente.',
@@ -1495,6 +1493,7 @@ const translations = {
     'toast.zipNoUsable': 'El ZIP de la {side} no contiene ningún fichero de metadatos utilizable',
     'toast.selectTwoOrgs': 'Selecciona dos entornos para comparar (izquierda y derecha)',
     'toast.fetchingBoth': 'Trayendo de ambos entornos…',
+    'toast.fetchingMetadata': 'Recuperando metadatos…',
     'toast.cancel': 'Cancelar',
     'toast.retrieveCancelled': 'Retrieve cancelado',
     'toast.openDiffFirst': 'Abre primero el diff para este elemento antes de usar retrieve.',
@@ -1504,6 +1503,7 @@ const translations = {
     'packageDiffSummary.fileHeader': '══════ {path} ══════',
     'packageDiffSummary.tooltip': 'Resumen de diferencias: solo los fragmentos que cambian de todos los ficheros (izquierda = org izquierda, derecha = org derecha).',
     'toast.retrieveComparing': 'Retrieve completado: comparando ambos entornos.',
+    'toast.retrieveMetadataComplete': 'Metadatos recuperados.',
     'toast.retrieveError': 'Error al ejecutar retrieve y cargar el ZIP',
     'toast.fileNotInTab': 'No se ha podido abrir el fichero en una nueva pestaña',
     'toast.copied': 'Copiado: {name}',
@@ -4507,8 +4507,6 @@ const translations = {
     'code.wordWrapOff': 'Word wrap disabled',
     'code.reauth': 'Re-authenticate',
     'code.swapOrgsTitle': 'Swap left and right environments',
-    'toast.singleViewRetrieveOnly':
-      'Single view cannot show Profiles, Permission Sets or FlexiPages: they are only available through Retrieve. Turn Single view off to compare them.',
     'code.singleView': 'Single view',
     'code.singleViewTip':
       'Off: compare the component between both orgs. On: open the component in the left org only, with no comparison. Handy for a quick look at a class.',
@@ -5041,6 +5039,7 @@ const translations = {
     'toast.zipNoUsable': 'The ZIP from the {side} contains no usable metadata file',
     'toast.selectTwoOrgs': 'Select two organizations to compare (left and right)',
     'toast.fetchingBoth': 'Fetching from both environments…',
+    'toast.fetchingMetadata': 'Retrieving metadata…',
     'toast.cancel': 'Cancel',
     'toast.retrieveCancelled': 'Retrieve cancelled',
     'toast.openDiffFirst': 'Open the diff for this item first before using retrieve.',
@@ -5050,6 +5049,7 @@ const translations = {
     'packageDiffSummary.fileHeader': '══════ {path} ══════',
     'packageDiffSummary.tooltip': 'Differences summary: only the changed fragments across all files (left = left org, right = right org).',
     'toast.retrieveComparing': 'Retrieve completed: comparing both environments.',
+    'toast.retrieveMetadataComplete': 'Metadata retrieved.',
     'toast.retrieveError': 'Error executing retrieve and loading the ZIP',
     'toast.fileNotInTab': 'Could not open the file in a new tab',
     'toast.copied': 'Copied: {name}',

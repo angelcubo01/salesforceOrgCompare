@@ -409,6 +409,7 @@ export function languageForFileName(fileName) {
   if (lower.endsWith('.ts')) return 'typescript';
   if (lower.endsWith('.html') || lower.endsWith('.page') || lower.endsWith('.component')) return 'html';
   if (lower.endsWith('.css')) return 'css';
+  if (lower.endsWith('.profile') || lower.endsWith('.permissionset') || lower.endsWith('.flexipage')) return 'xml';
   if (lower.endsWith('.svg') || lower.endsWith('.xml') || lower.endsWith('.cmp') || lower.endsWith('.app')) return 'xml';
   if (lower.endsWith('.cls') || lower.endsWith('.trigger')) return 'apex';
   return 'plaintext';

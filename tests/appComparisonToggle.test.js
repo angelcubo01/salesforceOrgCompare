@@ -69,10 +69,10 @@ describe('vista única del Comparator', () => {
     setLang('es');
     expect(t('code.singleView')).toBe('Vista única');
     expect(t('code.singleViewTip')).not.toBe('code.singleViewTip');
-    expect(t('toast.singleViewRetrieveOnly')).not.toBe('toast.singleViewRetrieveOnly');
+    expect(t('toast.fetchingMetadata')).toBe('Recuperando metadatos…');
     setLang('en');
     expect(t('code.singleView')).toBe('Single view');
     expect(t('code.singleViewTip')).not.toBe('code.singleViewTip');
-    expect(t('toast.singleViewRetrieveOnly')).not.toBe('toast.singleViewRetrieveOnly');
+    expect(t('toast.fetchingMetadata')).toBe('Retrieving metadata…');
   });
 });

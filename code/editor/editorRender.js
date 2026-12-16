@@ -28,12 +28,10 @@ import { refreshAuthStatuses, updateOrgDropdownLayout } from '../ui/orgs.js';
 import { isFullScreenToolMode } from '../ui/artifactTypeUi.js';
 import { descriptorForFetchSource } from '../lib/sourceDescriptor.js';
 
-/** Tipos sin lectura directa por API (`fetchSource` → `[]`): solo se obtienen con retrieve ZIP. */
-const RETRIEVE_ONLY_TYPES = new Set(['PermissionSet', 'Profile', 'FlexiPage']);
-
 /** LRU: diff alineado pesado (prepareDiffForViewer) si org+fichero y versiones no cambian. */
 const diffPreparedLru = new Map();
 const DIFF_PREP_CACHE_MAX = 24;
+let editorRenderId = 0;
 
 function touchDiffPreparedCache(key, value) {
   if (diffPreparedLru.has(key)) diffPreparedLru.delete(key);
@@ -143,7 +141,35 @@ function replaceSingleEditorModel(model) {
   }
 }
 
+export function renderSingleFile(file, item, leftOrgId, rightOrgId) {
+  clearViewerChunkState();
+  const slice = sliceViewerChunk(file.content, 0);
+  if (slice.hasNext) {
+    showToast(t('toast.fileTooLarge', { total: slice.total.toLocaleString() }), 'warn');
+  }
+  const model = state.monaco.editor.createModel(slice.text, languageForFileName(file.fileName));
+  replaceSingleEditorModel(model);
+  restoreScrollPosition(item, leftOrgId, rightOrgId);
+  updateFileMeta(leftOrgId ? file : null, rightOrgId ? file : null, false);
+  if (slice.hasNext) {
+    state.viewerChunk = {
+      mode: 'single',
+      fullText: file.content,
+      fileName: file.fileName,
+      offset: slice.start,
+      hasPrev: slice.hasPrev,
+      hasNext: slice.hasNext,
+      displayStart: slice.start + 1,
+      displayEnd: slice.end,
+      totalChars: slice.total,
+      itemKey: getItemKey(item)
+    };
+    updateViewerChunkBar();
+  }
+}
+
 export async function renderEditor(opts = {}) {
+  const renderId = ++editorRenderId;
   if (isFullScreenToolMode()) {
     if (!state.selectedItem) resetMonacoComparisonView();
     return;
@@ -154,8 +180,15 @@ export async function renderEditor(opts = {}) {
   const leftOrgId = state.leftOrgId;
   const rightOrgId = state.rightOrgId;
   const item = state.selectedItem;
+  const artifactType = state.selectedArtifactType;
   const diffStatus = document.getElementById('diffStatus');
   const retrieveAllBtn = document.getElementById('retrieveAllBtn');
+  const showRetrieveOnSelection = item?.type === 'PermissionSet' || item?.type === 'Profile';
+  let retrieveReady = false;
+  if (retrieveAllBtn) {
+    retrieveAllBtn.disabled = true;
+    retrieveAllBtn.classList.toggle('hidden', !showRetrieveOnSelection);
+  }
   const leftChanged = opts.leftChanged === true;
   const rightChanged = opts.rightChanged === true;
   const orgSwap = opts.orgSwap === true;
@@ -187,7 +220,6 @@ export async function renderEditor(opts = {}) {
       if (p) p.textContent = t('code.selectOrgHint');
     }
     if (diffStatus) diffStatus.textContent = t('diff.noDifferences');
-    if (retrieveAllBtn) { retrieveAllBtn.classList.add('hidden'); retrieveAllBtn.disabled = true; }
     updateFileMeta(null, null, false);
     return;
   }
@@ -211,7 +243,6 @@ export async function renderEditor(opts = {}) {
     }
     if (container) container.style.display = 'none';
     if (diffStatus) diffStatus.textContent = t('diff.noDifferences');
-    if (retrieveAllBtn) { retrieveAllBtn.classList.add('hidden'); retrieveAllBtn.disabled = true; }
     updateFileMeta(null, null, false);
     return;
   }
@@ -226,7 +257,6 @@ export async function renderEditor(opts = {}) {
     }
     if (container) container.style.display = 'none';
     if (diffStatus) diffStatus.textContent = t('diff.noDifferences');
-    if (retrieveAllBtn) { retrieveAllBtn.classList.add('hidden'); retrieveAllBtn.disabled = true; }
     updateFileMeta(null, null, false);
     return;
   }
@@ -241,7 +271,6 @@ export async function renderEditor(opts = {}) {
     }
     if (container) container.style.display = 'none';
     if (diffStatus) diffStatus.textContent = t('diff.noDifferences');
-    if (retrieveAllBtn) { retrieveAllBtn.classList.add('hidden'); retrieveAllBtn.disabled = true; }
     updateFileMeta(null, null, true);
     return;
   }
@@ -256,7 +285,6 @@ export async function renderEditor(opts = {}) {
     }
     if (container) container.style.display = 'none';
     if (diffStatus) diffStatus.textContent = t('diff.noDifferences');
-    if (retrieveAllBtn) { retrieveAllBtn.classList.add('hidden'); retrieveAllBtn.disabled = true; }
     updateFileMeta(null, null, true);
     return;
   }
@@ -270,10 +298,6 @@ export async function renderEditor(opts = {}) {
   if (!item) {
     resetMonacoComparisonView();
     updateFileMeta(null, null, !!rightOrgId);
-    if (retrieveAllBtn) {
-      retrieveAllBtn.classList.add('hidden');
-      retrieveAllBtn.disabled = true;
-    }
     return;
   }
 
@@ -411,103 +435,19 @@ export async function renderEditor(opts = {}) {
   }
 
   // Un solo entorno: mostrar ese lado (no borrar el fichero del otro al cambiar dropdown)
-  if (!rightOrgId) {
+  if (!leftOrgId || !rightOrgId) {
     if (state.diffListenerDisposable) { state.diffListenerDisposable.dispose(); state.diffListenerDisposable = null; }
     if (state.diffEditor) { state.diffEditor.dispose(); state.diffEditor = null; }
     if (!state.editor) state.editor = createSingleEditor(state.monaco, container);
-    let file = left[0] || { fileName: 'empty.txt', content: '' };
-    if (item.fileName) {
-      const match = left.find(f => f.fileName === item.fileName);
-      if (match) file = match;
-    }
-    if (state.comparatorSingleView && !file.content && RETRIEVE_ONLY_TYPES.has(item.type)) {
-      // Estos tipos no se leen por API: solo existen vía retrieve ZIP, que requiere dos orgs.
-      showToast(t('toast.singleViewRetrieveOnly'), 'warn');
-    }
-    const sliceL = sliceViewerChunk(file.content, 0);
-    if (sliceL.hasNext) {
-      showToast(t('toast.fileTooLarge', { total: sliceL.total.toLocaleString() }), 'warn');
-    }
-    const model = state.monaco.editor.createModel(sliceL.text, languageForFileName(file.fileName));
-    replaceSingleEditorModel(model);
-    restoreScrollPosition(item, leftOrgId, rightOrgId);
+    const files = leftOrgId ? left : right;
+    const file = (item.fileName && files.find(f => f.fileName === item.fileName)) ||
+      files[0] || { fileName: 'empty.txt', content: '' };
+    renderSingleFile(file, item, leftOrgId, rightOrgId);
     state.diffChanges = [];
     state.currentDiffIndex = -1;
-    if (state.monaco && state.diffDecorationsOriginal && state.diffDecorationsModified && state.diffEditor) {
-      try {
-        const originalEditor = state.diffEditor.getOriginalEditor();
-        const modifiedEditor = state.diffEditor.getModifiedEditor();
-        state.diffDecorationsOriginal = originalEditor.deltaDecorations(state.diffDecorationsOriginal, []);
-        state.diffDecorationsModified = modifiedEditor.deltaDecorations(state.diffDecorationsModified, []);
-      } catch {}
-    }
     if (diffStatus) diffStatus.textContent = t('diff.noDifferences');
     if (typeof state.updateDiffNavButtons === 'function') state.updateDiffNavButtons();
-    if (retrieveAllBtn) { retrieveAllBtn.classList.add('hidden'); retrieveAllBtn.disabled = true; }
-    updateFileMeta(file, null, false);
-    if (sliceL.hasNext) {
-      state.viewerChunk = {
-        mode: 'single',
-        fullText: file.content,
-        fileName: file.fileName,
-        offset: sliceL.start,
-        hasPrev: sliceL.hasPrev,
-        hasNext: sliceL.hasNext,
-        displayStart: sliceL.start + 1,
-        displayEnd: sliceL.end,
-        totalChars: sliceL.total,
-        itemKey: getItemKey(item)
-      };
-      updateViewerChunkBar();
-    }
-    return;
-  }
-
-  if (!leftOrgId) {
-    if (state.diffListenerDisposable) { state.diffListenerDisposable.dispose(); state.diffListenerDisposable = null; }
-    if (state.diffEditor) { state.diffEditor.dispose(); state.diffEditor = null; }
-    if (!state.editor) state.editor = createSingleEditor(state.monaco, container);
-    let file = right[0] || { fileName: 'empty.txt', content: '' };
-    if (item.fileName) {
-      const match = right.find(f => f.fileName === item.fileName);
-      if (match) file = match;
-    }
-    const sliceR = sliceViewerChunk(file.content, 0);
-    if (sliceR.hasNext) {
-      showToast(t('toast.fileTooLarge', { total: sliceR.total.toLocaleString() }), 'warn');
-    }
-    const model = state.monaco.editor.createModel(sliceR.text, languageForFileName(file.fileName));
-    replaceSingleEditorModel(model);
-    restoreScrollPosition(item, leftOrgId, rightOrgId);
-    state.diffChanges = [];
-    state.currentDiffIndex = -1;
-    if (state.monaco && state.diffDecorationsOriginal && state.diffDecorationsModified && state.diffEditor) {
-      try {
-        const originalEditor = state.diffEditor.getOriginalEditor();
-        const modifiedEditor = state.diffEditor.getModifiedEditor();
-        state.diffDecorationsOriginal = originalEditor.deltaDecorations(state.diffDecorationsOriginal, []);
-        state.diffDecorationsModified = modifiedEditor.deltaDecorations(state.diffDecorationsModified, []);
-      } catch {}
-    }
-    if (diffStatus) diffStatus.textContent = t('diff.noDifferences');
-    if (typeof state.updateDiffNavButtons === 'function') state.updateDiffNavButtons();
-    if (retrieveAllBtn) { retrieveAllBtn.classList.add('hidden'); retrieveAllBtn.disabled = true; }
-    updateFileMeta(null, file, false);
-    if (sliceR.hasNext) {
-      state.viewerChunk = {
-        mode: 'single',
-        fullText: file.content,
-        fileName: file.fileName,
-        offset: sliceR.start,
-        hasPrev: sliceR.hasPrev,
-        hasNext: sliceR.hasNext,
-        displayStart: sliceR.start + 1,
-        displayEnd: sliceR.end,
-        totalChars: sliceR.total,
-        itemKey: getItemKey(item)
-      };
-      updateViewerChunkBar();
-    }
+    retrieveReady = true;
     return;
   }
 
@@ -565,15 +505,7 @@ export async function renderEditor(opts = {}) {
       };
       restoreScrollPosition(item, leftOrgId, rightOrgId);
       updateFileMeta(l, r, true);
-      if (retrieveAllBtn) {
-        if (shouldShowRetrieveButtonForItem(item) && leftOrgId && rightOrgId) {
-          retrieveAllBtn.classList.remove('hidden');
-          retrieveAllBtn.disabled = false;
-        } else {
-          retrieveAllBtn.classList.add('hidden');
-          retrieveAllBtn.disabled = true;
-        }
-      }
+      retrieveReady = true;
       setTimeout(onDiffReady, 50);
       return;
     }
@@ -683,19 +615,14 @@ export async function renderEditor(opts = {}) {
     }
   }
   updateFileMeta(l, r, true);
-  if (retrieveAllBtn) {
-    if (shouldShowRetrieveButtonForItem(item) && leftOrgId && rightOrgId) {
-      retrieveAllBtn.classList.remove('hidden');
-      retrieveAllBtn.disabled = false;
-    } else if (shouldShowRetrieveButtonForItem(item)) {
-      retrieveAllBtn.classList.remove('hidden');
-      retrieveAllBtn.disabled = true;
-    } else {
-      retrieveAllBtn.classList.add('hidden');
-      retrieveAllBtn.disabled = true;
-    }
-  }
+  retrieveReady = true;
   } finally {
+    if (retrieveAllBtn && renderId === editorRenderId && state.selectedItem === item &&
+        state.selectedArtifactType === artifactType && state.leftOrgId === leftOrgId && state.rightOrgId === rightOrgId) {
+      const canRetrieve = retrieveReady && shouldShowRetrieveButtonForItem(item);
+      retrieveAllBtn.disabled = !canRetrieve;
+      retrieveAllBtn.classList.toggle('hidden', !showRetrieveOnSelection && !canRetrieve);
+    }
     if (trackLoading) endFileViewerLoading();
     updateOrgSelectorsLockedState();
   }

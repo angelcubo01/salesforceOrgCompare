@@ -45,12 +45,18 @@ export function getPackageXmlLocalRootItem(parentKey) {
   );
 }
 
-/** Botón Retrieve solo en el manifiesto raíz, no en ficheros del árbol. */
+const RETRIEVE_MEMBER_TYPES = new Set(['PermissionSet', 'Profile', 'FlexiPage']);
+
+export function canRetrieveInSingleView(item) {
+  return state.selectedArtifactType === 'Comparator' && state.comparatorSingleView &&
+    !!state.leftOrgId && !state.rightOrgId && RETRIEVE_MEMBER_TYPES.has(item?.type);
+}
+
 export function shouldShowRetrieveButtonForItem(item) {
+  if (canRetrieveInSingleView(item)) return true;
   if (!item || !state.leftOrgId || !state.rightOrgId) return false;
-  if (item.type === 'PermissionSet' || item.type === 'Profile' || item.type === 'FlexiPage') return true;
-  if (item.type === 'PackageXml' && item.descriptor?.source === 'localFile') return true;
-  return false;
+  return RETRIEVE_MEMBER_TYPES.has(item.type) ||
+    (item.type === 'PackageXml' && item.descriptor?.source === 'localFile');
 }
 
 /** Ítem a pasar a retrieveAndLoadFromZip (null si es un hijo del ZIP). */

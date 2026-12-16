@@ -18,7 +18,7 @@ export function summarizeRetrieveFailures(left, right) {
     reason: allMissing ? 'metadata_not_returned' : 'retrieve_failed',
     retrieveFailureSide: failures.length === 2 ? 'both' : failures[0].side,
     leftRetrieveCode: left?.ok ? 'ok' : left?.reason || 'unknown',
-    rightRetrieveCode: right?.ok ? 'ok' : right?.reason || 'unknown',
+    ...(right && { rightRetrieveCode: right.ok ? 'ok' : right.reason || 'unknown' }),
     leftRetrieveDurationMs: left?.durationMs,
     rightRetrieveDurationMs: right?.durationMs
   };

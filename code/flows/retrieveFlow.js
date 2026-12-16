@@ -3,16 +3,15 @@ import { bg } from '../core/bridge.js';
 import { showToast, showToastWithSpinner, dismissSpinnerToast } from '../ui/toast.js';
 import { readZipFirstUsableFile, normalizeRetrieveZipPath, readZipAllTextFiles, decodeZipBase64, getZipEntries, findFirstUsableZipEntry } from '../lib/zipBinary.js';
 import { classifyRetrieveFailure, summarizeRetrieveFailures } from './retrieveDiagnostics.js';
-import { beginFileViewerLoading, endFileViewerLoading, updateOrgSelectorsLockedState } from '../ui/viewerChrome.js';
+import { beginFileViewerLoading, canRetrieveInSingleView, endFileViewerLoading, updateOrgSelectorsLockedState } from '../ui/viewerChrome.js';
 import { getTotalDiffLines, buildAlignedDiff, applyDiffDecorations } from '../editor/diffUtils.js';
 import { languageForFileName } from '../editor/monaco.js';
-import { focusDiffAtIndex, replaceDiffEditorModels } from '../editor/editorRender.js';
+import { focusDiffAtIndex, renderEditor, renderSingleFile, replaceDiffEditorModels } from '../editor/editorRender.js';
 import { prepareDiffForViewer } from '../lib/viewerLimits.js';
 import { clearViewerChunkState, setViewerChunkFromPrepared } from '../ui/viewerChunkUi.js';
 import { clearBundleCollapsedForKey, renderSavedItems, syncListActiveHighlight } from '../ui/listUi.js';
 import { updateDocumentTitle, updateFileMeta } from '../ui/documentMeta.js';
 import { syncCompareUrlFromState } from '../lib/compareDeepLink.js';
-import { renderEditor } from '../editor/editorRender.js';
 import { saveItemsToStorage } from '../core/persistence.js';
 import { handleToolError } from '../../shared/reportToolError.js';
 import { usageDescriptorFromItem } from '../../shared/usageLogEntry.js';
@@ -35,8 +34,9 @@ const RETRIEVE_BG_CONFIG = {
 /**
  * @param {number} retrieveGeneration
  */
-export async function retrieveMetadataWithZipFromOrg(orgId, item, sideLabel, retrieveGeneration) {
+export async function retrieveMetadataWithZipFromOrg(orgId, item, sideLabel, retrieveGeneration, isContextCurrent = () => true) {
   const startedAt = Date.now();
+  const isActive = () => isCompareRetrieveActive(retrieveGeneration) && isContextCurrent();
   const side = sideLabel === 'left' ? 'left' : 'right';
   const label = t(side === 'left' ? 'retrieve.sideLeft' : 'retrieve.sideRight');
   const result = (ok, reason, extra = {}) => ({ ok, reason, side, durationMs: Date.now() - startedAt, ...extra });
@@ -48,7 +48,7 @@ export async function retrieveMetadataWithZipFromOrg(orgId, item, sideLabel, ret
     return result(false, reason);
   };
   try {
-  if (!isCompareRetrieveActive(retrieveGeneration)) return result(false, 'cancelled');
+  if (!isActive()) return result(false, 'cancelled');
 
   if (item.type === 'PackageXml') {
     const entry = state.packageXmlLocalContent[item.key];
@@ -62,13 +62,13 @@ export async function retrieveMetadataWithZipFromOrg(orgId, item, sideLabel, ret
       packageXml: entry.content,
       retrieveGeneration
     });
-    if (!isCompareRetrieveActive(retrieveGeneration) || res?.cancelled) return result(false, 'cancelled');
+    if (!isActive() || res?.cancelled) return result(false, 'cancelled');
     if (!res || !res.ok || !res.zipBase64) {
       return failure(res?.error || res?.reason);
     }
     const bytes = decodeZipBase64(res.zipBase64);
     const allFiles = await readZipAllTextFiles(bytes);
-    if (!isCompareRetrieveActive(retrieveGeneration)) return result(false, 'cancelled');
+    if (!isActive()) return result(false, 'cancelled');
     if (!allFiles.length) {
       showToast(t('toast.zipNoFiles', { side: label }), 'warn');
       return result(false, 'zip_no_files');
@@ -89,7 +89,7 @@ export async function retrieveMetadataWithZipFromOrg(orgId, item, sideLabel, ret
 
   const res = await bg(payload);
 
-  if (!isCompareRetrieveActive(retrieveGeneration) || res?.cancelled) return result(false, 'cancelled');
+  if (!isActive() || res?.cancelled) return result(false, 'cancelled');
 
   if (!res || !res.ok || !res.zipBase64) {
     return failure(res?.error || res?.reason);
@@ -104,7 +104,7 @@ export async function retrieveMetadataWithZipFromOrg(orgId, item, sideLabel, ret
   }
 
   const extracted = await readZipFirstUsableFile(bytes);
-  if (!isCompareRetrieveActive(retrieveGeneration)) return result(false, 'cancelled');
+  if (!isActive()) return result(false, 'cancelled');
   if (!extracted) {
     showToast(t('toast.zipNoUsable', { side: label }), 'warn');
     return result(false, 'zip_unreadable');
@@ -118,7 +118,7 @@ export async function retrieveMetadataWithZipFromOrg(orgId, item, sideLabel, ret
 
   return result(true, '', { value: { ...extracted, meta } });
   } catch (error) {
-    if (!isCompareRetrieveActive(retrieveGeneration)) return result(false, 'cancelled');
+    if (!isActive()) return result(false, 'cancelled');
     return failure(error?.message || error);
   }
 }
@@ -139,12 +139,18 @@ export async function compareCurrentMetadataForLogi({ canProceed }) {
 
 export async function retrieveAndLoadFromZip(item, { canProceed, expectedSelection } = {}) {
   if (guardToolAction('compare_run') || guardToolAction('retrieve')) return;
-  const leftOrgId = state.leftOrgId;
-  const rightOrgId = state.rightOrgId;
-  if (!leftOrgId || !rightOrgId) {
+  const { leftOrgId, rightOrgId, selectedItem, selectedArtifactType } = state;
+  const singleView = canRetrieveInSingleView(item);
+  if (!singleView && (!leftOrgId || !rightOrgId)) {
     showToast(t('toast.selectTwoOrgs'), 'warn');
     return;
   }
+  const singleEditor = singleView ? state.editor : null;
+  const singleModel = singleEditor?.getModel();
+  if (singleView && (!singleModel || item !== selectedItem)) return;
+  const isContextCurrent = () => state.leftOrgId === leftOrgId && state.rightOrgId === rightOrgId &&
+    state.selectedItem === selectedItem && state.selectedArtifactType === selectedArtifactType &&
+    (!singleView || (state.comparatorSingleView && state.editor === singleEditor && singleEditor.getModel() === singleModel));
 
   const retrieveGeneration = await beginCompareRetrieveSession();
 
@@ -164,29 +170,29 @@ export async function retrieveAndLoadFromZip(item, { canProceed, expectedSelecti
   }
 
   try {
-    if (canProceed && (!await canProceed([leftOrgId, rightOrgId]) || state.selectedItem !== expectedSelection ||
-        state.leftOrgId !== leftOrgId || state.rightOrgId !== rightOrgId)) {
+    if ((canProceed && (!await canProceed([leftOrgId, rightOrgId]) || state.selectedItem !== expectedSelection)) ||
+        !isContextCurrent()) {
       return { ok: false, reason: 'CONTEXT_CHANGED' };
     }
-    showToastWithSpinner(t('toast.fetchingBoth'), {
+    if (!isCompareRetrieveActive(retrieveGeneration)) return { ok: false, reason: 'cancelled' };
+    showToastWithSpinner(t(singleView ? 'toast.fetchingMetadata' : 'toast.fetchingBoth'), {
       onCancel: () => {
         void cancelCompareRetrieve();
       }
     });
 
     const [leftResult, rightResult] = await Promise.all([
-      retrieveMetadataWithZipFromOrg(leftOrgId, item, 'left', retrieveGeneration),
-      retrieveMetadataWithZipFromOrg(rightOrgId, item, 'right', retrieveGeneration)
+      retrieveMetadataWithZipFromOrg(leftOrgId, item, 'left', retrieveGeneration, isContextCurrent),
+      rightOrgId ? retrieveMetadataWithZipFromOrg(rightOrgId, item, 'right', retrieveGeneration, isContextCurrent) : null
     ]);
-
-    dismissSpinnerToast();
 
     if (!isCompareRetrieveActive(retrieveGeneration)) {
       await logRetrieveOnce({ ok: false, reason: 'cancelled' });
       return;
     }
 
-    if (leftResult.reason === 'cancelled' || rightResult.reason === 'cancelled') {
+    dismissSpinnerToast();
+    if (!isContextCurrent() || leftResult.reason === 'cancelled' || rightResult?.reason === 'cancelled') {
       await logRetrieveOnce({ ok: false, reason: 'cancelled' });
       return { ok: false, reason: 'cancelled' };
     }
@@ -196,6 +202,17 @@ export async function retrieveAndLoadFromZip(item, { canProceed, expectedSelecti
       return { ok: false, reason: failureDetails.reason };
     }
     const leftExtracted = leftResult.value;
+    if (singleView) {
+      renderSingleFile({ ...leftExtracted, ...leftExtracted.meta }, item, leftOrgId, rightOrgId);
+      showToast(t('toast.retrieveMetadataComplete'), 'info');
+      await logRetrieveOnce({
+        ok: true,
+        leftRetrieveDurationMs: leftResult.durationMs,
+        leftChars: leftExtracted.content.length
+      });
+      return { ok: true };
+    }
+
     const rightExtracted = rightResult.value;
 
     if (!state.monaco || !state.diffEditor) {
@@ -319,7 +336,7 @@ export async function retrieveAndLoadFromZip(item, { canProceed, expectedSelecti
     const rightFileName = targetFileName || (item.fileName || `${item.key}.permissionset`);
 
     const prepared = await prepareDiffForViewer(leftRetrievedContent, rightRetrievedContent, { buildAlignedDiff });
-    if (!isCompareRetrieveActive(retrieveGeneration)) return;
+    if (!isCompareRetrieveActive(retrieveGeneration) || !isContextCurrent()) return;
     if (prepared.userMessage) {
       showToast(prepared.userMessage, prepared.skippedHeavyDiff ? 'warn' : 'info');
     }
@@ -386,9 +403,9 @@ export async function retrieveAndLoadFromZip(item, { canProceed, expectedSelecti
       endFileViewerLoading();
     }
   } catch (e) {
-    dismissSpinnerToast();
     void handleToolError(e, { artifact_type: 'Retrieve', phase: 'retrieve' });
     if (isCompareRetrieveActive(retrieveGeneration)) {
+      dismissSpinnerToast();
       await logRetrieveOnce({ ok: false, error: String(e || '') });
       showToast(t('toast.retrieveError'), 'error');
     }
