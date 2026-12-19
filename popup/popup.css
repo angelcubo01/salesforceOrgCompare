@@ -782,3 +782,218 @@ body.popup-opening-app > .popup-telemetry-notice {
   animation: popup-open-spin .75s linear infinite;
 }
 
+
+/* ════════════════════════════════════════════════════════════════════════
+ * Popup · ajuste sutil para que encaje con Ajustes y el resto de la app.
+ * Usa los tokens del sistema de diseño (cambian solos con data-ui-theme) y el
+ * prefijo de documento para ganar a las reglas base de este archivo.
+ * ════════════════════════════════════════════════════════════════════════ */
+html[data-sfoc-document='popup'] {
+  --popup-icon-bg: color-mix(in srgb, var(--sfoc-accent) 14%, transparent);
+  --popup-icon-fg: color-mix(in srgb, var(--sfoc-accent) 60%, var(--sfoc-text));
+}
+
+/* Cabecera: marca, título y acciones alineados al mismo eje. */
+html[data-sfoc-document='popup'] .topbar-right { gap: 8px; }
+html[data-sfoc-document='popup'] .setup-btn .popup-help-icon { display: grid; place-items: center; font-size: 0; line-height: 0; }
+html[data-sfoc-document='popup'] .setup-btn .sfoc-icon { display: block; }
+html[data-sfoc-document='popup'] .setup-btn:hover { color: var(--sfoc-text); }
+html[data-sfoc-document='popup'] .title-main { letter-spacing: -0.005em; }
+html[data-sfoc-document='popup'] .title-subtitle { margin-top: 3px; font-size: 11px; }
+
+/* Títulos de sección con icono en pastilla (como las tarjetas de Ajustes). */
+html[data-sfoc-document='popup'] h3.popup-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+html[data-sfoc-document='popup'] .popup-section-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--popup-icon-fg);
+  background: var(--popup-icon-bg);
+}
+html[data-sfoc-document='popup'] .popup-section-icon .sfoc-icon { width: 14px; height: 14px; }
+html[data-sfoc-document='popup'] .section-hint { margin: 0 0 10px; font-size: 11px; line-height: 1.4; }
+
+/* Filas de entorno: asa más discreta, nombre legible y el estado de sesión como punto. */
+html[data-sfoc-document='popup'] .row-saved { padding: 9px 6px; transition: background var(--sfoc-transition); }
+html[data-sfoc-document='popup'] .drag-handle { opacity: 0.55; transition: opacity var(--sfoc-transition); }
+html[data-sfoc-document='popup'] .row-saved:hover .drag-handle { opacity: 1; }
+html[data-sfoc-document='popup'] .row .org-name { letter-spacing: 0.01em; font-size: 13px; font-weight: 650; }
+html[data-sfoc-document='popup'] .org-meta { margin-top: 0; font-size: 11px; }
+
+/* Etiqueta de grupo y cabeceras de grupo */
+html[data-sfoc-document='popup'] .org-group-tag { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 650; }
+html[data-sfoc-document='popup'] .group-header {
+  padding: 12px 6px 4px;
+  border-bottom: 1px solid var(--sfoc-border);
+  color: var(--sfoc-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+}
+
+/* Menú de acciones del entorno: tokens en lugar de grises fijos */
+html[data-sfoc-document='popup'] .org-actions-trigger { color: var(--sfoc-text-muted); border-radius: 8px; }
+html[data-sfoc-document='popup'] .org-actions-trigger:hover,
+html[data-sfoc-document='popup'] .org-actions-wrap:hover .org-actions-trigger { color: var(--sfoc-text); background: var(--sfoc-color-hover); }
+html[data-sfoc-document='popup'] .org-actions-menu {
+  background: var(--sfoc-bg-elevated);
+  border: 1px solid var(--sfoc-border-strong);
+  border-radius: 10px;
+  box-shadow: var(--sfoc-shadow-md);
+}
+html[data-sfoc-document='popup'] .org-actions-menu .org-actions-item { color: var(--sfoc-text); }
+html[data-sfoc-document='popup'] .org-actions-menu .org-actions-item:hover { background: var(--sfoc-color-hover) !important; }
+html[data-sfoc-document='popup'] .org-actions-item-danger,
+html[data-sfoc-document='popup'] .org-actions-menu .org-actions-item.org-actions-item-danger { color: var(--sfoc-danger); }
+
+/* Entorno detectado: estado vacío con icono, en una tarjeta discreta */
+html[data-sfoc-document='popup'] #detectedRow.popup-empty-row {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1px dashed var(--sfoc-border-strong);
+  border-radius: 10px;
+  background: var(--sfoc-surface-2);
+}
+html[data-sfoc-document='popup'] #detectedRow.popup-empty-row:hover { background: var(--sfoc-surface-2); }
+html[data-sfoc-document='popup'] .popup-empty-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--popup-icon-fg);
+  background: var(--popup-icon-bg);
+}
+html[data-sfoc-document='popup'] .popup-empty-icon .sfoc-icon { width: 16px; height: 16px; }
+html[data-sfoc-document='popup'] .popup-empty-text { color: var(--sfoc-text-muted); font-size: 12px; }
+
+/* Pie */
+html[data-sfoc-document='popup'] .popup-footer { margin-top: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-sfoc-document='popup'] .drag-handle,
+  html[data-sfoc-document='popup'] .row-saved { transition: none; }
+}
+
+/* ── Editor de alias y grupo (lápiz) ── */
+html[data-sfoc-document='popup'] .alias-editor {
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--sfoc-border-strong);
+  border-radius: 10px;
+  background: var(--sfoc-surface-2);
+}
+html[data-sfoc-document='popup'] .alias-field { display: grid; gap: 5px; min-width: 0; }
+html[data-sfoc-document='popup'] .alias-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sfoc-text-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+html[data-sfoc-document='popup'] .alias-label-icon { display: inline-grid; place-items: center; color: var(--popup-icon-fg); }
+html[data-sfoc-document='popup'] .alias-label-icon .sfoc-icon { width: 14px; height: 14px; }
+html[data-sfoc-document='popup'] .alias-input {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--sfoc-border-strong);
+  border-radius: 8px;
+  background: var(--sfoc-bg-app);
+  color: var(--sfoc-text);
+  font-size: 12px;
+  transition: border-color var(--sfoc-transition), box-shadow var(--sfoc-transition);
+}
+html[data-sfoc-document='popup'] .alias-input::placeholder { color: var(--sfoc-color-text-disabled); }
+html[data-sfoc-document='popup'] .alias-input:focus {
+  border-color: var(--sfoc-color-focus);
+  box-shadow: var(--sfoc-focus-ring);
+  outline: none;
+}
+html[data-sfoc-document='popup'] .alias-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+html[data-sfoc-document='popup'] .alias-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+}
+html[data-sfoc-document='popup'] .alias-action--save {
+  border-color: var(--sfoc-accent);
+  background: var(--sfoc-accent);
+  color: #fff;
+}
+html[data-sfoc-document='popup'] .alias-action--save:hover:not(:disabled) {
+  border-color: var(--sfoc-accent-strong);
+  background: var(--sfoc-accent-strong);
+  color: #fff;
+}
+html[data-sfoc-document='popup'] .alias-action .sfoc-icon { width: 14px; height: 14px; }
+
+/* El lápiz: visible al pasar por la fila y con zona de clic cómoda */
+html[data-sfoc-document='popup'] .alias-edit-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 6px;
+  color: var(--sfoc-text-muted);
+  font-size: 12px;
+}
+html[data-sfoc-document='popup'] .alias-edit-btn:hover,
+html[data-sfoc-document='popup'] .alias-edit-btn:focus-visible { color: var(--sfoc-text); background: var(--sfoc-color-hover); opacity: 1; }
+html[data-sfoc-document='popup'] .alias-edit-btn:focus-visible { box-shadow: var(--sfoc-focus-ring); }
+
+
+/* ── Alineación de la columna derecha: etiqueta, lápiz y menú ⋯ comparten el centro de la línea del nombre ── */
+html[data-sfoc-document='popup'] .row-saved .org-name-row {
+  min-height: 36px;
+  align-items: center;
+}
+html[data-sfoc-document='popup'] .row-saved .org-actions-wrap {
+  align-self: flex-start;
+  margin-top: 0;
+}
+html[data-sfoc-document='popup'] .row-saved .org-group-tag { align-self: center; }
+html[data-sfoc-document='popup'] .row-saved .alias-edit-btn {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sfoc-text-muted);
+}
+html[data-sfoc-document='popup'] .row-saved .alias-edit-btn:hover,
+html[data-sfoc-document='popup'] .row-saved .alias-edit-btn:focus-visible {
+  border-color: var(--sfoc-border);
+  background: var(--sfoc-color-hover);
+  color: var(--sfoc-text);
+}
+html[data-sfoc-document='popup'] .row-saved .alias-edit-btn .sfoc-icon { width: 14px; height: 14px; }
+
+html[data-sfoc-document='popup'] .row-saved:hover .alias-edit-btn { opacity: 1; }

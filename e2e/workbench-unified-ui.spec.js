@@ -74,6 +74,15 @@ test('los iconos del Workbench permanecen internos y visibles durante navegació
   context.on('request', (request) => { if (request.url().includes('tabler-icons.svg')) spriteRequests.push(request.url()); });
   const page = await openWorkbench(context, extensionId);
   const consoleErrors = [];
+  // The fixture blocks PostHog on purpose, so Chrome logs one unresolved-host error
+  // per telemetry request. Any other unresolved host is still a real failure.
+  const blockedTelemetry = [];
+  const unexpectedUnresolved = [];
+  context.on('requestfailed', (request) => {
+    if (!/ERR_NAME_NOT_RESOLVED/.test(request.failure()?.errorText || '')) return;
+    if (/^eu\.(i\.)?posthog\.com$/.test(new URL(request.url()).hostname)) blockedTelemetry.push(request.url());
+    else unexpectedUnresolved.push(request.url());
+  });
   page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
   expect(spriteRequests, 'el boot carga un único sprite').toHaveLength(1);
   await page.evaluate(() => {
@@ -130,7 +139,10 @@ test('los iconos del Workbench permanecen internos y visibles durante navegació
   expect(await sample(), 'estrés: iconos visibles').toEqual([]);
   expect(spriteRequests, 'no hay solicitudes adicionales del sprite tras el boot').toHaveLength(1);
   expect(await page.evaluate(() => window.__sfocHeaderRemovals), 'máximo un reemplazo por navegación').toBeLessThanOrEqual(9);
-  expect(consoleErrors).toEqual([]);
+  expect(unexpectedUnresolved, 'solo PostHog (bloqueado por el fixture) puede no resolverse').toEqual([]);
+  const unresolvedLogs = consoleErrors.filter((text) => /ERR_NAME_NOT_RESOLVED/.test(text));
+  expect(unresolvedLogs.length, 'cada error de red de la consola corresponde a PostHog').toBeLessThanOrEqual(blockedTelemetry.length);
+  expect(consoleErrors.filter((text) => !/ERR_NAME_NOT_RESOLVED/.test(text))).toEqual([]);
 });
 
 test.afterEach(async ({ extensionContext }) => {

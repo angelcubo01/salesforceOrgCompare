@@ -54,6 +54,8 @@ let importTableColumnSignature = '';
 let importDescribe = null;
 let importWritableFieldNames = new Set();
 let importPasteParseTimer = 0;
+/** Why the last paste/file could not be parsed (validator reason), or null. Drives the error card. */
+let importParseError = null;
 let tabulatorPromise = null;
 let globalLoadGeneration = 0;
 let importRunInFlight = false;
@@ -1066,6 +1068,29 @@ function activeImportRowIndexes() {
   );
 }
 
+function setImportParseError(reason) {
+  importParseError = reason || null;
+  // Only the empty table shows the card; a table that already has rows keeps them.
+  if (!(parsedImport?.headers || []).length) renderImportTable();
+}
+
+function renderImportEmptyState(mount) {
+  const card = document.createElement('div');
+  const failed = !!importParseError;
+  card.className = `data-import-state data-import-state--${failed ? 'error' : 'empty'}`;
+  card.setAttribute('role', failed ? 'alert' : 'status');
+  const title = document.createElement('strong');
+  title.className = 'data-import-state-title';
+  title.textContent = t(failed ? 'dataImport.errorTitle' : 'dataImport.emptyTitle');
+  const hint = document.createElement('p');
+  hint.className = 'data-import-state-hint';
+  const reasonKey = `dataImport.errorReason.${importParseError}`;
+  const reasonText = failed ? t(reasonKey) : '';
+  hint.textContent = failed ? (reasonText !== reasonKey ? reasonText : t('dataImport.fileInvalidContent')) : t('dataImport.emptyHint');
+  card.append(title, hint);
+  mount.replaceChildren(card);
+}
+
 function renderImportTable() {
   const mount = document.getElementById('dataWorkbenchImportTableMount');
   if (!mount) return;
@@ -1080,7 +1105,7 @@ function renderImportTable() {
     importTableSource = null;
     importTableColumnSignature = '';
     ++importTableRenderVersion;
-    mount.innerHTML = `<p class="data-workbench-empty">${escapeHtml(t('dataImport.noResults'))}</p>`;
+    renderImportEmptyState(mount);
     updateImportFilterSummary(null);
     return;
   }
@@ -1215,9 +1240,12 @@ async function parseImport({ silent = false, clearPaste = false } = {}) {
   const expectedFormat = /^\s*[\[{]/.test(text) ? 'json' : 'csv';
   const validation = validateImportFileContent(text, expectedFormat);
   if (!validation.ok) {
+    // Keep the pasted text (the user may still be editing it) and say why it was rejected.
+    setImportParseError(validation.reason);
     if (!silent) showToast(t('dataImport.fileInvalidContent'), 'warn');
     return false;
   }
+  setImportParseError(null);
   await loadParsedImport(validation.data, { silent, clearPaste });
   return true;
 }
@@ -1769,7 +1797,9 @@ export function setupDataWorkbenchPanel() {
     if (importPasteParseTimer) clearTimeout(importPasteParseTimer);
     importPasteParseTimer = window.setTimeout(() => {
       importPasteParseTimer = 0;
-      void parseImport({ silent: true, clearPaste: false });
+      // The paste box never keeps text: once the pasted data has parsed it lives in parsedImport and
+      // the table below. parseImport returns early (nothing cleared) when the content is invalid.
+      void parseImport({ silent: true, clearPaste: true });
     }, 350);
   });
   document.getElementById('dataWorkbenchImportRunBtn')?.addEventListener('click', () => void runImport());

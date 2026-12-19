@@ -109,13 +109,13 @@ test('Classic y V2 comparten página y el popup aplica el cambio en la siguiente
   await expect(classic.locator('#workbenchShell')).toHaveCount(0);
   await expect(classic.locator('.app-mode-tabs-wrap')).toBeVisible();
 
+  // El popup ya no tiene selector de modo: al abrirse pasa a V2 por sí solo. La página Classic que ya
+  // estaba abierta no cambia hasta que se recargue.
   const popup = await openExtensionPage(context, extensionId, 'popup/popup.html');
-  const toggle = popup.locator('#popupUiModeToggle');
-  await expect(toggle).not.toBeChecked();
-  await toggle.focus();
-  await toggle.press('Space');
-  await expect(toggle).toBeChecked();
-  await expect(toggle).toBeEnabled();
+  await expect(popup.locator('#popupUiModeToggle')).toHaveCount(0);
+  await expect.poll(async () => extensionWorker.evaluate(async () => (await chrome.storage.local.get('sfocUiMode')).sfocUiMode))
+    .toBe('v2');
+  await expect(popup.locator('#openCodeBtn')).toBeEnabled();
   const v2Page = context.waitForEvent('page');
   await popup.locator('#openCodeBtn').click();
   const v2 = await v2Page;

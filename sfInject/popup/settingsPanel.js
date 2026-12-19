@@ -7,6 +7,21 @@ import { loadSfInjectSettings, saveSfInjectSettings } from '../lib/settings.js';
 import { openQuickLinksSettingsModal } from './quickLinksSettings.js';
 import { openSetupCommandPaletteSettingsModal } from './setupCommandPaletteSettings.js';
 import { openRecordViewerSettingsModal } from './recordViewerSettings.js';
+import { mountSettingsIcons } from '../../popup/settingsIcons.js';
+
+/** Icono por integración; todos existen en el sprite compartido del Workbench. */
+const INTEGRATION_ICONS = Object.freeze({
+  debugLogOpenViewer: 'file-search',
+  debugLogsTableOrder: 'list-tree',
+  userTraceFlagsEnhance: 'timeline-event',
+  deployStatusInlineDetails: 'rocket',
+  deployStatusDetailSourceLinks: 'file-code',
+  quickLinks: 'link',
+  clearCacheAndReload: 'refresh',
+  objectPermissionAnalysis: 'shield-check',
+  setupCommandPalette: 'command',
+  recordViewer: 'database-search'
+});
 
 /**
  * @param {(key: string) => string} translate
@@ -29,7 +44,11 @@ export function renderSfInjectSettingsPanel(translate) {
     input.setAttribute('data-sf-inject-integration', item.id);
 
     const title = document.createElement('span');
-    title.textContent = translate(item.settingsLabelKey);
+    title.className = 'settings-sf-inject-title';
+    title.dataset.settingsIcon = INTEGRATION_ICONS[item.id] || 'components';
+    const titleText = document.createElement('span');
+    titleText.textContent = translate(item.settingsLabelKey);
+    title.append(titleText);
 
     label.append(input, title);
     row.appendChild(label);
@@ -40,7 +59,10 @@ export function renderSfInjectSettingsPanel(translate) {
       configureBtn.type = 'button';
       configureBtn.id = `settingsSfInjectConfigure_${item.id}`;
       configureBtn.className = 'settings-sf-inject-configure';
-      configureBtn.textContent = `⚙ ${configureLabel}`;
+      configureBtn.dataset.settingsIcon = 'settings';
+      const configureText = document.createElement('span');
+      configureText.textContent = configureLabel;
+      configureBtn.append(configureText);
       configureBtn.setAttribute('aria-label', configureLabel);
       configureBtn.title = configureLabel;
       configureBtn.addEventListener('click', () => {
@@ -56,8 +78,9 @@ export function renderSfInjectSettingsPanel(translate) {
     const hint = document.createElement('p');
     hint.className = 'settings-hint settings-hint--nested';
     hint.textContent = translate(item.settingsHintKey);
-    container.appendChild(hint);
+    row.appendChild(hint);
   }
+  mountSettingsIcons(container);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { syncStateSurface } from './stateSurfaces.js';
 import { state } from '../core/state.js';
 import { APP_NAV_DEVELOPMENT_TOOLS } from '../core/constants.js';
 import { updateOrgDropdownLayout, updateAuthIndicators, restorePausedRightOrgIfDualMode, stashAndClearRightOrg } from './orgs.js';
@@ -240,6 +241,7 @@ function syncComparatorSingleViewChrome(singleView) {
 export function applyArtifactTypeUi() {
   const op = getSelectedArtifactType();
   state.selectedArtifactType = op;
+  syncStateSurface(op);
   syncAppComparisonToggle(op);
   const isNone = !op;
   const isGen = op === 'GeneratePackageXml';

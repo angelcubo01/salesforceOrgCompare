@@ -1,5 +1,6 @@
 import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
+import { showStateCard, unauthorizedOptions } from './stateCard.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
 import {
@@ -39,11 +40,27 @@ let initialized = false;
 
 const byId = (id) => document.getElementById(id);
 
+/** A missing session reads differently from any other failure: it gets the shared "not authorised" card. */
+function isNoSession(message) {
+  return /no session|no active session|session (?:has )?expired|invalid_session|sin sesi[oó]n|re-?authenticate|NO_SID/i.test(String(message || ''));
+}
+
+/**
+ * Failures are drawn as the shared state card on the matrix surface (dotted), never as a loose line of text above the
+ * cards. Progress and "ready" messages are not shown as text at all: they were noise next to the cards.
+ */
 function status(message, kind = '') {
   const element = byId('permissionAccessStatus');
-  if (!element) return;
-  element.textContent = message || '';
-  element.dataset.kind = kind;
+  if (element) { element.textContent = ''; element.dataset.kind = kind; }
+  const host = byId('permissionAccessMatrixCard');
+  if (!host) return;
+  const surface = host.querySelector('.permission-access-matrix-state:not(.hidden), #permissionAccessMatrixEmpty') || host;
+  if (kind === 'error' && message) {
+    showStateCard(host, isNoSession(message) ? unauthorizedOptions(message) : { kind: 'error', text: String(message) });
+  } else {
+    showStateCard(host, null);
+  }
+  void surface;
 }
 
 function debounce(fn, wait = 180) {

@@ -50,11 +50,17 @@ function positionResultsDropdown(anchorEl, resultsEl) {
   }
   const rect = anchorEl.getBoundingClientRect();
   const gap = 4;
+  const margin = 12;
   const maxH = Math.min(360, Math.max(120, window.innerHeight - rect.bottom - gap - 16));
+  // The header search box is narrow; component and class names need more room
+  // than that, so widen the list and keep it inside the window.
+  const available = Math.max(160, window.innerWidth - margin * 2);
+  const width = Math.min(Math.max(rect.width, 440), available);
+  const left = Math.min(Math.max(margin, rect.left), Math.max(margin, window.innerWidth - width - margin));
   resultsEl.style.position = 'fixed';
   resultsEl.style.top = `${rect.bottom + gap}px`;
-  resultsEl.style.left = `${rect.left}px`;
-  resultsEl.style.width = `${rect.width}px`;
+  resultsEl.style.left = `${left}px`;
+  resultsEl.style.width = `${width}px`;
   resultsEl.style.maxHeight = `${maxH}px`;
   resultsEl.style.zIndex = '10050';
 }

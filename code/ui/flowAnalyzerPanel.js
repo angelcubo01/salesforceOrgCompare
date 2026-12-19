@@ -19,7 +19,24 @@ const fa = {
 };
 function button(text, fn, cls) { const b = el('button', text, cls); b.type = 'button'; b.addEventListener('click', fn); return b; }
 function option(value, label) { const o = el('option', label); o.value = value; return o; }
-function status(message) { const node = $('faStatus'); if (node) node.textContent = message || ''; }
+const TONE_ICONS = { empty: 'hierarchy-3', info: 'inbox', loading: 'loader-2', error: 'alert-circle' };
+function statusTone(message) {
+  if (message === tr('empty')) return 'empty';
+  if (message === tr('loading')) return 'loading';
+  const informational = [tr('noResults'), tr('selectOrg'), tr('selectRight'), tr('absent'), tr('noVersions')];
+  return informational.includes(message) ? 'info' : 'error';
+}
+function status(message) {
+  const node = $('faStatus'); if (!node) return;
+  node.textContent = message || '';
+  const state = $('faState'); if (!state) return;
+  const tone = statusTone(message);
+  state.hidden = !message;
+  state.dataset.tone = tone;
+  const icon = $('faStateIcon');
+  icon.replaceChildren(...(TONE_ICONS[tone] ? [createIcon(TONE_ICONS[tone], { size: 24 })] : []));
+  $('faStateHint').textContent = tone === 'empty' ? tr('emptyHint') : '';
+}
 const readReasons = new Set(['ORG_MISSING', 'NO_SID', 'FORBIDDEN', 'PROTECTED', 'NOT_FOUND', 'REQUEST_FAILED', 'INVALID_REQUEST']);
 async function read(orgId, kind, id) {
   const result = await bg({ type:'flowAnalyzer:read', orgId, kind, id });
@@ -161,7 +178,13 @@ export function setupFlowAnalyzerPanel() {
         </div>
       </div>
       <p id="faFallback" class="fa-warning"></p>
-      <p id="faStatus" role="status" aria-live="polite"></p>
+      <div id="faState" class="fa-state" data-tone="empty" hidden>
+        <div class="fa-state-card">
+          <span id="faStateIcon" class="fa-state-icon" aria-hidden="true"></span>
+          <p id="faStatus" role="status" aria-live="polite"></p>
+          <p id="faStateHint" class="fa-state-hint"></p>
+        </div>
+      </div>
       <div id="faResults"></div>
     </div>`;
   $('faTitle').textContent = tr('title'); $('faIntro').textContent = tr('intro'); $('faModeLabel').textContent = tr('mode'); $('faSearchLabel').textContent = tr('search'); $('faFlowLabel').textContent = tr('flow'); $('faLeftVersionLabel').textContent = `${tr('source')} · ${tr('version')}`; $('faRightVersionLabel').textContent = `${tr('target')} · ${tr('version')}`; $('faViewLabel').textContent = tr('view'); $('faViewVisual').textContent = tr('visual'); $('faViewText').textContent = tr('text');

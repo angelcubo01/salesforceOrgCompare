@@ -26,6 +26,7 @@ import {
   maybeShowPopupWelcome
 } from './popupWelcome.js';
 import { UI_MODE_V2, loadUiMode, saveUiMode } from '../shared/uiMode.js';
+import { mountSettingsIcons } from './settingsIcons.js';
 
 async function bg(message) {
   return await chrome.runtime.sendMessage(message);
@@ -343,9 +344,24 @@ function toggleAliasEditor(li, org) {
   if (existing) { existing.remove(); return; }
 
   const editor = el('div', 'alias-editor');
+  const editorId = `aliasEditor-${org.id}`;
+
+  /** Campo con etiqueta visible e icono; el placeholder queda como ejemplo. */
+  const buildField = (icon, labelKey, input) => {
+    const field = el('div', 'alias-field');
+    const label = el('label', 'alias-label');
+    label.htmlFor = input.id;
+    const iconHost = el('span', 'alias-label-icon');
+    iconHost.dataset.settingsIcon = icon;
+    iconHost.setAttribute('aria-hidden', 'true');
+    label.append(iconHost, el('span', '', t(labelKey)));
+    field.append(label, input);
+    return field;
+  };
 
   const aliasInput = document.createElement('input');
   aliasInput.type = 'text';
+  aliasInput.id = `${editorId}-alias`;
   aliasInput.className = 'alias-input';
   aliasInput.placeholder = t('popup.aliasPlaceholder');
   aliasInput.value = __orgAliases[org.id] || '';
@@ -353,6 +369,7 @@ function toggleAliasEditor(li, org) {
 
   const groupInput = document.createElement('input');
   groupInput.type = 'text';
+  groupInput.id = `${editorId}-group`;
   groupInput.className = 'alias-input';
   groupInput.placeholder = t('popup.groupPlaceholder');
   groupInput.value = __orgGroups[org.id] || '';
@@ -367,23 +384,53 @@ function toggleAliasEditor(li, org) {
     datalist.appendChild(opt);
   }
 
+  // `closed` evita que el guardado por pérdida de foco se dispare después de
+  // Cancelar o de un guardado explícito (los dos quitan el editor y mueven el foco).
+  let closed = false;
   const save = async () => {
+    if (closed) return;
+    closed = true;
     await saveAlias(org.id, aliasInput.value.trim());
     await saveGroup(org.id, groupInput.value.trim());
     renderSaved(window.__lastOrgs || []);
   };
+  const cancel = () => {
+    if (closed) return;
+    closed = true;
+    editor.remove();
+    li.querySelector('.alias-edit-btn')?.focus();
+  };
 
-  aliasInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
-  groupInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
-  aliasInput.addEventListener('blur', () => { setTimeout(() => { if (!editor.contains(document.activeElement)) save(); }, 150); });
-  groupInput.addEventListener('blur', () => { setTimeout(() => { if (!editor.contains(document.activeElement)) save(); }, 150); });
+  for (const input of [aliasInput, groupInput]) {
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); void save(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+    });
+    input.addEventListener('blur', () => {
+      setTimeout(() => { if (!closed && !editor.contains(document.activeElement)) void save(); }, 150);
+    });
+  }
 
-  editor.appendChild(aliasInput);
-  editor.appendChild(datalist);
-  editor.appendChild(groupInput);
+  const actions = el('div', 'alias-actions');
+  const cancelBtn = el('button', 'alias-action alias-action--cancel', t('common.cancel'));
+  cancelBtn.type = 'button';
+  cancelBtn.addEventListener('click', cancel);
+  const saveBtn = el('button', 'alias-action alias-action--save', t('settings.saveChanges'));
+  saveBtn.type = 'button';
+  saveBtn.dataset.settingsIcon = 'device-floppy';
+  saveBtn.addEventListener('click', () => { void save(); });
+  actions.append(cancelBtn, saveBtn);
+
+  editor.append(
+    buildField('pencil', 'popup.alias', aliasInput),
+    buildField('list-tree', 'popup.group', groupInput),
+    datalist,
+    actions
+  );
 
   const main = li.querySelector('.row-main');
   if (main) main.appendChild(editor);
+  mountSettingsIcons(editor);
   aliasInput.focus();
 }
 
@@ -509,21 +556,32 @@ function addDetectedOrg(org) {
   return bg({ type: 'addOrg', org });
 }
 
+/** Estado vacío con icono; el texto sigue siendo el contenido accesible de la fila. */
+function setDetectedEmptyState(row, text, icon) {
+  row.replaceChildren();
+  row.classList.add('popup-empty-row');
+  const iconHost = el('span', 'popup-empty-icon');
+  iconHost.dataset.settingsIcon = icon;
+  iconHost.setAttribute('aria-hidden', 'true');
+  row.append(iconHost, el('span', 'popup-empty-text', text));
+  mountSettingsIcons(row);
+}
+
 async function refreshDetected(savedOrgs) {
   const row = document.getElementById('detectedRow');
   const res = await bg({ type: 'discoverActiveOrg' }).catch(() => null);
   row.replaceChildren();
   if (!res?.ok || !res.org) {
     row.classList.add('muted');
-    row.textContent = t('popup.noDetectedTab');
+    setDetectedEmptyState(row, t('popup.noDetectedTab'), 'search');
     return;
   }
   const list = savedOrgs ?? window.__savedOrgs ?? [];
   if (isOrgAlreadySaved(res.org, list)) {
     row.classList.add('muted');
-    row.textContent = t('popup.alreadyAdded');
+    setDetectedEmptyState(row, t('popup.alreadyAdded'), 'circle-check');
   } else {
-    row.classList.remove('muted');
+    row.classList.remove('muted', 'popup-empty-row');
     const left = el('div');
     const nameRow = el('div', 'org-name-row');
     const label = res.org.label || deriveLabelFromHost(new URL(res.org.instanceUrl).hostname);
@@ -713,6 +771,7 @@ document.getElementById('openSettingsBtn')?.addEventListener('click', async () =
   const versionEl = document.getElementById('popupVersion');
   if (versionEl) versionEl.textContent = `v${chrome.runtime.getManifest().version}`;
   applyStaticTranslations();
+  mountSettingsIcons();
   setupPopupHelp();
   setupPopupWelcome({ selectLanguage: applyPopupLangChange });
   await ensurePopupUiModeV2();

@@ -28,8 +28,8 @@
             role="tab"
             aria-selected="true"
             data-settings-tab="general"
-            data-i18n="settings.tabGeneral"
-          >General</button>
+            data-settings-icon="settings"
+          ><span class="settings-tab-label" data-i18n="settings.tabGeneral">General</span></button>
           <button
             type="button"
             class="settings-tab"
@@ -37,9 +37,9 @@
             role="tab"
             aria-selected="false"
             data-settings-tab="logi"
-            data-i18n="settings.tabLogi"
+            data-settings-icon="logi"
             hidden
-          >Logi</button>
+          ><span class="settings-tab-label" data-i18n="settings.tabLogi">Logi</span></button>
           <button
             type="button"
             class="settings-tab"
@@ -47,17 +47,37 @@
             role="tab"
             aria-selected="false"
             data-settings-tab="salesforce-integration"
-            data-i18n="settings.tabSalesforceIntegration"
-          >Salesforce UI Integration</button>
+            data-settings-icon="puzzle"
+          ><span class="settings-tab-label" data-i18n="settings.tabSalesforceIntegration">Salesforce UI Integration</span></button>
         </nav>
 
+        <!-- ── General ── -->
         <section class="settings-card" aria-labelledby="settings-general-heading" data-settings-tab-content="general">
-          <h2 id="settings-general-heading" class="settings-card-title" data-i18n="settings.sectionGeneral">
-            General
+          <h2 id="settings-general-heading" class="settings-card-title" data-settings-icon="sun">
+            <span data-i18n="settings.groupInterface">Interfaz</span>
           </h2>
-          <label class="settings-label" for="settingsLang" data-i18n="settings.language">Idioma</label>
-          <select id="settingsLang" class="settings-select"></select>
-          <p class="settings-hint" data-i18n="settings.languageHint"></p>
+          <div class="settings-field-grid">
+            <div class="settings-field">
+              <label class="settings-label" for="settingsLang" data-i18n="settings.language">Idioma</label>
+              <select id="settingsLang" class="settings-select settings-select--full"></select>
+              <p class="settings-hint" data-i18n="settings.languageHint"></p>
+            </div>
+            <div class="settings-field">
+              <label class="settings-label" for="settingsDateDisplayFormat" data-i18n="settings.dateDisplayFormat"></label>
+              <select id="settingsDateDisplayFormat" class="settings-select settings-select--full"></select>
+              <p class="settings-hint" data-i18n="settings.dateDisplayFormatHint"></p>
+            </div>
+            <div class="settings-field">
+              <label class="settings-label" for="settingsUiTheme" data-i18n="settings.uiTheme"></label>
+              <select id="settingsUiTheme" class="settings-select settings-select--full"></select>
+              <p class="settings-hint" data-i18n="settings.uiThemeHint"></p>
+            </div>
+            <div class="settings-field">
+              <label class="settings-label" for="settingsMonacoTheme" data-i18n="settings.monacoTheme"></label>
+              <select id="settingsMonacoTheme" class="settings-select settings-select--full"></select>
+              <p class="settings-hint" data-i18n="settings.monacoThemeHint"></p>
+            </div>
+          </div>
           <section class="settings-logi-access" id="settingsLogiAccessRequest" aria-labelledby="settingsLogiAccessTitle" hidden>
             <span class="settings-logi-access-icon" aria-hidden="true"></span>
             <div class="settings-logi-access-copy">
@@ -68,129 +88,115 @@
             <button type="button" class="sfoc-btn sfoc-btn--primary" id="settingsLogiAccessOpen" aria-haspopup="dialog" data-i18n="settings.logiAccess.open"></button>
           </section>
           <div id="settingsLogiRevokeGeneral"></div>
-          <label class="settings-label" for="settingsDateDisplayFormat" data-i18n="settings.dateDisplayFormat"></label>
-          <select id="settingsDateDisplayFormat" class="settings-select settings-select--full"></select>
-          <p class="settings-hint" data-i18n="settings.dateDisplayFormatHint"></p>
-          <label class="settings-label" for="settingsUiTheme" data-i18n="settings.uiTheme"></label>
-          <select id="settingsUiTheme" class="settings-select settings-select--full"></select>
-          <p class="settings-hint" data-i18n="settings.uiThemeHint"></p>
-          <label class="settings-label" for="settingsMonacoTheme" data-i18n="settings.monacoTheme"></label>
-          <select id="settingsMonacoTheme" class="settings-select settings-select--full"></select>
-          <p class="settings-hint" data-i18n="settings.monacoThemeHint"></p>
-          <label class="settings-label" for="settingsApexCoverageMinPercent" id="settingsApexCoverageMinPercent_label"></label>
-          <input
-            type="number"
-            id="settingsApexCoverageMinPercent"
-            class="settings-number settings-number--wide"
-            min="0"
-            max="100"
-            step="1"
-            inputmode="numeric"
-          />
-          <p class="settings-hint" id="settingsApexCoverageMinPercent_hint"></p>
-          <label class="settings-label" for="settingsOrgLimitsWarningPercent" id="settingsOrgLimitsWarningPercent_label"></label>
-          <input
-            type="number"
-            id="settingsOrgLimitsWarningPercent"
-            class="settings-number settings-number--wide"
-            min="0"
-            max="100"
-            step="1"
-            inputmode="numeric"
-          />
-          <p class="settings-hint" id="settingsOrgLimitsWarningPercent_hint"></p>
-          <label class="settings-label" for="settingsApexTraceDebugLevel" id="settingsApexTraceDebugLevel_label"></label>
-          <input
-            type="text"
-            id="settingsApexTraceDebugLevel"
-            class="settings-text settings-text--wide"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <p class="settings-hint" id="settingsApexTraceDebugLevel_hint"></p>
-          <label class="settings-checkbox-row">
-            <input type="checkbox" id="settingsTelemetryEnabled" checked />
-            <span data-i18n="settings.telemetryEnabled">Enviar telemetría anónima de uso</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.telemetryEnabledHint"></p>
-          <label class="settings-checkbox-row">
-            <input type="checkbox" id="settingsCodeEditorPersistEnabled" checked />
-            <span data-i18n="settings.codeEditorPersistEnabled">Recordar tu trabajo en Quick Edit y editores Apex y Lightning</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.codeEditorPersistEnabledHint"></p>
-          <div class="settings-btn-row">
+        </section>
+
+        <section class="settings-card" aria-labelledby="settings-tools-heading" data-settings-tab-content="general">
+          <h2 id="settings-tools-heading" class="settings-card-title" data-settings-icon="test-pipe">
+            <span data-i18n="settings.groupTools">Herramientas</span>
+          </h2>
+          <div class="settings-field-grid">
+            <div class="settings-field">
+              <label class="settings-label" for="settingsApexCoverageMinPercent" id="settingsApexCoverageMinPercent_label"></label>
+              <input
+                type="number"
+                id="settingsApexCoverageMinPercent"
+                class="settings-number settings-number--wide"
+                min="0"
+                max="100"
+                step="1"
+                inputmode="numeric"
+              />
+              <p class="settings-hint" id="settingsApexCoverageMinPercent_hint"></p>
+            </div>
+            <div class="settings-field">
+              <label class="settings-label" for="settingsOrgLimitsWarningPercent" id="settingsOrgLimitsWarningPercent_label"></label>
+              <input
+                type="number"
+                id="settingsOrgLimitsWarningPercent"
+                class="settings-number settings-number--wide"
+                min="0"
+                max="100"
+                step="1"
+                inputmode="numeric"
+              />
+              <p class="settings-hint" id="settingsOrgLimitsWarningPercent_hint"></p>
+            </div>
+            <div class="settings-field settings-field--span">
+              <label class="settings-label" for="settingsApexTraceDebugLevel" id="settingsApexTraceDebugLevel_label"></label>
+              <input
+                type="text"
+                id="settingsApexTraceDebugLevel"
+                class="settings-text settings-text--wide"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <p class="settings-hint" id="settingsApexTraceDebugLevel_hint"></p>
+            </div>
+          </div>
+          <div class="settings-card-footer">
+            <p id="settingsGeneralTraceStatus" class="settings-status" role="status"></p>
             <button
               type="button"
               id="settingsGeneralTraceSave"
               class="settings-secondary settings-primary-action"
-              data-i18n="settings.advancedSaveAll"
-            >
-              Guardar
-            </button>
+              data-settings-icon="device-floppy"
+            ><span data-i18n="settings.saveChanges">Guardar cambios</span></button>
           </div>
-          <p id="settingsGeneralTraceStatus" class="settings-status" role="status"></p>
         </section>
 
-        <section class="settings-card" id="settingsSfInject" aria-labelledby="settings-sfinject-heading" data-settings-tab-content="salesforce-integration" hidden>
-          <h2 id="settings-sfinject-heading" class="settings-card-title settings-card-title--with-badge">
-            <span data-i18n="settings.sectionSfInject">Salesforce UI Integration</span>
-            <span class="settings-beta-badge" data-i18n="settings.sfInjectBeta">Beta</span>
+        <section class="settings-card" aria-labelledby="settings-custom-logs-heading" data-settings-tab-content="general">
+          <h2 id="settings-custom-logs-heading" class="settings-card-title" data-settings-icon="file-search">
+            <span data-i18n="settings.customLogs.title">Objetos de log personalizados</span>
           </h2>
-          <p class="settings-hint settings-hint--nomargin" data-i18n="settings.sfInjectLead"></p>
-          <label class="settings-checkbox-row">
-            <input type="checkbox" id="settingsSfInjectEnabled" />
-            <span data-i18n="settings.sfInjectEnabled">Activar integración UI en Salesforce</span>
-          </label>
-          <p class="settings-hint" data-i18n="settings.sfInjectEnabledHint"></p>
-          <div class="settings-sf-inject-integrations" role="group" aria-labelledby="settings-sfinject-integrations-heading">
-            <h3 id="settings-sfinject-integrations-heading" class="settings-subheading" data-i18n="settings.sfInjectIntegrationsTitle">
-              Integraciones
-            </h3>
-            <p class="settings-hint settings-hint--nomargin" data-i18n="settings.sfInjectIntegrationsHint"></p>
-            <div id="settingsSfInjectIntegrations"></div>
+          <p class="settings-hint" data-i18n="settings.customLogs.hint"></p>
+          <div id="settingsCustomLogsList" class="settings-custom-logs-list"></div>
+          <button type="button" id="settingsCustomLogsAdd" class="settings-secondary settings-custom-logs-add">
+            <span data-i18n="settings.customLogs.add">Añadir objeto</span>
+          </button>
+          <div class="settings-card-footer">
+            <p id="settingsCustomLogsStatus" class="settings-status" role="status"></p>
+            <button
+              type="button"
+              id="settingsCustomLogsSave"
+              class="settings-secondary settings-primary-action"
+              data-settings-icon="device-floppy"
+            ><span data-i18n="settings.saveChanges">Guardar cambios</span></button>
           </div>
-          <p id="settingsSfInjectStatus" class="settings-status" role="status"></p>
         </section>
 
-        <section class="settings-card" id="settingsLogi" hidden aria-labelledby="settings-logi-heading" data-settings-tab-content="logi">
-          <h2 id="settings-logi-heading" class="settings-card-title" data-i18n="settings.logi.sectionTitle">Logi · IA</h2>
-          <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.leadAll"></p>
-          <label class="settings-label" for="settingsLogiLanguage" data-i18n="settings.logi.language"></label>
-          <div class="settings-btn-row settings-logi-language-row">
-            <select id="settingsLogiLanguage" class="settings-logi-select" aria-describedby="settingsLogiLanguageHint"></select>
-            <button type="button" id="settingsLogiSave" class="settings-secondary settings-primary-action" data-i18n="settings.logi.saveLanguage"></button>
+        <section class="settings-card" aria-labelledby="settings-privacy-heading" data-settings-tab-content="general">
+          <h2 id="settings-privacy-heading" class="settings-card-title" data-settings-icon="shield-lock">
+            <span data-i18n="settings.groupPrivacy">Privacidad y datos locales</span>
+          </h2>
+          <div class="settings-toggle-list">
+            <label class="settings-checkbox-row settings-toggle-row">
+              <input type="checkbox" id="settingsTelemetryEnabled" class="settings-switch" checked />
+              <span class="settings-toggle-copy">
+                <span class="settings-toggle-title" data-i18n="settings.telemetryEnabled">Enviar telemetría anónima de uso</span>
+                <span class="settings-hint settings-toggle-hint" data-i18n="settings.telemetryEnabledHint"></span>
+              </span>
+            </label>
+            <label class="settings-checkbox-row settings-toggle-row">
+              <input type="checkbox" id="settingsCodeEditorPersistEnabled" class="settings-switch" checked />
+              <span class="settings-toggle-copy">
+                <span class="settings-toggle-title" data-i18n="settings.codeEditorPersistEnabled">Recordar tu trabajo en Quick Edit y editores Apex y Lightning</span>
+                <span class="settings-hint settings-toggle-hint" data-i18n="settings.codeEditorPersistEnabledHint"></span>
+              </span>
+            </label>
           </div>
-          <p id="settingsLogiLanguageHint" class="settings-hint" data-i18n="settings.logi.languageHint"></p>
-          <p id="settingsLogiStatus" class="settings-status settings-logi-status" role="status"></p>
-          <div id="settingsLogiUsage" class="settings-logi-usage" hidden>
-            <h3 class="settings-logi-usage-title" data-i18n="settings.logi.usageTitle">Uso</h3>
-            <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.usageHint"></p>
-            <div class="settings-logi-usage-list" id="settingsLogiUsageList"></div>
-          </div>
-          <h3 class="settings-logi-usage-title" id="settingsLogiModesHeading" data-i18n="settings.logi.modesTitle"></h3>
-          <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.pickProvider"></p>
-          <div id="settingsLogiModes" class="settings-logi-modes" role="radiogroup" aria-labelledby="settingsLogiModesHeading"></div>
-          <div class="settings-btn-row settings-logi-account-actions">
-            <button type="button" class="settings-secondary settings-logi-danger" id="settingsLogiClearHistory" data-i18n="settings.logi.clearHistory" aria-haspopup="dialog"></button>
-            <div id="settingsLogiRevokeControl" hidden>
-              <button type="button" class="settings-secondary settings-logi-danger" id="settingsLogiRevokeAccess" data-i18n="settings.logi.revokeAccess" aria-haspopup="dialog"></button>
-              <p id="settingsLogiRevokeStatus" class="settings-status" role="status" tabindex="-1" data-i18n="settings.logi.revokePending" hidden></p>
-            </div>
-          </div>
-          <p id="settingsLogiHistoryStatus" class="settings-status settings-logi-status" role="status"></p>
         </section>
 
         <section class="settings-card" aria-labelledby="settings-orgs-heading" data-settings-tab-content="general">
-          <h2 id="settings-orgs-heading" class="settings-card-title" data-i18n="settings.sectionBackup">
-            Copia de seguridad
+          <h2 id="settings-orgs-heading" class="settings-card-title" data-settings-icon="database">
+            <span data-i18n="settings.sectionBackup">Copia de seguridad</span>
           </h2>
           <p class="settings-hint settings-hint--nomargin" data-i18n="settings.backupHint"></p>
           <div class="settings-btn-row">
-            <button type="button" id="settingsExportOrgs" class="settings-secondary" data-i18n="settings.backupExport">
-              Exportar copia
+            <button type="button" id="settingsExportOrgs" class="settings-secondary" data-settings-icon="download">
+              <span data-i18n="settings.backupExport">Exportar copia</span>
             </button>
-            <button type="button" id="settingsImportReplace" class="settings-secondary settings-danger-action" data-i18n="settings.backupImportReplace">
-              Importar (sustituir todo)
+            <button type="button" id="settingsImportReplace" class="settings-secondary settings-danger-action" data-settings-icon="history">
+              <span data-i18n="settings.backupImportReplace">Importar (sustituir todo)</span>
             </button>
           </div>
           <input
@@ -205,47 +211,47 @@
         </section>
 
         <details class="settings-advanced" id="settingsAdvanced" data-settings-tab-content="general">
-          <summary class="settings-advanced-summary">
+          <summary class="settings-advanced-summary" data-settings-icon="gauge">
             <span data-i18n="settings.advancedSummary">Avanzado · límites técnicos</span>
           </summary>
           <div class="settings-advanced-inner">
             <p class="settings-hint settings-hint--nomargin" data-i18n="settings.advancedLead"></p>
             <div id="settingsAdvancedFields" class="settings-advanced-fields"></div>
-            <div class="settings-btn-row">
-              <button type="button" id="settingsAdvancedSave" class="settings-secondary settings-primary-action" data-i18n="settings.advancedSaveAll">
-                Guardar
+            <div class="settings-card-footer">
+              <p id="settingsAdvancedStatus" class="settings-status" role="status"></p>
+              <button type="button" id="settingsAdvancedReset" class="settings-secondary" data-settings-icon="refresh">
+                <span data-i18n="settings.advancedResetAll">Valores por defecto</span>
               </button>
-              <button type="button" id="settingsAdvancedReset" class="settings-secondary" data-i18n="settings.advancedResetAll">
-                Valores por defecto
+              <button type="button" id="settingsAdvancedSave" class="settings-secondary settings-primary-action" data-settings-icon="device-floppy">
+                <span data-i18n="settings.advancedSaveAll">Guardar</span>
               </button>
             </div>
-            <p id="settingsAdvancedStatus" class="settings-status" role="status"></p>
           </div>
         </details>
 
-        <section class="settings-card" aria-labelledby="settings-about-heading" data-settings-tab-content="general">
-          <h2 id="settings-about-heading" class="settings-card-title" data-i18n="settings.sectionAbout">
-            Acerca de
+        <section class="settings-card settings-card--about" aria-labelledby="settings-about-heading" data-settings-tab-content="general">
+          <h2 id="settings-about-heading" class="settings-card-title" data-settings-icon="info-circle">
+            <span data-i18n="settings.sectionAbout">Acerca de</span>
           </h2>
-          <p class="settings-version-row">
-            <span data-i18n="settings.versionLabel">Versión instalada</span>
-            <strong id="settingsVersion" class="settings-version-value">—</strong>
-          </p>
-          <div class="settings-install-id">
-            <p class="settings-version-row settings-version-row--install">
-              <span data-i18n="settings.userIdLabel">ID de instalación</span>
-              <strong id="settingsTelemetryUserId" class="settings-version-value settings-install-id-value" title="">—</strong>
-              <button
-                type="button"
-                id="settingsCopyInstallId"
-                class="settings-secondary settings-copy-id"
-                data-i18n="settings.userIdCopy"
-              >
-                Copiar
-              </button>
-            </p>
-            <p id="settingsCopyInstallIdStatus" class="settings-status" role="status" aria-live="polite"></p>
-          </div>
+          <dl class="settings-about-list">
+            <div class="settings-about-row">
+              <dt data-i18n="settings.versionLabel">Versión instalada</dt>
+              <dd><strong id="settingsVersion" class="settings-version-value">—</strong></dd>
+            </div>
+            <div class="settings-about-row settings-install-id">
+              <dt data-i18n="settings.userIdLabel">ID de instalación</dt>
+              <dd class="settings-install-id-cell">
+                <strong id="settingsTelemetryUserId" class="settings-version-value settings-install-id-value" title="">—</strong>
+                <button
+                  type="button"
+                  id="settingsCopyInstallId"
+                  class="settings-secondary settings-copy-id"
+                  data-settings-icon="copy"
+                ><span data-i18n="settings.userIdCopy">Copiar</span></button>
+              </dd>
+            </div>
+          </dl>
+          <p id="settingsCopyInstallIdStatus" class="settings-status" role="status" aria-live="polite"></p>
           <div class="settings-links">
             <a
               id="settingsHomeLink"
@@ -253,29 +259,104 @@
               href="#"
               target="_blank"
               rel="noopener noreferrer"
-              data-i18n="settings.projectPage"
-              >Web</a
+              data-settings-icon="home"
+              ><span data-i18n="settings.projectPage">Web</span></a
             >
-            <span class="settings-links-sep" aria-hidden="true">·</span>
             <a
               id="settingsPrivacyLink"
               class="settings-link"
               href="#"
               target="_blank"
               rel="noopener noreferrer"
-              data-i18n="settings.privacy"
-              >Privacidad</a
+              data-settings-icon="lock"
+              ><span data-i18n="settings.privacy">Privacidad</span></a
             >
-            <span class="settings-links-sep" aria-hidden="true">·</span>
             <a
               class="settings-link"
               href="https://es.linkedin.com/in/angelcubo01"
               target="_blank"
               rel="noopener noreferrer"
-              data-i18n="settings.linkedIn"
-              >LinkedIn</a
+              data-settings-icon="link"
+              ><span data-i18n="settings.linkedIn">LinkedIn</span></a
             >
           </div>
+        </section>
+
+        <!-- ── Logi ── -->
+        <section class="settings-card settings-card--logi" id="settingsLogi" hidden aria-labelledby="settings-logi-heading" data-settings-tab-content="logi">
+          <div class="settings-logi-hero">
+            <span class="settings-logi-hero-icon" data-settings-icon="logi" aria-hidden="true"></span>
+            <div class="settings-logi-hero-copy">
+              <h2 id="settings-logi-heading" class="settings-card-title settings-card-title--hero" data-i18n="settings.logi.sectionTitle">Logi · IA</h2>
+              <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.leadAll"></p>
+            </div>
+          </div>
+
+          <div class="settings-subcard">
+            <h3 class="settings-subcard-title" data-settings-icon="logi">
+              <label for="settingsLogiLanguage" data-i18n="settings.logi.language"></label>
+            </h3>
+            <div class="settings-btn-row settings-logi-language-row">
+              <select id="settingsLogiLanguage" class="settings-logi-select settings-select" aria-describedby="settingsLogiLanguageHint"></select>
+              <button type="button" id="settingsLogiSave" class="settings-secondary settings-primary-action" data-settings-icon="device-floppy"><span data-i18n="settings.logi.saveLanguage"></span></button>
+            </div>
+            <p id="settingsLogiLanguageHint" class="settings-hint" data-i18n="settings.logi.languageHint"></p>
+            <p id="settingsLogiStatus" class="settings-status settings-logi-status" role="status"></p>
+          </div>
+
+          <div id="settingsLogiUsage" class="settings-subcard settings-logi-usage" hidden>
+            <h3 class="settings-subcard-title settings-logi-usage-title" data-settings-icon="gauge">
+              <span data-i18n="settings.logi.usageTitle">Uso</span>
+            </h3>
+            <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.usageHint"></p>
+            <div class="settings-logi-usage-list" id="settingsLogiUsageList"></div>
+          </div>
+
+          <div class="settings-subcard">
+            <h3 class="settings-subcard-title settings-logi-usage-title" id="settingsLogiModesHeading" data-settings-icon="api">
+              <span data-i18n="settings.logi.modesTitle"></span>
+            </h3>
+            <p class="settings-hint settings-hint--nomargin" data-i18n="settings.logi.pickProvider"></p>
+            <div id="settingsLogiModes" class="settings-logi-modes" role="radiogroup" aria-labelledby="settingsLogiModesHeading"></div>
+          </div>
+
+          <div class="settings-subcard settings-subcard--danger">
+            <h3 class="settings-subcard-title" data-settings-icon="alert-triangle">
+              <span data-i18n="settings.logi.accountTitle">Datos y acceso</span>
+            </h3>
+            <div class="settings-btn-row settings-logi-account-actions">
+              <button type="button" class="settings-secondary settings-logi-danger" id="settingsLogiClearHistory" aria-haspopup="dialog" data-settings-icon="trash"><span data-i18n="settings.logi.clearHistory"></span></button>
+              <div id="settingsLogiRevokeControl" hidden>
+                <button type="button" class="settings-secondary settings-logi-danger" id="settingsLogiRevokeAccess" aria-haspopup="dialog" data-settings-icon="user-x"><span data-i18n="settings.logi.revokeAccess"></span></button>
+                <p id="settingsLogiRevokeStatus" class="settings-status" role="status" tabindex="-1" data-i18n="settings.logi.revokePending" hidden></p>
+              </div>
+            </div>
+            <p id="settingsLogiHistoryStatus" class="settings-status settings-logi-status" role="status"></p>
+          </div>
+        </section>
+
+        <!-- ── Salesforce UI Integration ── -->
+        <section class="settings-card" id="settingsSfInject" aria-labelledby="settings-sfinject-heading" data-settings-tab-content="salesforce-integration" hidden>
+          <h2 id="settings-sfinject-heading" class="settings-card-title settings-card-title--with-badge" data-settings-icon="puzzle">
+            <span data-i18n="settings.sectionSfInject">Salesforce UI Integration</span>
+            <span class="settings-beta-badge" data-i18n="settings.sfInjectBeta">Beta</span>
+          </h2>
+          <p class="settings-hint settings-hint--nomargin" data-i18n="settings.sfInjectLead"></p>
+          <label class="settings-checkbox-row settings-toggle-row settings-toggle-row--master">
+            <input type="checkbox" id="settingsSfInjectEnabled" class="settings-switch" />
+            <span class="settings-toggle-copy">
+              <span class="settings-toggle-title" data-i18n="settings.sfInjectEnabled">Activar integración UI en Salesforce</span>
+              <span class="settings-hint settings-toggle-hint" data-i18n="settings.sfInjectEnabledHint"></span>
+            </span>
+          </label>
+          <div class="settings-sf-inject-integrations" role="group" aria-labelledby="settings-sfinject-integrations-heading">
+            <h3 id="settings-sfinject-integrations-heading" class="settings-subheading" data-i18n="settings.sfInjectIntegrationsTitle">
+              Integraciones
+            </h3>
+            <p class="settings-hint settings-hint--nomargin" data-i18n="settings.sfInjectIntegrationsHint"></p>
+            <div id="settingsSfInjectIntegrations"></div>
+          </div>
+          <p id="settingsSfInjectStatus" class="settings-status" role="status"></p>
         </section>
 
       </main>

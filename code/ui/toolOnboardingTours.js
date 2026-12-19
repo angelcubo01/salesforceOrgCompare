@@ -25,7 +25,14 @@ const guide = (toolId, id, anchor, role, index, interaction = BLOCKED, options =
   );
 
 const result = (toolId, anchor) =>
-  step('result', anchor, 'onboarding.common.resultTitle', `help.tool.${toolId}.body3`);
+  step('result', anchor, 'onboarding.common.resultTitle', `onboarding.tool.${toolId}.step4`);
+
+/**
+ * Anchor con alternativas en orden de preferencia. Driver se queda con la
+ * primera visible: muchas zonas solo aparecen con datos, con un archivo abierto
+ * o en modo comparación, y el paso no debe desaparecer en el estado inicial.
+ */
+const anyOf = (...selectors) => selectors.join(', ');
 
 const standardTour = (toolId, panel, anchors) => Object.freeze({
   toolId,
@@ -34,13 +41,14 @@ const standardTour = (toolId, panel, anchors) => Object.freeze({
     guide(toolId, 'context', anchors.context, 'context', 1, anchors.contextInteraction || BLOCKED),
     guide(toolId, 'prepare', anchors.prepare, 'prepare', 2, anchors.prepareInteraction || BLOCKED),
     guide(toolId, 'action', anchors.action, 'action', 3, BLOCKED),
-    result(toolId, anchors.result || panel)
+    // `result: null` termina el tour en la acción: el paso final solo existe si señala algo distinto.
+    ...(anchors.result === null ? [] : [result(toolId, anchors.result || panel)])
   ])
 });
 
 export const TOOL_ONBOARDING_TOURS = Object.freeze({
   Comparator: standardTour('Comparator', '#standardComparePanel', {
-    context: '#orgDropdowns', prepare: '#searchPanel', action: '#packageXmlLoadBtn', result: '#monacoContainer'
+    context: '#orgDropdowns', prepare: '#searchPanel', action: '#packageXmlLoadBtn', result: null
   }),
   ApexTests: Object.freeze({
     toolId: 'ApexTests',
@@ -48,21 +56,23 @@ export const TOOL_ONBOARDING_TOURS = Object.freeze({
       overview('ApexTests', '#apexTestsPanel'),
       guide('ApexTests', 'context', '#orgDropdowns', 'context', 1),
       guide('ApexTests', 'prepare', '[data-action-id="apex-select-run"]', 'prepare', 2),
-      guide('ApexTests', 'action', '#apexTestsPanel', 'action', 3),
-      result('ApexTests', '#apexTestsPanel')
+      guide('ApexTests', 'action', '#apexTestsPanel', 'action', 3)
     ])
   }),
   QuickEdit: standardTour('QuickEdit', '#quickEditPanel', {
-    context: '#quickEditSearchInput', prepare: '#quickEditEditorMount',
+    context: anyOf('#quickEditSearchInput', '#quickEditPanel .quick-edit-empty-action'),
+    prepare: '#quickEditEditorMount',
     action: '#quickEditValidateBtn', result: '#quickEditStatus'
   }),
   LightningQuickEdit: standardTour('LightningQuickEdit', '#lightningQuickEditPanel', {
-    context: '#lightningQuickEditSearchInput', prepare: '#lightningQuickEditEditorMount',
+    context: anyOf('#lightningQuickEditSearchInput', '#lightningQuickEditPanel .quick-edit-empty-action'),
+    prepare: '#lightningQuickEditEditorMount',
     action: '#lightningQuickEditValidateBtn', result: '#lightningQuickEditStatus'
   }),
   AnonymousApex: standardTour('AnonymousApex', '#anonymousApexPanel', {
     context: '#orgDropdowns', prepare: '#anonymousApexRunBtn',
-    action: '#anonymousApexOpenScriptsModalBtn', result: '#anonymousApexExecStatus'
+    action: '#anonymousApexOpenScriptsModalBtn',
+    result: anyOf('#anonymousApexExecStatus', '#anonymousApexEditorMount')
   }),
   QueryExplorer: standardTour('QueryExplorer', '#queryExplorerPanel', {
     context: '#queryExplorerEditorMount', prepare: '#queryExplorerOpenSavedModalBtn',
@@ -74,8 +84,7 @@ export const TOOL_ONBOARDING_TOURS = Object.freeze({
       overview('DebugLogBrowser', '#debugLogBrowserPanel'),
       guide('DebugLogBrowser', 'context', '#orgDropdowns', 'context', 1),
       guide('DebugLogBrowser', 'prepare', '#debugLogBrowserFilters', 'prepare', 2, SAFE),
-      guide('DebugLogBrowser', 'action', '#debugLogBrowserTableWrap', 'action', 3),
-      result('DebugLogBrowser', '#debugLogBrowserTableWrap')
+      guide('DebugLogBrowser', 'action', '#debugLogBrowserTableWrap', 'action', 3)
     ])
   }),
   ApexCoverageCompare: Object.freeze({
@@ -89,7 +98,7 @@ export const TOOL_ONBOARDING_TOURS = Object.freeze({
   }),
   FieldDependency: standardTour('FieldDependency', '#fieldDependencyPanel', {
     context: '#fieldDepObjectSearch', prepare: '#fieldDepRetrieveBtn',
-    action: '#fieldDepTableScreen', result: '#fieldDepCompareScreen'
+    action: '#fieldDepTableScreen', result: null
   }),
   DependencyExplorer: Object.freeze({
     toolId: 'DependencyExplorer',
@@ -103,7 +112,8 @@ export const TOOL_ONBOARDING_TOURS = Object.freeze({
   }),
   PermissionDiff: standardTour('PermissionDiff', '#permissionDiffPanel', {
     context: '#permissionDiffQueryGrid', contextInteraction: SAFE, prepare: '#permissionDiffNameInput',
-    action: '#permissionDiffCompareToggle', result: '#permissionDiffTable'
+    action: '#permissionDiffCompareToggle',
+    result: anyOf('#permissionDiffTable', '#permissionDiffContainerBlock', '#permissionDiffStatus')
   }),
   PermissionAccess: standardTour('PermissionAccess', '#permissionAccessPanel', {
     context: '#permissionAccessResourcesCard', prepare: '#permissionAccessMatrixCard',
@@ -119,32 +129,32 @@ export const TOOL_ONBOARDING_TOURS = Object.freeze({
   }),
   RecordCompare: standardTour('RecordCompare', '#recordComparePanel', {
     context: '#orgDropdowns', prepare: '#recordCompareBtn',
-    action: '#recordCompareTableMount', result: '#recordCompareTableMount'
+    action: '#recordCompareTableMount', result: null
   }),
   EnvironmentStatus: Object.freeze({
     toolId: 'EnvironmentStatus',
     steps: Object.freeze([
       overview('EnvironmentStatus', '#environmentStatusPanel'),
       guide('EnvironmentStatus', 'context', '#environmentStatusTbody', 'context', 1),
-      guide('EnvironmentStatus', 'action', '#environmentStatusRefreshBtn', 'action', 2),
-      guide('EnvironmentStatus', 'result', '#environmentStatusStatus', 'result', 3)
+      guide('EnvironmentStatus', 'action', '#environmentStatusRefreshBtn', 'action', 2)
     ])
   }),
   OrgLimits: Object.freeze({
     toolId: 'OrgLimits',
     steps: Object.freeze([
       overview('OrgLimits', '#orgLimitsPanel'),
-      guide('OrgLimits', 'context', '#orgLimitsRefreshBtn', 'context', 1),
+      guide('OrgLimits', 'context', '#orgDropdowns', 'context', 1),
       guide('OrgLimits', 'prepare', '#orgLimitsCards', 'prepare', 2),
       guide('OrgLimits', 'action', '#orgLimitsCompareToggle', 'action', 3)
     ])
   }),
   DeployStatus: standardTour('DeployStatus', '#deployStatusPanel', {
     context: '#orgDropdowns', prepare: '#deployStatusSummaryView',
-    action: '#deployStatusPendingSection', result: '#deployStatusDetailView'
+    action: anyOf('#deployStatusPendingSection', '#deployStatusActiveSection', '.deploy-status-history-section:not(.hidden)'),
+    result: anyOf('#deployStatusDetailView', '#deployStatusSucceededTbody', '#deployStatusSummaryView')
   }),
   SetupAuditTrail: standardTour('SetupAuditTrail', '#setupAuditTrailPanel', {
-    context: '#setupAuditUserFilter', prepare: '#setupAuditSince', action: '#setupAuditTbody', result: '#setupAuditTbody'
+    context: '#setupAuditUserFilter', prepare: '#setupAuditSince', action: '#setupAuditTbody', result: null
   }),
   FieldHistory: standardTour('FieldHistory', '#fieldHistoryPanel', {
     context: '#fieldHistoryObjectInput', prepare: '#fieldHistoryRecordId',
@@ -156,11 +166,12 @@ export const TOOL_ONBOARDING_TOURS = Object.freeze({
   }),
   MetadataTypeCompare: standardTour('MetadataTypeCompare', '#metadataTypeComparePanel', {
     context: '#metadataTypeCompareTypeSelect', prepare: '#metadataTypeCompareRunBtn',
-    action: '#metadataTypeCompareTableMount', result: '#metadataTypeCompareTableMount'
+    action: '#metadataTypeCompareTableMount', result: null
   }),
   ObjectDescribe: standardTour('ObjectDescribe', '#objectDescribePanel', {
-    context: '#objectDescribeDescribeBtn', prepare: '#objectDescribeObjectSelect',
-    action: '#objectDescribeSummary', result: '#objectDescribeFieldsTbody'
+    context: '#objectDescribeSearch', prepare: '#objectDescribeObjectSelect',
+    action: anyOf('#objectDescribeFieldsSection', '#objectDescribePanel .object-describe-empty', '#objectDescribePanel'),
+    result: null
   }),
   FlowAnalyzer: standardTour('FlowAnalyzer', '#flowAnalyzerPanel', {
     context: '#orgDropdowns',
@@ -178,11 +189,11 @@ export const TOOL_ONBOARDING_TOURS = Object.freeze({
   }),
   EventMonitor: standardTour('EventMonitor', '#eventMonitorPanel', {
     context: '#eventMonitorLoadChannelsBtn', prepare: '#eventMonitorSubscribeBtn',
-    action: '#eventMonitorEventsTbody', result: '#eventMonitorEventsTbody'
+    action: '#eventMonitorEventsTbody', result: null
   }),
   BulkJobMonitor: standardTour('BulkJobMonitor', '#bulkJobMonitorPanel', {
     context: '#bulkJobIdInput', prepare: '#bulkJobLoadBtn',
-    action: '#bulkJobBatchesTbody', result: '#bulkJobBatchesTbody'
+    action: '#bulkJobBatchesTbody', result: null
   })
 });
 

@@ -12,7 +12,6 @@ import { navigateToModeAndTool } from './appModeNav.js';
 import { buildOrgPicklistLabel } from '../../shared/orgPrefs.js';
 import { guardToolAction } from './featureControlsUi.js';
 import { handleToolError } from '../../shared/reportToolError.js';
-import { renderVscodeTabBar } from './vscodeTabs.js';
 import { bindRunShortcut } from './runShortcut.js';
 import {
   confirmSfocOrgAction,
@@ -30,8 +29,6 @@ import {
   scheduleCodeEditorSessionPersist,
   codeEditorSessionOrgMismatch,
   hasStoredCodeEditorTabs,
-  getMaxCodeEditorTabs,
-  trimTabsToLimit
 } from '../lib/codeEditorSession.js';
 
 const ANON_EDITOR_CACHE_KEY = 'sfoc_anon_apex_editor_text';
@@ -65,8 +62,6 @@ let sessionRestored = false;
 
 /** @type {{ activeTabId: string | null, tabs: AnonScriptTab[] }} */
 let editorSession = { activeTabId: null, tabs: [] };
-/** @type {string | null} */
-let renamingTabId = null;
 
 function defaultTabLabel() {
   return t('codeEditor.newTab');
@@ -112,105 +107,42 @@ async function persistSession() {
   );
 }
 
+/**
+ * Anonymous Apex edits one script at a time, so there is no tab bar. The editor session still
+ * stores a list (one entry) so the Monaco layer and the saved session format stay unchanged.
+ * This keeps the name of the loaded script visible and flags unsaved changes.
+ */
 function renderDocTabs() {
   const tabsEl = document.getElementById('anonymousApexDocTabs');
-  renderVscodeTabBar(tabsEl, {
-    tabs: editorSession.tabs.map((tab) => ({
-      id: tab.id,
-      label: displayTabLabel(tab),
-      isActive: tab.id === editorSession.activeTabId,
-      isModified: false,
-      iconKind: 'script',
-      renameValue: isDefaultTabLabel(tab.label) ? '' : tab.label
-    })),
-    showAddButton: true,
-    addDisabled: editorSession.tabs.length >= getMaxCodeEditorTabs(),
-    renamingTabId,
-    onSelect: (id) => void switchToTab(id),
-    onClose: (id) => void closeTab(id),
-    onAdd: () => void createNewTab({ blank: true }),
-    onRenameStart: startRenameTab,
-    onRenameFinish: (id, val) => void finishRenameTab(id, val),
-    onRenameCancel: cancelRenameTab
-  });
+  if (tabsEl) {
+    tabsEl.innerHTML = '';
+    tabsEl.hidden = true;
+  }
+  renderScriptInfo();
 }
 
-function startRenameTab(tabId) {
-  const tab = editorSession.tabs.find((x) => x.id === tabId);
-  if (!tab) return;
-  if (editorSession.activeTabId !== tabId) {
-    void switchToTab(tabId).then(() => {
-      renamingTabId = tabId;
-      renderDocTabs();
-    });
-    return;
-  }
-  renamingTabId = tabId;
-  renderDocTabs();
-}
-
-function cancelRenameTab() {
-  renamingTabId = null;
-  renderDocTabs();
-}
-
-async function finishRenameTab(tabId, rawName) {
-  if (renamingTabId !== tabId) return;
-  renamingTabId = null;
-
-  const tab = editorSession.tabs.find((x) => x.id === tabId);
-  if (!tab) {
-    renderDocTabs();
-    return;
-  }
-
-  const trimmed = String(rawName || '').trim();
-  const nextLabel = trimmed || defaultTabLabel();
-
-  if (tab.savedScriptId && trimmed) {
-    const list = readSavedScripts();
-    const ix = list.findIndex((x) => x.id === tab.savedScriptId);
-    if (ix >= 0) {
-      const duplicate = list.some(
-        (x) =>
-          x.id !== tab.savedScriptId &&
-          String(x?.name || '')
-            .trim()
-            .toLocaleLowerCase() === trimmed.toLocaleLowerCase()
-      );
-      if (duplicate) {
-        showToast(t('anonymousApex.scriptNameDuplicate'), 'warn');
-        renderDocTabs();
-        startRenameTab(tabId);
-        return;
-      }
-      list[ix] = { ...list[ix], name: trimmed, updatedAt: Date.now() };
-      writeSavedScripts(list);
-      refreshSavedScriptsUi();
-    }
-  }
-
-  tab.label = nextLabel;
-
-  if (tab.id === editorSession.activeTabId) {
-    const inp = document.getElementById('anonymousApexScriptNameInput');
-    if (inp) {
-      inp.value = isDefaultTabLabel(nextLabel) ? '' : nextLabel;
-    }
-    syncSaveButtonLabel();
-  }
-
-  renderDocTabs();
-  await persistSession();
+function renderScriptInfo() {
+  const nameEl = document.getElementById('anonymousApexScriptName');
+  const stateEl = document.getElementById('anonymousApexScriptState');
+  if (!nameEl || !stateEl) return;
+  const tab = getActiveTab();
+  const saved = tab?.savedScriptId ? readSavedScripts().find((x) => x.id === tab.savedScriptId) : null;
+  const named = !!tab && !isDefaultTabLabel(tab.label);
+  nameEl.textContent = named ? displayTabLabel(tab) : t('anonymousApex.untitledScript');
+  nameEl.classList.toggle('is-untitled', !named);
+  const current = tab && anonWorkbench.hasTab(tab.id) ? anonWorkbench.getValue(tab.id) : tab?.content;
+  const dirty = !!tab && isTabContentDirty(current, tab.originalContent);
+  // A script that was never saved shows no tag at all; only "Saved" and "Unsaved changes" carry information.
+  const kind = dirty ? 'unsaved' : saved ? 'saved' : 'draft';
+  stateEl.dataset.state = kind;
+  stateEl.hidden = kind === 'draft';
+  stateEl.textContent = kind === 'unsaved' ? t('anonymousApex.stateUnsaved') : kind === 'saved' ? t('anonymousApex.stateSaved') : '';
 }
 
 async function switchToTab(tabId, options = {}) {
   const skipPersist = options.skipPersist === true;
   const forceReload = options.forceReload === true;
 
-  if (renamingTabId && renamingTabId !== tabId) {
-    renamingTabId = null;
-  }
   if (!skipPersist) {
     persistActiveTabContent();
   }
@@ -249,51 +181,15 @@ async function switchToTab(tabId, options = {}) {
   if (!sameTab || forceReload) void persistSession();
 }
 
-async function closeTab(tabId) {
-  persistActiveTabContent();
-
-  const tabIndex = editorSession.tabs.findIndex((x) => x.id === tabId);
-  const tab = editorSession.tabs[tabIndex];
-  if (!tab) return;
-
-  if (isTabContentDirty(
-    anonWorkbench.hasTab(tab.id) ? anonWorkbench.getValue(tab.id) : tab.content,
-    tab.originalContent
-  )) {
-    if (!await confirmSfocToolAction(t('codeEditor.unsavedTab'), t('modal.action.discardChanges'))) return;
-  }
-
-  if (renamingTabId === tabId) renamingTabId = null;
-
-  const wasActive = editorSession.activeTabId === tabId;
-  const nextActiveId = wasActive
-    ? editorSession.tabs[tabIndex + 1]?.id ?? editorSession.tabs[tabIndex - 1]?.id ?? null
-    : editorSession.activeTabId;
-
-  editorSession.tabs = editorSession.tabs.filter((x) => x.id !== tabId);
-  anonWorkbench.closeTab(tabId);
-
-  if (editorSession.tabs.length === 0) {
-    editorSession.activeTabId = null;
-    await createNewTab({ blank: true });
-    return;
-  }
-
-  if (wasActive && nextActiveId) {
-    await switchToTab(nextActiveId, { skipPersist: true, forceReload: true });
-  } else {
-    renderDocTabs();
-    void persistSession();
-  }
-}
-
+/**
+ * Creates the one script this panel edits. The session list only ever holds this entry, so a
+ * new script replaces the previous one instead of adding a second tab.
+ */
 async function createNewTab(options = {}) {
   persistActiveTabContent();
 
-  if (editorSession.tabs.length >= getMaxCodeEditorTabs()) {
-    showToast(t('codeEditor.maxTabs'), 'warn');
-    return null;
-  }
+  const previous = editorSession.tabs[0];
+  if (previous && anonWorkbench.hasTab(previous.id)) anonWorkbench.closeTab(previous.id);
 
   const blank = options.blank === true;
   const body = blank ? '' : options.content ?? defaultScriptContent();
@@ -304,7 +200,7 @@ async function createNewTab(options = {}) {
     originalContent: body
   };
 
-  editorSession.tabs = trimTabsToLimit([...editorSession.tabs, tab]);
+  editorSession.tabs = [tab];
   selectedSavedScriptId = '';
 
   await switchToTab(tab.id, { skipPersist: true, forceReload: true });
@@ -318,22 +214,17 @@ async function restoreSessionFromStorage() {
 
   const stored = await loadCodeEditorSession('AnonymousApex');
   if (hasStoredCodeEditorTabs(stored)) {
-    editorSession = {
-      activeTabId: stored.activeTabId ? String(stored.activeTabId) : null,
-      tabs: stored.tabs.map((tab) => ({
-        id: String(tab.id),
-        label: String(tab.label || t('codeEditor.newTab')),
-        savedScriptId: tab.savedScriptId ? String(tab.savedScriptId) : undefined,
-        content: String(tab.content ?? ''),
-        originalContent: String(tab.originalContent ?? tab.content ?? '')
-      }))
-    };
-    if (!editorSession.activeTabId || !editorSession.tabs.some((t) => t.id === editorSession.activeTabId)) {
-      editorSession.activeTabId = editorSession.tabs[0]?.id || null;
-    }
-    if (editorSession.activeTabId) {
-      await switchToTab(editorSession.activeTabId);
-    }
+    const all = stored.tabs.map((tab) => ({
+      id: String(tab.id),
+      label: String(tab.label || t('codeEditor.newTab')),
+      savedScriptId: tab.savedScriptId ? String(tab.savedScriptId) : undefined,
+      content: String(tab.content ?? ''),
+      originalContent: String(tab.originalContent ?? tab.content ?? '')
+    }));
+    // Older sessions may hold several tabs. Keep the active one; the rest are dropped.
+    const keep = all.find((tab) => tab.id === String(stored.activeTabId)) || all[0];
+    editorSession = { activeTabId: keep.id, tabs: [keep] };
+    await switchToTab(keep.id, { forceReload: true });
     return;
   }
 
@@ -345,17 +236,20 @@ async function openScriptInTab(s, { activateOnly = false } = {}) {
   persistActiveTabContent();
 
   const body = String(s.body || '');
-  const existing = editorSession.tabs.find((tab) => tab.savedScriptId === s.id);
-  if (existing) {
-    await switchToTab(existing.id);
+  const current = getActiveTab();
+  if (current && current.savedScriptId === s.id) {
     closeScriptsModal();
     return true;
   }
   if (activateOnly) return false;
 
-  if (editorSession.tabs.length >= getMaxCodeEditorTabs()) {
-    showToast(t('codeEditor.maxTabs'), 'warn');
-    return false;
+  // Opening a script replaces the one in the editor. Ask first if that would discard edits.
+  if (current) {
+    const live = anonWorkbench.hasTab(current.id) ? anonWorkbench.getValue(current.id) : current.content;
+    if (isTabContentDirty(live, current.originalContent)) {
+      if (!await confirmSfocToolAction(t('anonymousApex.replaceUnsaved'), t('modal.action.discardChanges'))) return false;
+    }
+    if (anonWorkbench.hasTab(current.id)) anonWorkbench.closeTab(current.id);
   }
 
   const tab = {
@@ -365,10 +259,9 @@ async function openScriptInTab(s, { activateOnly = false } = {}) {
     content: body,
     originalContent: body
   };
-  editorSession.tabs = trimTabsToLimit([...editorSession.tabs, tab]);
+  editorSession.tabs = [tab];
   editorSession.activeTabId = tab.id;
   selectedSavedScriptId = s.id;
-  renamingTabId = null;
 
   await ensureEditor(false);
   anonWorkbench.ensureTab({ tabId: tab.id, content: body, language: 'apex', forceReload: true });
@@ -1206,22 +1099,7 @@ export function setupAnonymousApexPanel() {
   if (scriptsBackdrop) scriptsBackdrop.addEventListener('click', () => closeScriptsModal());
   if (scriptsCloseBtn) scriptsCloseBtn.addEventListener('click', () => closeScriptsModal());
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'F2' && isAnonymousApexPanelActive()) {
-      const scriptsModal = document.getElementById('anonymousApexScriptsModal');
-      if (scriptsModal && !scriptsModal.classList.contains('hidden')) return;
-      const tab = getActiveTab();
-      if (tab) {
-        e.preventDefault();
-        startRenameTab(tab.id);
-      }
-      return;
-    }
     if (e.key !== 'Escape') return;
-    if (renamingTabId) {
-      e.preventDefault();
-      cancelRenameTab();
-      return;
-    }
     const scriptsModal = document.getElementById('anonymousApexScriptsModal');
     if (scriptsModal && !scriptsModal.classList.contains('hidden')) {
       e.preventDefault();

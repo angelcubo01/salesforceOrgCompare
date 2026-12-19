@@ -2,7 +2,7 @@ import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
-import { showToast, showToastWithSpinner, dismissSpinnerToast } from './toast.js';
+import { createStateCard, stateOptionsFromIcon } from './stateCard.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import {
   isValidSalesforceRecordId,
@@ -371,6 +371,32 @@ function updatePaginationUi(totalFilteredRows) {
   }
 }
 
+/** Flags the results card so the toolbar and footer hide while only a loading / empty / message card shows. */
+function setResultsState(flag, on) {
+  document.querySelector('.field-history-results')?.toggleAttribute(flag, on);
+}
+
+/** Icon + text as one centred card on the dotted surface (empty result, nothing loaded yet, no session, errors). */
+function renderStateRow(tbody, iconName, message) {
+  const tr = document.createElement('tr');
+  tr.className = 'sfoc-table-empty-row';
+  const td = document.createElement('td');
+  td.colSpan = 5;
+  td.appendChild(createStateCard(stateOptionsFromIcon(iconName, message)));
+  tr.appendChild(td);
+  tbody.appendChild(tr);
+}
+
+function showResultsMessage(iconName, message) {
+  const { tbody, empty } = getFilterElements();
+  if (!tbody) return;
+  empty?.classList.add('hidden');
+  tbody.replaceChildren();
+  renderStateRow(tbody, iconName, message);
+  setResultsState('data-loading', false);
+  setResultsState('data-empty', true);
+}
+
 function renderRows(opts = {}) {
   const { tbody, empty } = getFilterElements();
   if (!tbody || !empty) return;
@@ -379,16 +405,17 @@ function renderRows(opts = {}) {
   const pageRows = pagination.getSlice(rows).rows;
   currentPage = pagination.page;
   tbody.replaceChildren();
+  setResultsState('data-loading', false);
   if (!pageRows.length) {
-    empty.classList.remove('hidden');
-    const tr = document.createElement('tr');
-    tr.className = 'sfoc-table-empty-row';
-    tr.innerHTML = `<td colspan="5">${escapeHtml(t('fieldHistory.empty'))}</td>`;
-    tbody.appendChild(tr);
+    empty.classList.add('hidden');
+    // before any history was loaded the card guides the next step; afterwards it says nothing matched
+    renderStateRow(tbody, historyContext && lastRows.length === 0 && appliedFilters ? 'inbox' : 'search', t(historyContext ? 'fieldHistory.empty' : 'fieldHistory.loadObjectFirst'));
+    setResultsState('data-empty', true);
     updatePaginationUi(rows.length);
     return;
   }
   empty.classList.add('hidden');
+  setResultsState('data-empty', false);
   for (const row of pageRows) {
     try {
       appendFieldHistoryRow(tbody, row);
@@ -458,17 +485,18 @@ async function logFieldHistoryQuery(meta) {
 async function loadObjectContext() {
   const { status, objectInput, loadBtn } = getFilterElements();
   if (!state.leftOrgId) {
-    if (status) status.textContent = t('fieldHistory.selectOrg');
+    showResultsMessage('building-factory-2', t('fieldHistory.selectOrg'));
     return;
   }
   const objectName = String(objectInput?.value || '').trim();
   if (!objectName) {
-    if (status) status.textContent = t('fieldHistory.objectRequired');
+    showResultsMessage('database', t('fieldHistory.objectRequired'));
     return;
   }
-  if (status) status.textContent = t('fieldHistory.loadingObject');
+  if (status) status.textContent = '';
   if (loadBtn) loadBtn.disabled = true;
-  showToastWithSpinner(t('fieldHistory.loadingObject'));
+  setResultsState('data-empty', false);
+  setResultsState('data-loading', true);
   try {
     const res = await bg({
       type: 'fieldHistory:context',
@@ -478,10 +506,9 @@ async function loadObjectContext() {
     if (!res?.ok) {
       const msg = res?.reason === 'NO_SID' ? t('toast.noSession') : res?.error || t('fieldHistory.contextError');
       void handleToolResponseFailure(res, { artifact_type: 'FieldHistory', phase: 'context' });
-      if (status) status.textContent = msg;
-      showToast(msg, 'error');
       historyContext = null;
       renderTrackedFields();
+      showResultsMessage(res?.reason === 'NO_SID' ? 'lock' : 'alert-triangle', msg);
       return;
     }
     historyContext = {
@@ -499,19 +526,16 @@ async function loadObjectContext() {
     renderTrackedFields();
     updateFilterActionState();
     if (!res.historyEnabled) {
-      if (status) status.textContent = t('fieldHistory.objectHistoryDisabled');
-      showToast(t('fieldHistory.objectHistoryDisabled'), 'warn');
+      showResultsMessage('alert-circle', t('fieldHistory.objectHistoryDisabled'));
     } else if (!res.trackedFields?.length) {
-      if (status) status.textContent = t('fieldHistory.trackedFieldsFallback');
-      showToast(t('fieldHistory.historyEnabledNoFieldList'), 'success');
+      showResultsMessage('info-circle', t('fieldHistory.trackedFieldsFallback'));
     } else {
-      if (status) status.textContent = t('fieldHistory.contextReady', { count: String(res.trackedFields.length) });
-      showToast(t('fieldHistory.contextReady', { count: String(res.trackedFields.length) }), 'success');
+      showResultsMessage('search', t('fieldHistory.contextReady', { count: String(res.trackedFields.length) }));
     }
   } finally {
     const { loadBtn: lb } = getFilterElements();
     if (lb) lb.disabled = !historyContext?.historyEnabled;
-    dismissSpinnerToast();
+    setResultsState('data-loading', false);
   }
 }
 
@@ -535,27 +559,28 @@ async function resolveQueryRange() {
 async function loadFieldHistory() {
   const { status, recordId, loadBtn } = getFilterElements();
   if (!state.leftOrgId) {
-    if (status) status.textContent = t('fieldHistory.selectOrg');
+    showResultsMessage('building-factory-2', t('fieldHistory.selectOrg'));
     return;
   }
   if (!historyContext?.historyEnabled) {
-    if (status) status.textContent = t('fieldHistory.loadObjectFirst');
+    showResultsMessage('database', t('fieldHistory.loadObjectFirst'));
     return;
   }
   const rid = String(recordId?.value || '').trim();
   if (!isValidSalesforceRecordId(rid)) {
-    if (status) status.textContent = t('fieldHistory.invalidRecordId');
+    showResultsMessage('alert-circle', t('fieldHistory.invalidRecordId'));
     return;
   }
   const range = await resolveQueryRange();
   if (!range.ok) {
-    if (status) status.textContent = t('fieldHistory.invalidRange');
+    showResultsMessage('alert-circle', t('fieldHistory.invalidRange'));
     return;
   }
-  if (status) status.textContent = t('fieldHistory.loading');
+  if (status) status.textContent = '';
   if (loadBtn) loadBtn.disabled = true;
   historyLoading = true;
-  showToastWithSpinner(t('fieldHistory.loading'));
+  setResultsState('data-empty', false);
+  setResultsState('data-loading', true);
   appliedFilters = captureDraftFilters();
   const fieldNames = appliedFilters.fields;
   const expandedFieldNames = fieldNames.length
@@ -576,8 +601,7 @@ async function loadFieldHistory() {
     if (!res?.ok) {
       const msg = res?.reason === 'NO_SID' ? t('toast.noSession') : res?.error || t('fieldHistory.loadError');
       void handleToolResponseFailure(res, { artifact_type: 'FieldHistory', phase: 'list' });
-      if (status) status.textContent = msg;
-      showToast(msg, 'error');
+      showResultsMessage(res?.reason === 'NO_SID' ? 'lock' : 'alert-triangle', msg);
       return;
     }
     lastRows = Array.isArray(res.rows) ? res.rows : [];
@@ -590,7 +614,6 @@ async function loadFieldHistory() {
     } finally {
       filterEventsPaused = false;
     }
-    showToast(t('fieldHistory.loaded'), 'success');
     void logFieldHistoryQuery({
       objectApiName: historyContext.objectApiName,
       rowCount: lastRows.length,
@@ -599,7 +622,7 @@ async function loadFieldHistory() {
   } finally {
     historyLoading = false;
     if (loadBtn) loadBtn.disabled = !historyContext?.historyEnabled;
-    dismissSpinnerToast();
+    setResultsState('data-loading', false);
   }
 }
 
@@ -607,11 +630,13 @@ export async function refreshFieldHistoryPanel() {
   const { status } = getFilterElements();
   await ensureDefaultDateRange();
   if (!state.leftOrgId) {
-    if (status) status.textContent = t('fieldHistory.selectOrg');
+    showResultsMessage('building-factory-2', t('fieldHistory.selectOrg'));
     return;
   }
   if (getSelectedArtifactType() !== 'FieldHistory') return;
-  if (status && !historyContext) status.textContent = '';
+  if (status) status.textContent = '';
+  // Nothing loaded yet: the results card guides the next step instead of showing an empty table.
+  if (!historyContext && !historyLoading && !lastRows.length) showResultsMessage('database', t('fieldHistory.loadObjectFirst'));
 }
 
 export function setupFieldHistoryPanel() {

@@ -439,8 +439,10 @@ import {
   getMetadataDeployMaxAttempts,
   getMetadataDeployPollIntervalMs,
   getDebugLogsListMaxRows,
-  getSetupAuditQueryDefaultLimit
+  getSetupAuditQueryDefaultLimit,
+  getApexLogCustomObjects
 } from '../shared/extensionSettings.js';
+import { fetchApexLogCustomRecords } from './apexLogCustomRecords.js';
 import { stageApexViewerPayload, takeApexViewerPayload } from './apexViewerStaging.js';
 import { isTestSetupApexTestResult } from '../shared/apexTestMakeDataMethod.js';
 import { pickPrimaryApexTestServletRow } from '../shared/apexTestServletPick.js';
@@ -4297,6 +4299,10 @@ export function installMessageHandlers() {
             break;
           }
           case 'debugLogs:createTrace': {
+            if (typeof sender.url !== 'string' || !sender.url.startsWith(`chrome-extension://${chrome.runtime.id}/`)) {
+              reply({ ok: false, reason: 'UNTRUSTED_SENDER' });
+              break;
+            }
             const { orgId, userId, debugLevelId, startIso, expirationIso } = message;
             const saved = await loadSavedOrgs();
             const org = saved[orgId];
@@ -4452,6 +4458,44 @@ export function installMessageHandlers() {
               reply({ ok: true, recordsById });
             } catch (e) {
               replyHandlerError(reply, e);
+            }
+            break;
+          }
+          case 'apexViewer:customLogRecords': {
+            // Solo lectura. Objetos y campos salen de Ajustes (storage), nunca del mensaje.
+            const { orgId, logId } = message;
+            const cleanLogId = String(logId || '').trim();
+            if (!/^[a-zA-Z0-9]{15,18}$/.test(cleanLogId)) {
+              reply({ ok: false, error: 'Missing logId' });
+              break;
+            }
+            await loadExtensionSettings();
+            const objects = getApexLogCustomObjects();
+            if (!objects.length) {
+              reply({ ok: true, objects: [] });
+              break;
+            }
+            const saved = await loadSavedOrgs();
+            const org = saved[orgId];
+            if (!org) {
+              reply({ ok: false, error: 'Org not saved' });
+              break;
+            }
+            const sid = await resolveSidForOrg(org);
+            if (!sid) {
+              reply({ ok: false, reason: 'NO_SID' });
+              break;
+            }
+            try {
+              const result = await fetchApexLogCustomRecords({
+                logId: cleanLogId,
+                objects,
+                query: (soql) => restQuery(org.instanceUrl, sid, org.apiVersion, soql),
+                toolingQuery: (soql) => toolingQuery(org.instanceUrl, sid, org.apiVersion, soql)
+              });
+              reply({ ok: true, ...result });
+            } catch (e) {
+              replyHandlerError(reply, e, { handler: 'apexViewer:customLogRecords' });
             }
             break;
           }

@@ -5,6 +5,7 @@ import { t } from '../../shared/i18n.js';
 import { showToast, showToastWithSpinner, dismissSpinnerToast } from './toast.js';
 import { openApexLogViewerWithPayload } from '../lib/openApexLogViewer.js';
 import { ACTION_ICONS, createIcon } from '../workbench/iconRegistry.js';
+import { createStateCard, stateOptionsFromIcon } from './stateCard.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import { escapeHtml } from '../../shared/htmlEscape.js';
 import { handleToolResponseFailure } from '../../shared/reportToolError.js';
@@ -305,16 +306,11 @@ function getFilterElements() {
   };
 }
 
-function renderLoadingSkeleton() {
+/** While loading, the results area shows the dotted surface with its loading card; no placeholder rows. */
+function clearRowsForLoading() {
   const { tbody } = getFilterElements();
-  if (!tbody) return;
-  tbody.innerHTML = Array.from({ length: 7 }, () => {
-    const cells = Array.from(
-      { length: 11 },
-      () => '<td><span class="debug-log-browser-skeleton-bar"></span></td>'
-    ).join('');
-    return `<tr class="debug-log-browser-skeleton-row" aria-hidden="true">${cells}</tr>`;
-  }).join('');
+  if (tbody) tbody.innerHTML = '';
+  setResultsEmpty(false);
 }
 
 function setLoadingState(loading) {
@@ -323,10 +319,11 @@ function setLoadingState(loading) {
     getFilterElements();
   panelInner?.classList.toggle('is-loading', loading);
   loadingEl?.classList.toggle('hidden', !loading);
+  document.querySelector('.debug-log-browser-results-card')?.toggleAttribute('data-loading', loading);
   if (loading) {
     empty?.classList.add('hidden');
     if (status) status.textContent = '';
-    renderLoadingSkeleton();
+    clearRowsForLoading();
   }
   updateContextLoadingUi();
   for (const el of [refreshBtn, deleteAllBtn, user, operation, since, until, pageSize, prevPage, nextPage]) {
@@ -623,6 +620,11 @@ async function enrichVisiblePageRows() {
   }
 }
 
+/** Marks the results card so the selection bar and footer hide while only the empty state shows. */
+function setResultsEmpty(on) {
+  document.querySelector('.debug-log-browser-results-card')?.toggleAttribute('data-empty', on);
+}
+
 function renderRows() {
   const { tbody, empty } = getFilterElements();
   if (!tbody || !empty) return;
@@ -637,23 +639,15 @@ function renderRows() {
     tr.className = 'sfoc-table-empty-row';
     const td = document.createElement('td');
     td.colSpan = 11;
-    td.textContent = tableState === 'no-session' ? t('toast.noSession') : t('debugLogs.empty');
-    if (tableState === 'no-session') {
-      const retry = document.createElement('button');
-      retry.type = 'button';
-      retry.className = 'debug-log-browser-open-btn sfoc-table-empty-retry';
-      retry.textContent = t('filters.retry');
-      retry.addEventListener('click', () => {
-        lastLoadSignature = '';
-        void refreshDebugLogBrowserPanel();
-      });
-      td.appendChild(retry);
-    }
+    const noSession = tableState === 'no-session';
+    td.appendChild(createStateCard(stateOptionsFromIcon(noSession ? 'lock' : 'inbox', noSession ? t('toast.noSession') : t('debugLogs.empty'))));
     tr.appendChild(td);
     tbody.appendChild(tr);
+    setResultsEmpty(true);
     return;
   }
   empty.classList.add('hidden');
+  setResultsEmpty(false);
   for (const row of pageRows) {
     const tr = document.createElement('tr');
     const logId = row?.Id ? String(row.Id) : '';
@@ -768,7 +762,6 @@ async function loadLogs() {
     return;
   }
   setLoadingState(true);
-  showToastWithSpinner(t('debugLogs.loading'));
   try {
     const res = await bg({
       type: 'debugLogs:list',

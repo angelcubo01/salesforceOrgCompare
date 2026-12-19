@@ -5,6 +5,7 @@ import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
 import { showToast, showToastWithSpinner, dismissSpinnerToast } from './toast.js';
+import { showStateCard, unauthorizedOptions } from './stateCard.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import { buildOrgPicklistLabel } from '../../shared/orgPrefs.js';
 import { handleToolError, handleToolResponseFailure } from '../../shared/reportToolError.js';
@@ -124,13 +125,24 @@ function populateTypeSelect(config, types) {
 }
 
 /**
+ * Writes the compare status line and marks failures so the UI can tell help from errors.
+ * The element used to carry both with no marker, so a failed load looked like a hint.
+ */
+function setCompareStatus(status, text, kind = '') {
+  if (!status) return;
+  status.textContent = text;
+  if (kind) status.dataset.kind = kind;
+  else delete status.dataset.kind;
+}
+
+/**
  * @param {SetupRecordsCompareConfig} config
  */
 async function loadTypesForLeftOrg(config) {
   const status = document.getElementById(config.statusId);
   if (!state.leftOrgId) {
     populateTypeSelect(config, []);
-    if (status) status.textContent = t(i18nKey(config, 'selectLeft'));
+    setCompareStatus(status, t(i18nKey(config, 'selectLeft')));
     return;
   }
 
@@ -138,19 +150,22 @@ async function loadTypesForLeftOrg(config) {
     const res = await bg({ type: config.listTypesType, orgId: state.leftOrgId });
     if (!res?.ok) {
       populateTypeSelect(config, []);
-      const msg = res?.reason === 'NO_SID' ? t('toast.noSession') : res?.error || t(i18nKey(config, 'typesError'));
+      const noSession = res?.reason === 'NO_SID';
+      const msg = noSession ? t('toast.noSession') : res?.error || t(i18nKey(config, 'typesError'));
       void handleToolResponseFailure(res, { artifact_type: config.artifactType, phase: 'load_types' });
-      if (status) status.textContent = msg;
+      const host = document.getElementById(config.tableMountId);
+      if (host) showStateCard(host, noSession ? unauthorizedOptions(msg) : { kind: 'error', text: msg });
+      else setCompareStatus(status, msg, 'error');
       return;
     }
     const types = res.types || [];
     typesCacheByConfig.set(config.artifactType, types);
     populateTypeSelect(config, types);
-    if (status) status.textContent = t(i18nKey(config, 'pickTypeAndLoad'));
+    setCompareStatus(status, t(i18nKey(config, 'pickTypeAndLoad')));
   } catch (e) {
     void handleToolError(e, { artifact_type: config.artifactType, phase: 'load_types' });
     populateTypeSelect(config, []);
-    if (status) status.textContent = String(e?.message || e);
+    setCompareStatus(status, String(e?.message || e), 'error');
   }
 }
 
@@ -172,7 +187,7 @@ function clearComparisonResults(config) {
   if (mount) mount.innerHTML = '';
   setResultsChromeVisible(config, false);
   const status = document.getElementById(config.statusId);
-  if (status) status.textContent = t(i18nKey(config, 'pickTypeAndLoad'));
+  setCompareStatus(status, t(i18nKey(config, 'pickTypeAndLoad')));
   const sel = document.getElementById(config.typeSelectId);
   sel?.focus();
   document
@@ -208,7 +223,6 @@ function renderTable(config, leftLabel, rightLabel) {
   const scrollHint = document.createElement('p');
   scrollHint.className = 'setup-records-compare-scroll-hint';
   scrollHint.textContent = t(i18nKey(config, 'scrollHint'));
-  mount.appendChild(toolbar);
   mount.appendChild(scrollHint);
 
   if (meta?.truncatedLeft || meta?.truncatedRight) {
@@ -235,6 +249,7 @@ function renderTable(config, leftLabel, rightLabel) {
   table.appendChild(tbody);
   scroll.appendChild(table);
   mount.appendChild(scroll);
+  mount.appendChild(toolbar);
 
   function statusLabel(status) {
     if (status === 'match') return t(i18nKey(config, 'statusMatch'));
@@ -358,21 +373,21 @@ async function runLoad(config) {
   const typeApiName = typeSel?.value?.trim() || '';
 
   if (!state.leftOrgId) {
-    if (status) status.textContent = t(i18nKey(config, 'selectLeft'));
+    setCompareStatus(status, t(i18nKey(config, 'selectLeft')));
     return;
   }
   if (!state.rightOrgId) {
-    if (status) status.textContent = t(i18nKey(config, 'selectRight'));
+    setCompareStatus(status, t(i18nKey(config, 'selectRight')));
     return;
   }
   if (!typeApiName) {
-    if (status) status.textContent = t(i18nKey(config, 'selectType'));
+    setCompareStatus(status, t(i18nKey(config, 'selectType')));
     showToast(t(i18nKey(config, 'selectType')), 'warn');
     return;
   }
 
   showToastWithSpinner(t(i18nKey(config, 'loading')));
-  if (status) status.textContent = t(i18nKey(config, 'loading'));
+  setCompareStatus(status, t(i18nKey(config, 'loading')));
 
   try {
     const [leftRes, rightRes] = await Promise.all([
@@ -384,7 +399,7 @@ async function runLoad(config) {
       const msg =
         leftRes?.reason === 'NO_SID' ? t('toast.noSession') : leftRes?.error || t(i18nKey(config, 'loadError'));
       void handleToolResponseFailure(leftRes, { artifact_type: config.artifactType, phase: 'fetch_records' });
-      if (status) status.textContent = msg;
+      setCompareStatus(status, msg, 'error');
       showToast(msg, 'error');
       return { ok: false, reason: leftRes?.reason || 'COMPARISON_FAILED' };
     }
@@ -392,7 +407,7 @@ async function runLoad(config) {
       const msg =
         rightRes?.reason === 'NO_SID' ? t('toast.noSession') : rightRes?.error || t(i18nKey(config, 'loadError'));
       void handleToolResponseFailure(rightRes, { artifact_type: config.artifactType, phase: 'fetch_records' });
-      if (status) status.textContent = msg;
+      setCompareStatus(status, msg, 'error');
       showToast(msg, 'error');
       return { ok: false, reason: rightRes?.reason || 'COMPARISON_FAILED' };
     }
@@ -420,23 +435,24 @@ async function runLoad(config) {
       const mount = document.getElementById(config.tableMountId);
       if (mount) mount.innerHTML = '';
       setResultsChromeVisible(config, false);
-      if (status) status.textContent = t(i18nKey(config, 'noRecords'));
+      setCompareStatus(status, t(i18nKey(config, 'noRecords')));
       return { ok: true, rows: [], total: 0, differences: 0 };
     }
 
     const leftL = getCompactOrgLabel(state.leftOrgId);
     const rightL = getCompactOrgLabel(state.rightOrgId);
     renderTable(config, leftL, rightL);
-    if (status) {
-      status.textContent = t(i18nKey(config, 'loadedSummary'), {
+    setCompareStatus(
+      status,
+      t(i18nKey(config, 'loadedSummary'), {
         total: String(merged.length),
         diff: String(diffCount)
-      });
-    }
+      })
+    );
     return { ok: true, ...getSetupRecordsCompareLogiState(config), total: merged.length, differences: diffCount };
   } catch (e) {
     void handleToolError(e, { artifact_type: config.artifactType, phase: 'fetch_records' });
-    if (status) status.textContent = String(e?.message || e);
+    setCompareStatus(status, String(e?.message || e), 'error');
     showToast(String(e?.message || e), 'error');
   } finally {
     dismissSpinnerToast();
@@ -457,16 +473,18 @@ export async function refreshSetupRecordsComparePanel(config) {
   if (getSelectedArtifactType() !== config.artifactType) return;
   const mount = document.getElementById(config.tableMountId);
   const status = document.getElementById(config.statusId);
+  // A previous "org not authorised" card must not outlive a change of org or a new authorisation.
+  if (mount?.querySelector(':scope > .sfoc-state-card')) { showStateCard(mount, null); mount.replaceChildren(); }
 
   if (!state.leftOrgId) {
     clearComparisonResults(config);
     populateTypeSelect(config, []);
-    if (status) status.textContent = t(i18nKey(config, 'selectLeft'));
+    setCompareStatus(status, t(i18nKey(config, 'selectLeft')));
     return;
   }
   if (!state.rightOrgId) {
     clearComparisonResults(config);
-    if (status) status.textContent = t(i18nKey(config, 'selectRight'));
+    setCompareStatus(status, t(i18nKey(config, 'selectRight')));
     return;
   }
 

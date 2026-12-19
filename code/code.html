@@ -600,13 +600,13 @@
                 <span class="generate-pkg-compare-label" data-i18n="genPkg.compareMode">Modo comparación</span>
               </label>
             </div>
-            <p class="generate-package-xml-hint" data-i18n="genPkg.hint">
+            <p class="generate-package-xml-hint sr-only" data-i18n="genPkg.hint">
               Genera un package.xml para la organización seleccionada seleccionando los tipos y miembros que quieras.
             </p>
 
             <div class="generate-pkg-layout">
               <div class="generate-pkg-col generate-pkg-col-left">
-                <label class="generate-pkg-label" for="generatePkgTypeSearch" data-i18n="genPkg.searchType">Buscar tipo de metadata</label>
+                <label class="generate-pkg-label" for="generatePkgTypeSearch"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span data-i18n="genPkg.searchType">Buscar tipo de metadata</span></label>
                 <input
                   id="generatePkgTypeSearch"
                   type="search"
@@ -617,14 +617,14 @@
                   spellcheck="false"
                   disabled
                 />
-                <label class="generate-pkg-label" for="generatePkgMetadataType" data-i18n="genPkg.metadataType">Tipo de metadata</label>
+                <label class="generate-pkg-label" for="generatePkgMetadataType"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-package"></use></svg><span data-i18n="genPkg.metadataType">Tipo de metadata</span></label>
                 <select id="generatePkgMetadataType" class="generate-pkg-select" disabled>
                   <option value="" data-i18n="genPkg.selectOrgAbove">— Selecciona org arriba —</option>
                 </select>
 
                 <p id="generatePkgMembersLoading" class="generate-pkg-members-loading" aria-live="polite"></p>
 
-                <label class="generate-pkg-label" for="generatePkgMemberSearch" data-i18n="genPkg.searchMembers">Buscar en resultados (miembros)</label>
+                <label class="generate-pkg-label" for="generatePkgMemberSearch"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-list-tree"></use></svg><span data-i18n="genPkg.searchMembers">Buscar en resultados (miembros)</span></label>
                 <input
                   id="generatePkgMemberSearch"
                   type="search"
@@ -644,12 +644,12 @@
                     Quitar todos
                   </button>
                 </div>
-                <div id="generatePkgMembersList" class="generate-pkg-members-list" role="group" data-i18n-aria-label="code.ariaGenPkgMembers"></div>
+                <div id="generatePkgMembersList" class="generate-pkg-members-list" role="group" data-i18n-aria-label="code.ariaGenPkgMembers" data-i18n-title="genPkg.membersEmptyHint"></div>
               </div>
 
               <div class="generate-pkg-col generate-pkg-col-right">
                 <div class="generate-pkg-xml-header">
-                  <label class="generate-pkg-label" for="generatePkgXmlOutput">package.xml</label>
+                  <label class="generate-pkg-label" for="generatePkgXmlOutput"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-file-export"></use></svg><span>package.xml</span></label>
                   <div class="generate-pkg-xml-tools">
                     <label class="generate-pkg-edit-toggle" for="generatePkgEditModeToggle">
                       <input type="checkbox" id="generatePkgEditModeToggle" />
@@ -764,7 +764,7 @@
               ></progress>
               <p id="metadataTypeCompareStatus" class="org-limits-status" role="status"></p>
             </div>
-            <div id="metadataTypeCompareTableMount" class="setup-records-compare-table-mount"></div>
+            <div id="metadataTypeCompareTableMount" class="setup-records-compare-table-mount" data-i18n-title="metadataTypeCompare.pickTypeAndCompare"></div>
           </div>
         </div>
         <div id="apexTestsPanel" class="sfoc-tool-panel apex-tests-panel ph-no-capture hidden" data-tool="ApexTests" data-i18n-aria-label="code.ariaApexTestsPanel">
@@ -827,8 +827,9 @@
                 </table>
               </div>
               <details id="apexTestsOtherRunsDetails" class="apex-tests-other-runs-details hidden">
-                <summary class="apex-tests-other-runs-summary" data-i18n="apexTests.otherRunsSummary">
-                  Otras ejecuciones
+                <summary class="apex-tests-other-runs-summary">
+                  <svg class="apex-tests-summary-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg>
+                  <span data-i18n="apexTests.otherRunsSummary">Otras ejecuciones</span>
                 </summary>
                 <div
                   id="apexTestsOtherRunsBody"
@@ -838,7 +839,17 @@
                   <div id="apexTestsOtherRunsScroll" class="apex-tests-other-runs-scroll"></div>
                 </div>
               </details>
-              <p id="apexTestsRunsEmpty" class="apex-tests-runs-empty" data-i18n="apexTests.runsEmpty"></p>
+              <div id="apexTestsRunsEmpty" class="apex-tests-runs-empty apex-tests-empty-card" role="status">
+                <div class="sfoc-state-card sfoc-state-card--neutral">
+                <span class="sfoc-state-card-icon" aria-hidden="true"><svg class="sfoc-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-flask"></use></svg></span>
+                <h3 class="apex-tests-empty-title" data-i18n="apexTests.runsEmptyTitle">No test runs yet</h3>
+                <p class="apex-tests-empty-hint" data-i18n="apexTests.runsEmptyHint">Pick classes and methods, start them, and follow their status and results here, with logs and export.</p>
+                <button type="button" class="apex-tests-empty-action" data-apex-tests-open-runner>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8z"/></svg>
+                  <span data-i18n="apexTests.openRunner">Select &amp; run</span>
+                </button>
+              </div>
+              </div>
             </section>
 
             <div
@@ -997,7 +1008,10 @@
                       <div class="apex-tests-table-col">
                         <div class="apex-tests-table-panel">
                           <div class="apex-tests-table-heading apex-tests-table-heading--with-filter">
-                            <span data-i18n="apexTests.selectClasses">Clases</span>
+                            <span class="apex-tests-step-title">
+                              <svg class="apex-tests-step-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 15 2 2 4-4"/></svg>
+                              <span data-i18n="apexTests.selectClasses">Clases</span>
+                            </span>
                             <input
                               id="apexTestsClassFilter"
                               type="search"
@@ -1030,7 +1044,10 @@
                       <div class="apex-tests-table-col">
                         <div class="apex-tests-table-panel">
                           <div class="apex-tests-table-heading apex-tests-table-heading--with-filter">
-                            <span data-i18n="apexTests.selectMethods">Métodos</span>
+                            <span class="apex-tests-step-title">
+                              <svg class="apex-tests-step-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg>
+                              <span data-i18n="apexTests.selectMethods">Métodos</span>
+                            </span>
                             <input
                               id="apexTestsMethodFilter"
                               type="search"
@@ -1076,7 +1093,10 @@
 
                     <div class="apex-tests-tree-block">
                       <div class="apex-tests-tree-block-head">
-                        <span class="apex-tests-label" data-i18n="apexTests.selectionTreeTitle">Selección</span>
+                        <span class="apex-tests-label apex-tests-step-title">
+                          <svg class="apex-tests-step-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg>
+                          <span data-i18n="apexTests.selectionTreeTitle">Selección</span>
+                        </span>
                         <button
                           type="button"
                           id="apexTestsClearSelectionBtn"
@@ -1332,6 +1352,15 @@
             </div>
 
             <div id="fieldDepTableScreen" class="field-dep-table-screen">
+              <div class="field-dep-state" aria-hidden="true">
+                <svg class="field-dep-state-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                <strong data-i18n="fieldDep.emptyTitle">Pick an object to see its dependencies</strong>
+                <span data-i18n="fieldDep.emptyHint">Select a Custom Object and press “Get dependencies”. You will see which fields control which in each org.</span>
+              </div>
+              <div class="field-dep-loading" role="status" aria-live="polite">
+                <span class="field-dep-spinner" aria-hidden="true"></span>
+                <strong data-i18n="toast.retrieveAndAnalysis">Retrieving and analyzing dependencies…</strong>
+              </div>
               <div id="fieldDepResults" class="field-dep-results hidden" aria-live="polite">
                 <div class="field-dep-table-wrap">
                   <table class="field-dep-table" id="fieldDepTable">
@@ -1368,6 +1397,7 @@
               </div>
             </div>
             <p id="objectDescribeStatus" class="org-limits-status" role="status"></p>
+            <section class="object-describe-card" data-i18n-aria-label="objectDescribe.title" aria-label="Describe objects">
             <div class="object-describe-primary-controls sfoc-tool-controls">
               <div class="sfoc-tool-field sfoc-tool-field--wide">
                 <label class="sfoc-tool-label" for="objectDescribeSearch" data-i18n="objectDescribe.search">Buscar</label>
@@ -1395,16 +1425,22 @@
                 <button type="button" id="objectDescribeResolveIdBtn" class="query-explorer-secondary-btn" data-i18n="objectDescribe.resolveId">Resolver objeto</button>
               </div>
             </details>
+            </section>
             <div id="objectDescribeSummary" class="object-describe-summary"></div>
-            <div class="sfoc-tool-field sfoc-tool-field--grow object-describe-table-search-wrap">
-              <label class="sfoc-tool-label" for="objectDescribeTableSearch" data-i18n="objectDescribe.tableSearch">Filtrar tablas</label>
-              <input id="objectDescribeTableSearch" type="search" class="sfoc-query-input" data-i18n-placeholder="objectDescribe.tableSearchPlaceholder" placeholder="Filtrar campos, relaciones y record types…" autocomplete="off" spellcheck="false" />
-            </div>
             <div class="object-describe-results">
+              <div class="object-describe-state" aria-hidden="true">
+                <svg class="object-describe-state-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.5 6H12a2 2 0 0 1 2 2v1.5M8.5 18H12a2 2 0 0 0 2-2v-1.5"/></svg>
+                <strong data-i18n="objectDescribe.emptyTitle">Pick an object to see its schema</strong>
+                <span data-i18n="objectDescribe.emptyHint">Select an object above. You will see its fields, child relationships and record types.</span>
+              </div>
               <div class="object-describe-table-tabs" role="tablist" data-i18n-aria-label="objectDescribe.resultTabs" aria-label="Resultados del describe">
                 <button id="objectDescribeFieldsTab" class="object-describe-table-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="objectDescribeFieldsSection" data-object-describe-table="fields" data-label-key="objectDescribe.fieldsTitle" data-i18n="objectDescribe.fieldsTitle">Campos</button>
                 <button id="objectDescribeChildRelsTab" class="object-describe-table-tab" type="button" role="tab" aria-selected="false" aria-controls="objectDescribeChildRelsSection" data-object-describe-table="childRels" data-label-key="objectDescribe.childRelsTitle" data-i18n="objectDescribe.childRelsTitle">Relaciones hijas</button>
                 <button id="objectDescribeRecordTypesTab" class="object-describe-table-tab" type="button" role="tab" aria-selected="false" aria-controls="objectDescribeRecordTypesSection" data-object-describe-table="recordTypes" data-label-key="objectDescribe.recordTypesTitle" data-i18n="objectDescribe.recordTypesTitle">Record types</button>
+              </div>
+              <div class="sfoc-tool-field sfoc-tool-field--grow object-describe-table-search-wrap">
+                <label class="sfoc-tool-label" for="objectDescribeTableSearch" data-i18n="objectDescribe.tableSearch">Filtrar tablas</label>
+                <input id="objectDescribeTableSearch" type="search" class="sfoc-query-input" data-i18n-placeholder="objectDescribe.tableSearchPlaceholder" placeholder="Filtrar campos, relaciones y record types…" autocomplete="off" spellcheck="false" />
               </div>
               <section id="objectDescribeFieldsSection" class="object-describe-table-section is-active" role="tabpanel" aria-labelledby="objectDescribeFieldsTab">
                 <div class="object-describe-table-wrap">
@@ -1488,8 +1524,13 @@
               </div>
             </div>
             <p id="anonymousApexOrgStatus" class="anonymous-apex-org-status" role="status"></p>
-            <div class="vscode-editor-shell">
-              <div id="anonymousApexDocTabs" class="vscode-tabs" role="tablist"></div>
+            <div class="vscode-editor-shell anonymous-apex-shell">
+              <div class="anonymous-apex-script-bar">
+                <svg class="anonymous-apex-script-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg>
+                <span id="anonymousApexScriptName" class="anonymous-apex-script-name"></span>
+                <span id="anonymousApexScriptState" class="anonymous-apex-script-state" data-state="draft" role="status"></span>
+              </div>
+              <div id="anonymousApexDocTabs" class="vscode-tabs" role="tablist" hidden></div>
               <div id="anonymousApexEditorMount" class="anonymous-apex-editor-mount ph-no-capture vscode-editor-mount"></div>
               <div class="anonymous-apex-actions">
                 <button type="button" id="anonymousApexRunBtn" class="sfoc-btn sfoc-btn--primary anonymous-apex-run-btn" data-i18n="anonymousApex.run">
@@ -1511,6 +1552,13 @@
                 </button>
               </div>
               <div class="anonymous-apex-output">
+                <div class="anonymous-apex-output-empty">
+                  <svg class="anonymous-apex-output-empty-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8z"/></svg>
+                  <div class="anonymous-apex-output-empty-text">
+                    <strong data-i18n="anonymousApex.outputEmptyTitle">Nothing has run yet</strong>
+                    <span data-i18n="anonymousApex.outputEmptyHint">Write your script and press Run. The result and the log will show up here.</span>
+                  </div>
+                </div>
                 <div class="anonymous-apex-result-card anonymous-apex-result-card-full">
                   <button
                     type="button"
@@ -1678,7 +1726,11 @@
                   </div>
                   <div class="sfoc-tool-field sfoc-tool-field--wide data-import-paste-field">
                     <label class="sfoc-tool-label" for="dataWorkbenchImportPaste" data-i18n="dataImport.paste">Pegar datos (CSV, Excel o JSON)</label>
-                    <textarea id="dataWorkbenchImportPaste" class="sfoc-tool-textarea data-import-paste" rows="3" spellcheck="false"></textarea>
+                    <div class="data-import-paste-zone">
+                      <svg class="data-import-paste-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14h6M9 17h4"/></svg>
+                      <span class="data-import-paste-hint" data-i18n="dataImport.pasteHint">Haz clic aquí y pega con Ctrl+V</span>
+                      <textarea id="dataWorkbenchImportPaste" class="sfoc-tool-textarea data-import-paste" rows="3" spellcheck="false" autocomplete="off" data-i18n-aria-label="dataImport.paste" aria-label="Pegar datos (CSV, Excel o JSON)"></textarea>
+                    </div>
                   </div>
                   <div class="data-import-config-actions">
                     <input id="dataWorkbenchImportFile" type="file" class="data-import-file-input" accept=".csv,text/csv,.json,application/json,text/json,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden />
@@ -1791,9 +1843,14 @@
               <section class="permission-access-card permission-access-queue-card">
                 <div class="permission-access-section-head">
                   <div><h3 data-i18n="permissionAccess.queueTitle">3. Revisar cola</h3></div>
-                  <button type="button" id="permissionAccessClearBtn" class="sfoc-btn sfoc-btn--ghost" data-i18n="permissionAccess.clearQueue">Vaciar cola</button>
+                  <button type="button" id="permissionAccessClearBtn" class="sfoc-btn sfoc-btn--ghost permission-access-clear-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-trash"></use></svg><span data-i18n="permissionAccess.clearQueue">Vaciar cola</span></button>
                 </div>
-                <p id="permissionAccessQueueEmpty" data-i18n="permissionAccess.queueEmpty">Todavía no hay cambios en la cola.</p>
+                <p id="permissionAccessQueueEmpty" class="permission-access-queue-empty" data-i18n="permissionAccess.queueEmpty">Todavía no hay cambios en la cola.</p>
+                <div class="permission-access-queue-state" aria-hidden="true">
+                  <svg class="permission-access-queue-state-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                  <strong data-i18n="permissionAccess.queueEmptyTitle">No changes queued yet</strong>
+                  <span data-i18n="permissionAccess.queueEmptyHint">Tick or untick permissions in the matrix and they will appear here to review before applying.</span>
+                </div>
                 <div class="permission-access-table-wrap">
                   <table class="permission-access-table permission-access-queue-table">
                     <thead><tr><th data-i18n="permissionAccess.target">Destino</th><th data-i18n="permissionAccess.resource">Recurso</th><th data-i18n="permissionAccess.currentState">Estado actual</th><th data-i18n="permissionAccess.finalState">Estado final</th><th data-i18n="permissionAccess.result">Resultado</th><th></th></tr></thead>
@@ -2004,18 +2061,10 @@
                   <svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-database-cog"></use></svg>
                   <span data-i18n="queryExplorer.sendToImport">Preparar importación</span>
                 </button>
-                <button type="button" id="queryExplorerSingleCsv" class="query-explorer-secondary-btn" data-i18n="queryExplorer.exportCsv">
-                  CSV
-                </button>
-                <button type="button" id="queryExplorerSingleJson" class="query-explorer-secondary-btn" data-i18n="queryExplorer.exportJson">
-                  JSON
-                </button>
-                <button type="button" id="queryExplorerSingleCopyCsv" class="query-explorer-secondary-btn" data-i18n="queryExplorer.copyCsv">
-                  Copiar CSV
-                </button>
-                <button type="button" id="queryExplorerSingleCopyExcel" class="query-explorer-secondary-btn" data-i18n="queryExplorer.copyExcel">
-                  Copiar Excel
-                </button>
+                <button type="button" id="queryExplorerSingleCsv" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-file-export"></use></svg><span data-i18n="queryExplorer.exportCsv">CSV</span></button>
+                <button type="button" id="queryExplorerSingleJson" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-file-export"></use></svg><span data-i18n="queryExplorer.exportJson">JSON</span></button>
+                <button type="button" id="queryExplorerSingleCopyCsv" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-copy"></use></svg><span data-i18n="queryExplorer.copyCsv">Copiar CSV</span></button>
+                <button type="button" id="queryExplorerSingleCopyExcel" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-copy"></use></svg><span data-i18n="queryExplorer.copyExcel">Copiar Excel</span></button>
                 </div>
               </div>
               <div id="queryExplorerSingleTableMount" class="query-explorer-table-scroll ph-no-capture"></div>
@@ -2032,10 +2081,10 @@
                         <svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-database-cog"></use></svg>
                         <span data-i18n="queryExplorer.sendToImport">Preparar importación</span>
                       </button>
-                      <button type="button" id="queryExplorerLeftCsv" class="query-explorer-secondary-btn" data-i18n="queryExplorer.exportCsv">CSV</button>
-                      <button type="button" id="queryExplorerLeftJson" class="query-explorer-secondary-btn" data-i18n="queryExplorer.exportJson">JSON</button>
-                      <button type="button" id="queryExplorerLeftCopyCsv" class="query-explorer-secondary-btn" data-i18n="queryExplorer.copyCsv">Copiar CSV</button>
-                      <button type="button" id="queryExplorerLeftCopyExcel" class="query-explorer-secondary-btn" data-i18n="queryExplorer.copyExcel">Copiar Excel</button>
+                      <button type="button" id="queryExplorerLeftCsv" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-file-export"></use></svg><span data-i18n="queryExplorer.exportCsv">CSV</span></button>
+                      <button type="button" id="queryExplorerLeftJson" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-file-export"></use></svg><span data-i18n="queryExplorer.exportJson">JSON</span></button>
+                      <button type="button" id="queryExplorerLeftCopyCsv" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-copy"></use></svg><span data-i18n="queryExplorer.copyCsv">Copiar CSV</span></button>
+                      <button type="button" id="queryExplorerLeftCopyExcel" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-copy"></use></svg><span data-i18n="queryExplorer.copyExcel">Copiar Excel</span></button>
                     </div>
                   </div>
                   <div id="queryExplorerLeftTableMount" class="query-explorer-table-scroll ph-no-capture"></div>
@@ -2050,10 +2099,10 @@
                         <svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-database-cog"></use></svg>
                         <span data-i18n="queryExplorer.sendToImport">Preparar importación</span>
                       </button>
-                      <button type="button" id="queryExplorerRightCsv" class="query-explorer-secondary-btn" data-i18n="queryExplorer.exportCsv">CSV</button>
-                      <button type="button" id="queryExplorerRightJson" class="query-explorer-secondary-btn" data-i18n="queryExplorer.exportJson">JSON</button>
-                      <button type="button" id="queryExplorerRightCopyCsv" class="query-explorer-secondary-btn" data-i18n="queryExplorer.copyCsv">Copiar CSV</button>
-                      <button type="button" id="queryExplorerRightCopyExcel" class="query-explorer-secondary-btn" data-i18n="queryExplorer.copyExcel">Copiar Excel</button>
+                      <button type="button" id="queryExplorerRightCsv" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-file-export"></use></svg><span data-i18n="queryExplorer.exportCsv">CSV</span></button>
+                      <button type="button" id="queryExplorerRightJson" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-file-export"></use></svg><span data-i18n="queryExplorer.exportJson">JSON</span></button>
+                      <button type="button" id="queryExplorerRightCopyCsv" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-copy"></use></svg><span data-i18n="queryExplorer.copyCsv">Copiar CSV</span></button>
+                      <button type="button" id="queryExplorerRightCopyExcel" class="query-explorer-secondary-btn query-explorer-export-btn"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-copy"></use></svg><span data-i18n="queryExplorer.copyExcel">Copiar Excel</span></button>
                     </div>
                   </div>
                   <div id="queryExplorerRightTableMount" class="query-explorer-table-scroll ph-no-capture"></div>
@@ -2200,7 +2249,7 @@
               </div>
               <p id="customSettingsCompareStatus" class="org-limits-status" role="status"></p>
             </div>
-            <div id="customSettingsCompareTableMount" class="setup-records-compare-table-mount"></div>
+            <div id="customSettingsCompareTableMount" class="setup-records-compare-table-mount" data-i18n-title="customSettingsCompare.pickTypeAndLoad"></div>
           </div>
         </div>
         <div
@@ -2259,7 +2308,7 @@
               </div>
               <p id="customMetadataCompareStatus" class="org-limits-status" role="status"></p>
             </div>
-            <div id="customMetadataCompareTableMount" class="setup-records-compare-table-mount"></div>
+            <div id="customMetadataCompareTableMount" class="setup-records-compare-table-mount" data-i18n-title="customMetadataCompare.pickTypeAndLoad"></div>
           </div>
         </div>
         <div
@@ -2378,10 +2427,10 @@
             <p id="permissionDiffStatus" class="permission-diff-status" role="status"></p>
             <div id="permissionDiffQueryGrid" class="permission-diff-query-grid" data-i18n-aria-label="permDiff.queryOptions">
               <div class="permission-diff-query-tabs" role="tablist" data-i18n-aria-label="permDiff.queryOptions">
-                <button id="permissionDiffTabContainer" type="button" class="permission-diff-query-tab" role="tab" aria-controls="permissionDiffContainerBlock" data-permission-diff-tab="container" data-i18n="permDiff.tabContainer">Por perfil o permission set</button>
-                <button id="permissionDiffTabResource" type="button" class="permission-diff-query-tab" role="tab" aria-controls="permissionDiffResourceBlock" data-permission-diff-tab="resource" data-i18n="permDiff.tabResource">Por objeto o campo</button>
-                <button id="permissionDiffTabCustomPermission" type="button" class="permission-diff-query-tab" role="tab" aria-controls="permissionDiffCustomPermBlock" data-permission-diff-tab="customPermission" data-i18n="permDiff.tabCustomPermission">Por permiso personalizado</button>
-                <button id="permissionDiffTabUser" type="button" class="permission-diff-query-tab" role="tab" aria-controls="permissionDiffUserBlock" data-permission-diff-tab="user" data-i18n="permDiff.tabUser">Por usuario</button>
+                <button id="permissionDiffTabContainer" type="button" class="permission-diff-query-tab" role="tab" aria-controls="permissionDiffContainerBlock" data-permission-diff-tab="container"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-shield-check"></use></svg><span data-i18n="permDiff.tabContainer">Por perfil o permission set</span></button>
+                <button id="permissionDiffTabResource" type="button" class="permission-diff-query-tab" role="tab" aria-controls="permissionDiffResourceBlock" data-permission-diff-tab="resource"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-database"></use></svg><span data-i18n="permDiff.tabResource">Por objeto o campo</span></button>
+                <button id="permissionDiffTabCustomPermission" type="button" class="permission-diff-query-tab" role="tab" aria-controls="permissionDiffCustomPermBlock" data-permission-diff-tab="customPermission"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15" r="4"></circle><path d="m10.8 12.2 8.2-8.2"></path><path d="m16 7 3 3"></path><path d="m14 9 2 2"></path></svg><span data-i18n="permDiff.tabCustomPermission">Por permiso personalizado</span></button>
+                <button id="permissionDiffTabUser" type="button" class="permission-diff-query-tab" role="tab" aria-controls="permissionDiffUserBlock" data-permission-diff-tab="user"><svg class="sfoc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path></svg><span data-i18n="permDiff.tabUser">Por usuario</span></button>
               </div>
               <section id="permissionDiffContainerBlock" class="permission-diff-query-card">
                 <div class="permission-diff-query-card-head">
@@ -2429,17 +2478,24 @@
                 </div>
                 <div class="permission-diff-user-inputs">
                   <div class="permission-diff-field permission-diff-name-field">
-                    <label for="permissionDiffUserLeftInput" class="permission-diff-field-label" data-i18n="permDiff.userLeft">Usuario</label>
+                    <label id="permissionDiffUserLeftLabel" for="permissionDiffUserLeftInput" class="permission-diff-field-label">Usuario</label>
                     <input id="permissionDiffUserLeftInput" type="search" class="permission-diff-input" data-i18n-placeholder="permDiff.userNamePh" placeholder="Nombre o usuario" autocomplete="off" spellcheck="false" />
                     <div id="permissionDiffUserLeftSuggestions" class="permission-diff-suggestions" hidden></div>
                   </div>
                   <div id="permissionDiffUserRightField" class="permission-diff-field permission-diff-name-field hidden">
-                    <label for="permissionDiffUserRightInput" class="permission-diff-field-label" data-i18n="permDiff.userRight">Usuario (organización derecha)</label>
+                    <label id="permissionDiffUserRightLabel" for="permissionDiffUserRightInput" class="permission-diff-field-label">Usuario</label>
                     <input id="permissionDiffUserRightInput" type="search" class="permission-diff-input" data-i18n-placeholder="permDiff.userNamePh" placeholder="Nombre o usuario" autocomplete="off" spellcheck="false" />
                     <div id="permissionDiffUserRightSuggestions" class="permission-diff-suggestions" hidden></div>
                   </div>
                 </div>
               </section>
+            </div>
+            <div class="permission-diff-state" aria-hidden="true">
+              <div class="permission-diff-state-card">
+              <svg class="permission-diff-state-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+              <strong data-i18n="permDiff.emptyTitle">Nothing to analyze yet</strong>
+              <span data-i18n="permDiff.emptyHint">Choose a profile, permission set, object or user above. You will see all its permissions here and, in comparison mode, the differences between environments.</span>
+              </div>
             </div>
             <div id="permissionDiffResultsScroll" class="permission-diff-results-scroll hidden" role="region" tabindex="0" data-i18n-aria-label="permDiff.ariaSection">
               <div id="permissionDiffUserAssignments" class="permission-diff-user-assignments hidden"></div>
@@ -2472,20 +2528,25 @@
                 <p class="sfoc-panel-subtitle" data-i18n="envStatus.subtitle">Estado Trust, versión API y detalle de sesión por entorno</p>
               </div>
               <div class="env-status-head-controls">
+                <button type="button" id="environmentStatusRefreshBtn" class="env-status-refresh-btn" data-i18n="envStatus.refresh">
+                  Actualizar
+                </button>
+              </div>
+            </div>
+            <section class="env-status-controls-card" data-i18n-aria-label="envStatus.title" aria-label="Environment status">
+              <div class="env-status-controls-row">
                 <div class="env-status-filters" role="group" data-i18n-aria-label="code.ariaEnvStatusFilters">
                   <button type="button" class="env-status-filter-btn" data-env-status-filter="all" data-i18n="envStatus.filterAll">Todas</button>
                   <button type="button" class="env-status-filter-btn" data-env-status-filter="prod" data-i18n="envStatus.filterProd">Solo prod</button>
                   <button type="button" class="env-status-filter-btn" data-env-status-filter="sandbox" data-i18n="envStatus.filterSandbox">Solo sandbox</button>
                   <button type="button" class="env-status-filter-btn" data-env-status-filter="alerts" data-i18n="envStatus.filterAlerts">Solo alertas</button>
                 </div>
-                <button type="button" id="environmentStatusRefreshBtn" class="env-status-refresh-btn" data-i18n="envStatus.refresh">
-                  Actualizar
-                </button>
+                <p id="environmentStatusUpdated" class="env-status-updated" role="status"></p>
               </div>
-            </div>
-            <section id="environmentStatusSummary" class="env-status-summary" data-i18n-aria-label="envStatus.operationalSummary"></section>
-            <p id="environmentStatusUpdated" class="env-status-updated" role="status"></p>
+              <section id="environmentStatusSummary" class="env-status-summary" data-i18n-aria-label="envStatus.operationalSummary"></section>
+            </section>
             <p id="environmentStatusStatus" class="env-status-status" role="status"></p>
+            <section class="env-status-results-card">
             <div class="env-status-table-wrap">
               <table class="env-status-table">
                 <thead>
@@ -2502,7 +2563,9 @@
                 <tbody id="environmentStatusTbody"></tbody>
               </table>
               <p id="environmentStatusEmpty" class="env-status-empty hidden" data-i18n="envStatus.emptyNoOrgs">No hay entornos guardados.</p>
+              <div class="env-status-loading" role="status" aria-live="polite"><span class="env-status-loading-spinner" aria-hidden="true"></span><span data-i18n="envStatus.loading">Cargando entornos…</span></div>
             </div>
+            </section>
           </div>
         </div>
         <div id="orgLimitsPanel" class="sfoc-tool-panel org-limits-panel hidden" data-tool="OrgLimits" data-i18n-aria-label="orgLimits.title">
@@ -2513,9 +2576,6 @@
                 <p class="sfoc-panel-subtitle" data-i18n="orgLimits.subtitle">Consulta el consumo de límites y compara entre entornos</p>
               </div>
               <div class="org-limits-head-controls">
-                <button type="button" id="orgLimitsRefreshBtn" class="org-limits-refresh-btn" data-i18n="orgLimits.refresh">
-                  Actualizar límites
-                </button>
                 <label class="org-limits-compare-toggle" for="orgLimitsCompareToggle" data-i18n-title="orgLimits.compareTooltip">
                   <input type="checkbox" id="orgLimitsCompareToggle" />
                   <span class="org-limits-compare-switch" aria-hidden="true"></span>
@@ -2524,7 +2584,10 @@
               </div>
             </div>
             <p id="orgLimitsStatus" class="org-limits-status" role="status"></p>
+            <section class="org-limits-surface">
             <div id="orgLimitsCards" class="org-limits-cards ph-no-capture"></div>
+              <div class="org-limits-loading" role="status" aria-live="polite"><span class="org-limits-loading-spinner" aria-hidden="true"></span><span data-i18n="orgLimits.loading">Cargando límites del entorno…</span></div>
+            </section>
           </div>
         </div>
         <div id="deployStatusPanel" class="sfoc-tool-panel deploy-status-panel ph-no-capture hidden" data-tool="DeployStatus" data-i18n-aria-label="deployStatus.title">
@@ -2567,41 +2630,25 @@
                 </div>
               </section>
 
-              <section class="deploy-status-history-section">
-              <h3 class="deploy-status-history-title" data-i18n="deployStatus.historyFailed">Fallidos</h3>
-              <div class="deploy-status-table-wrap">
-                <table class="deploy-status-table deploy-status-history-table">
-                  <thead>
-                    <tr>
-                      <th data-i18n="deployStatus.colAction">Acción</th>
-                      <th data-i18n="deployStatus.colName">Nombre</th>
-                      <th data-i18n="deployStatus.colStatus">Estado</th>
-                      <th data-i18n="deployStatus.colErrors">Errores</th>
-                      <th data-i18n="deployStatus.colDate">Fecha</th>
-                    </tr>
-                  </thead>
-                  <tbody id="deployStatusFailedTbody"></tbody>
-                </table>
-              </div>
-              <div id="deployStatusFailedNav" class="deploy-status-page-nav"></div>
-            </section>
-
-            <section class="deploy-status-history-section">
-              <h3 class="deploy-status-history-title" data-i18n="deployStatus.historySucceeded">Exitosos</h3>
-              <div class="deploy-status-table-wrap">
-                <table class="deploy-status-table deploy-status-history-table">
-                  <thead>
-                    <tr>
-                      <th data-i18n="deployStatus.colAction">Acción</th>
-                      <th data-i18n="deployStatus.colName">Nombre</th>
-                      <th data-i18n="deployStatus.colStatus">Estado</th>
-                      <th data-i18n="deployStatus.colDate">Fecha</th>
-                    </tr>
-                  </thead>
-                  <tbody id="deployStatusSucceededTbody"></tbody>
-                </table>
-              </div>
-              <div id="deployStatusSucceededNav" class="deploy-status-page-nav"></div>
+              <section class="deploy-status-history-section deploy-status-history-card">
+                <h3 class="deploy-status-history-title" data-i18n="deployStatus.historyAll">Historial de despliegues</h3>
+                <div class="deploy-status-table-wrap">
+                  <table class="deploy-status-table deploy-status-history-table">
+                    <thead>
+                      <tr>
+                        <th data-i18n="deployStatus.colAction">Acción</th>
+                        <th data-i18n="deployStatus.colName">Nombre</th>
+                        <th data-i18n="deployStatus.colStatus">Estado</th>
+                        <th data-i18n="deployStatus.colErrors">Errores</th>
+                        <th data-i18n="deployStatus.colDate">Fecha</th>
+                      </tr>
+                    </thead>
+                    <tbody id="deployStatusFailedTbody"></tbody>
+                    <tbody id="deployStatusSucceededTbody"></tbody>
+                  </table>
+                </div>
+                <div id="deployStatusFailedNav" class="deploy-status-page-nav"></div>
+                <div id="deployStatusSucceededNav" class="deploy-status-page-nav hidden"></div>
               </section>
             </div>
 
@@ -2624,6 +2671,7 @@
                   <h3 id="deployStatusDetailViewTitle" class="deploy-status-detail-title"></h3>
                   <p id="deployStatusDetailViewId" class="deploy-status-detail-id deploy-status-mono"></p>
                   <div id="deployStatusDetailViewMeta" class="deploy-status-detail-meta"></div>
+                  <p id="deployStatusDetailViewSetup" class="deploy-status-detail-setup"></p>
                 </div>
                 <div class="deploy-status-charts deploy-status-detail-charts">
                   <div class="deploy-status-charts-row">
@@ -2651,8 +2699,6 @@
                   <p id="deployStatusRunningTest" class="deploy-status-running-test hidden" role="status" aria-live="polite"></p>
                 </div>
               </div>
-
-              <p id="deployStatusDetailViewSetup" class="deploy-status-detail-setup"></p>
 
               <div id="deployStatusGlobalError" class="deploy-status-global-error hidden" role="alert"></div>
 
@@ -2885,21 +2931,22 @@
               </div>
             </div>
             <p id="debugLogBrowserStatus" class="debug-log-browser-status" role="status"></p>
+            <section class="debug-log-browser-controls-card" data-i18n-aria-label="debugLogs.title" aria-label="Debug logs">
             <div class="debug-log-browser-filters" id="debugLogBrowserFilters">
               <div class="debug-log-browser-field">
-                <label for="debugLogBrowserUserFilter" class="debug-log-browser-field-label" data-i18n="debugLogs.filterUser">Usuario</label>
+                <label for="debugLogBrowserUserFilter" class="debug-log-browser-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path></svg><span data-i18n="debugLogs.filterUser">Usuario</span></label>
                 <select id="debugLogBrowserUserFilter" class="debug-log-browser-input debug-log-browser-select">
                   <option value="" data-i18n="debugLogs.userAll">Todos los usuarios</option>
                 </select>
               </div>
               <div class="debug-log-browser-field">
-                <label for="debugLogBrowserOperationFilter" class="debug-log-browser-field-label" data-i18n="debugLogs.filterOperation">Operación</label>
+                <label for="debugLogBrowserOperationFilter" class="debug-log-browser-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-activity"></use></svg><span data-i18n="debugLogs.filterOperation">Operación</span></label>
                 <select id="debugLogBrowserOperationFilter" class="debug-log-browser-input debug-log-browser-select">
                   <option value="" data-i18n="debugLogs.operationAll">Todas las operaciones</option>
                 </select>
               </div>
               <div class="debug-log-browser-field">
-                <label for="debugLogBrowserStatusFilter" class="debug-log-browser-field-label" data-i18n="debugLogs.filterStatus">Estado</label>
+                <label for="debugLogBrowserStatusFilter" class="debug-log-browser-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-circle-check"></use></svg><span data-i18n="debugLogs.filterStatus">Estado</span></label>
                 <select id="debugLogBrowserStatusFilter" class="debug-log-browser-input debug-log-browser-select">
                   <option value="" data-i18n="debugLogs.statusAll">Todos los estados</option>
                   <option value="success" data-i18n="debugLogs.statusSuccess">Correcto</option>
@@ -2907,18 +2954,21 @@
                 </select>
               </div>
               <div class="debug-log-browser-field">
-                <label for="debugLogBrowserTextFilter" class="debug-log-browser-field-label" data-i18n="debugLogs.filterText">Texto</label>
+                <label for="debugLogBrowserTextFilter" class="debug-log-browser-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span data-i18n="debugLogs.filterText">Texto</span></label>
                 <input id="debugLogBrowserTextFilter" type="text" class="debug-log-browser-input" data-i18n-placeholder="debugLogs.textFilterPh" />
               </div>
               <div class="debug-log-browser-field">
-                <label for="debugLogBrowserSince" class="debug-log-browser-field-label" data-i18n="debugLogs.filterSince">Desde</label>
+                <label for="debugLogBrowserSince" class="debug-log-browser-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M4 11h16"></path></svg><span data-i18n="debugLogs.filterSince">Desde</span></label>
                 <input id="debugLogBrowserSince" type="datetime-local" class="debug-log-browser-input" />
               </div>
               <div class="debug-log-browser-field">
-                <label for="debugLogBrowserUntil" class="debug-log-browser-field-label" data-i18n="debugLogs.filterUntil">Hasta</label>
+                <label for="debugLogBrowserUntil" class="debug-log-browser-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M4 11h16"></path></svg><span data-i18n="debugLogs.filterUntil">Hasta</span></label>
                 <input id="debugLogBrowserUntil" type="datetime-local" class="debug-log-browser-input" />
               </div>
             </div>
+            </section>
+            <section class="debug-log-browser-results-card">
+            <div class="debug-log-browser-results-toolbar">
             <div class="debug-log-browser-bulk-actions">
               <label class="debug-log-browser-select-all">
                 <input type="checkbox" id="debugLogBrowserSelectAllFiltered" />
@@ -2948,6 +2998,7 @@
               <label class="sfoc-page-goto">Page <input id="debugLogBrowserPageInput" type="number" min="1" value="1" inputmode="numeric" /></label>
               <button type="button" id="debugLogBrowserNextPage" class="debug-log-browser-open-btn sfoc-page-icon-btn" aria-label="Next page">›</button>
               <button type="button" id="debugLogBrowserLastPage" class="debug-log-browser-open-btn sfoc-page-icon-btn" aria-label="Last page">»</button>
+            </div>
             </div>
             <div class="debug-log-browser-table-wrap" id="debugLogBrowserTableWrap">
               <table class="debug-log-browser-table">
@@ -2996,6 +3047,7 @@
                 >
               </div>
             </div>
+            </section>
           </div>
           <div id="debugLogLocalAnalyzeModal" class="debug-log-trace-modal hidden" aria-hidden="true">
             <div class="debug-log-trace-modal-backdrop" data-debug-log-local-close="1"></div>
@@ -3306,6 +3358,17 @@
               <div class="vscode-editor-shell">
                 <div id="quickEditDocTabs" class="vscode-tabs" role="tablist" hidden></div>
                 <div id="quickEditEditorMount" class="quick-edit-editor-mount ph-no-capture vscode-editor-mount"></div>
+                <div class="quick-edit-empty" data-search-input="quickEditSearchInput">
+                  <div class="sfoc-state-card sfoc-state-card--neutral">
+                  <span class="sfoc-state-card-icon" aria-hidden="true"><svg class="sfoc-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-code"></use></svg></span>
+                  <h3 class="quick-edit-empty-title" data-i18n="quickEdit.emptyTitle">Open an Apex or Visualforce file</h3>
+                  <p class="quick-edit-empty-hint" data-i18n="quickEdit.emptyHint">Search for it by name to load it, then edit, Validate or Deploy without leaving this screen.</p>
+                  <button type="button" class="quick-edit-empty-action">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                    <span data-i18n="codeEditor.emptySearchAction">Search</span>
+                  </button>
+                  <p class="quick-edit-empty-shortcut"><kbd>/</kbd> <span data-i18n="codeEditor.emptySearchShortcut">Press / at any time to search</span></p></div>
+                </div>
               </div>
               <p id="quickEditStatus" class="quick-edit-status" role="status"></p>
               <p id="quickEditDeployStatus" class="quick-edit-deploy-status" role="status"></p>
@@ -3385,6 +3448,17 @@
               <div class="vscode-editor-shell">
                 <div id="lightningQuickEditBundleTabs" class="vscode-tabs" role="tablist" hidden></div>
                 <div id="lightningQuickEditEditorMount" class="quick-edit-editor-mount ph-no-capture vscode-editor-mount"></div>
+                <div class="quick-edit-empty" data-search-input="lightningQuickEditSearchInput">
+                  <div class="sfoc-state-card sfoc-state-card--neutral">
+                  <span class="sfoc-state-card-icon" aria-hidden="true"><svg class="sfoc-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-code"></use></svg></span>
+                  <h3 class="quick-edit-empty-title" data-i18n="lightningQuickEdit.emptyTitle">Open an LWC or Aura component</h3>
+                  <p class="quick-edit-empty-hint" data-i18n="lightningQuickEdit.emptyHint">Search for it by name to load its bundle, then edit, Validate or Deploy without leaving this screen.</p>
+                  <button type="button" class="quick-edit-empty-action">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                    <span data-i18n="codeEditor.emptySearchAction">Search</span>
+                  </button>
+                  <p class="quick-edit-empty-shortcut"><kbd>/</kbd> <span data-i18n="codeEditor.emptySearchShortcut">Press / at any time to search</span></p></div>
+                </div>
               </div>
               <p id="lightningQuickEditStatus" class="quick-edit-status" role="status"></p>
               <p id="lightningQuickEditDeployStatus" class="quick-edit-deploy-status" role="status"></p>
@@ -3398,9 +3472,10 @@
               <p class="sfoc-panel-subtitle" data-i18n="fieldHistory.subtitle">Consulta quién cambió qué valor en registros con track history</p>
             </div>
             <p id="fieldHistoryStatus" class="field-history-status" role="status"></p>
+            <section class="field-history-card field-history-object-card" data-i18n-aria-label="fieldHistory.filterObject" aria-label="Object">
             <div class="field-history-object-row">
               <div class="field-history-field field-history-object-wrap">
-                <label for="fieldHistoryObjectInput" class="field-history-field-label" data-i18n="fieldHistory.filterObject">Objeto</label>
+                <label for="fieldHistoryObjectInput" class="field-history-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-database"></use></svg><span data-i18n="fieldHistory.filterObject">Objeto</span></label>
                 <input
                   id="fieldHistoryObjectInput"
                   type="text"
@@ -3436,9 +3511,11 @@
                 </p>
               </div>
             </div>
+            </section>
+            <section class="field-history-card field-history-query-card" data-i18n-aria-label="fieldHistory.title" aria-label="Field history">
             <div class="field-history-query-row">
               <div class="field-history-field">
-                <label for="fieldHistoryRecordId" class="field-history-field-label" data-i18n="fieldHistory.filterRecordId">Id de registro</label>
+                <label for="fieldHistoryRecordId" class="field-history-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span data-i18n="fieldHistory.filterRecordId">Id de registro</span></label>
                 <input
                   id="fieldHistoryRecordId"
                   type="text"
@@ -3449,13 +3526,13 @@
                 />
               </div>
               <div class="field-history-field">
-                <label for="fieldHistoryUserFilter" class="field-history-field-label" data-i18n="fieldHistory.filterUser">Usuario</label>
+                <label for="fieldHistoryUserFilter" class="field-history-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path></svg><span data-i18n="fieldHistory.filterUser">Usuario</span></label>
                 <select id="fieldHistoryUserFilter" class="field-history-input field-history-select field-history-control">
                   <option value="" data-i18n="fieldHistory.userAll">Todos los usuarios</option>
                 </select>
               </div>
               <div class="field-history-field">
-                <label for="fieldHistoryTextFilter" class="field-history-field-label" data-i18n="fieldHistory.filterText">Texto</label>
+                <label for="fieldHistoryTextFilter" class="field-history-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span data-i18n="fieldHistory.filterText">Texto</span></label>
                 <input
                   id="fieldHistoryTextFilter"
                   type="text"
@@ -3466,16 +3543,16 @@
               </div>
             </div>
             <div class="field-history-field field-history-fields-row">
-              <label for="fieldHistoryFieldFilter" class="field-history-field-label" data-i18n="fieldHistory.filterFields">Campos (opcional)</label>
+              <label for="fieldHistoryFieldFilter" class="field-history-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-list-tree"></use></svg><span data-i18n="fieldHistory.filterFields">Campos (opcional)</span></label>
               <select id="fieldHistoryFieldFilter" class="field-history-input field-history-multiselect" multiple size="3"></select>
             </div>
             <div class="field-history-dates-row">
               <div class="field-history-field">
-                <label for="fieldHistorySince" class="field-history-field-label" data-i18n="fieldHistory.filterSince">Desde</label>
+                <label for="fieldHistorySince" class="field-history-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M4 11h16"></path></svg><span data-i18n="fieldHistory.filterSince">Desde</span></label>
                 <input id="fieldHistorySince" type="datetime-local" class="field-history-input field-history-control" />
               </div>
               <div class="field-history-field">
-                <label for="fieldHistoryUntil" class="field-history-field-label" data-i18n="fieldHistory.filterUntil">Hasta</label>
+                <label for="fieldHistoryUntil" class="field-history-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M4 11h16"></path></svg><span data-i18n="fieldHistory.filterUntil">Hasta</span></label>
                 <input id="fieldHistoryUntil" type="datetime-local" class="field-history-input field-history-control" />
               </div>
               <div class="field-history-field field-history-dates-action">
@@ -3485,9 +3562,7 @@
                 </button>
               </div>
             </div>
-            <p class="field-history-hint" data-i18n="fieldHistory.retentionHint">
-              Salesforce conserva el field history un tiempo limitado (habitualmente hasta 18 meses).
-            </p>
+            </section>
             <div class="field-history-results">
             <div class="field-history-pagination field-history-pagination-top">
               <button type="button" id="fieldHistoryFirstPage" class="field-history-open-btn sfoc-page-icon-btn" aria-label="First page">«</button>
@@ -3510,6 +3585,7 @@
                 </thead>
                 <tbody id="fieldHistoryTbody"></tbody>
               </table>
+              <div class="field-history-loading" role="status" aria-live="polite"><span class="field-history-loading-spinner" aria-hidden="true"></span><span data-i18n="fieldHistory.loading">Cargando…</span></div>
               <p id="fieldHistoryEmpty" class="field-history-empty hidden" data-i18n="fieldHistory.empty">
                 No hay entradas de field history con los filtros actuales.
               </p>
@@ -3535,27 +3611,28 @@
               <p class="sfoc-panel-subtitle" data-i18n="setupAudit.subtitle">Audita cambios de Setup con filtros por usuario y fecha</p>
             </div>
             <p id="setupAuditStatus" class="setup-audit-status" role="status"></p>
+            <section class="setup-audit-controls-card" data-i18n-aria-label="setupAudit.title" aria-label="Setup audit trail">
             <div class="setup-audit-filters setup-audit-filters-row-1">
               <div class="setup-audit-field">
-                <label for="setupAuditUserFilter" class="setup-audit-field-label" data-i18n="setupAudit.filterUser">Usuario</label>
+                <label for="setupAuditUserFilter" class="setup-audit-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path></svg><span data-i18n="setupAudit.filterUser">Usuario</span></label>
                 <select id="setupAuditUserFilter" class="setup-audit-input setup-audit-select">
                   <option value="" data-i18n="setupAudit.userAll">Todos los usuarios</option>
                 </select>
               </div>
               <div class="setup-audit-field">
-                <label for="setupAuditSectionFilter" class="setup-audit-field-label" data-i18n="setupAudit.filterSection">Sección</label>
+                <label for="setupAuditSectionFilter" class="setup-audit-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-list-tree"></use></svg><span data-i18n="setupAudit.filterSection">Sección</span></label>
                 <select id="setupAuditSectionFilter" class="setup-audit-input setup-audit-select">
                   <option value="" data-i18n="setupAudit.sectionAll">Todas las secciones</option>
                 </select>
               </div>
               <div class="setup-audit-field">
-                <label for="setupAuditActionFilter" class="setup-audit-field-label" data-i18n="setupAudit.filterAction">Acción</label>
+                <label for="setupAuditActionFilter" class="setup-audit-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-activity"></use></svg><span data-i18n="setupAudit.filterAction">Acción</span></label>
                 <select id="setupAuditActionFilter" class="setup-audit-input setup-audit-select" disabled>
                   <option value="" data-i18n="setupAudit.actionSelectSectionFirst">Selecciona sección primero</option>
                 </select>
               </div>
               <div class="setup-audit-field">
-                <label for="setupAuditTextFilter" class="setup-audit-field-label" data-i18n="setupAudit.filterText">Texto</label>
+                <label for="setupAuditTextFilter" class="setup-audit-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><span data-i18n="setupAudit.filterText">Texto</span></label>
                 <input
                   id="setupAuditTextFilter"
                   type="text"
@@ -3567,14 +3644,17 @@
             </div>
             <div class="setup-audit-filters setup-audit-filters-row-2">
               <div class="setup-audit-field">
-                <label for="setupAuditSince" class="setup-audit-field-label" data-i18n="setupAudit.filterSince">Desde</label>
+                <label for="setupAuditSince" class="setup-audit-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M4 11h16"></path></svg><span data-i18n="setupAudit.filterSince">Desde</span></label>
                 <input id="setupAuditSince" type="datetime-local" class="setup-audit-input" />
               </div>
               <div class="setup-audit-field">
-                <label for="setupAuditUntil" class="setup-audit-field-label" data-i18n="setupAudit.filterUntil">Hasta</label>
+                <label for="setupAuditUntil" class="setup-audit-field-label"><svg class="sfoc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M4 11h16"></path></svg><span data-i18n="setupAudit.filterUntil">Hasta</span></label>
                 <input id="setupAuditUntil" type="datetime-local" class="setup-audit-input" />
               </div>
             </div>
+            </section>
+            <section class="setup-audit-results-card">
+            <div class="setup-audit-results-toolbar">
             <div class="setup-audit-pagination setup-audit-pagination-top">
               <button type="button" id="setupAuditFirstPage" class="setup-audit-open-btn sfoc-page-icon-btn" aria-label="First page">«</button>
               <button type="button" id="setupAuditPrevPage" class="setup-audit-open-btn sfoc-page-icon-btn" aria-label="Previous page">‹</button>
@@ -3582,6 +3662,7 @@
               <label class="sfoc-page-goto">Page <input id="setupAuditPageInput" type="number" min="1" value="1" inputmode="numeric" /></label>
               <button type="button" id="setupAuditNextPage" class="setup-audit-open-btn sfoc-page-icon-btn" aria-label="Next page">›</button>
               <button type="button" id="setupAuditLastPage" class="setup-audit-open-btn sfoc-page-icon-btn" aria-label="Last page">»</button>
+            </div>
             </div>
             <div class="setup-audit-table-wrap">
               <table class="setup-audit-table">
@@ -3596,6 +3677,7 @@
                 </thead>
                 <tbody id="setupAuditTbody"></tbody>
               </table>
+              <div class="setup-audit-loading" role="status" aria-live="polite"><span class="setup-audit-loading-spinner" aria-hidden="true"></span><span data-i18n="setupAudit.loading">Cargando…</span></div>
               <p id="setupAuditEmpty" class="setup-audit-empty" data-i18n="setupAudit.empty">
                 No hay cambios de Setup Audit Trail con los filtros actuales.
               </p>
@@ -3611,6 +3693,7 @@
                 </select>
               </div>
             </div>
+            </section>
           </div>
         </div>
         <div id="featureControlsToolModal" class="feature-controls-tool-modal hidden" aria-hidden="true">

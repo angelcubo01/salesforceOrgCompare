@@ -5,7 +5,8 @@ import { runPanelRead } from './panelRead.js';
  */
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
-import { showToast, showToastWithSpinner, dismissSpinnerToast } from './toast.js';
+import { showToast } from './toast.js';
+import { showStateCard, unauthorizedOptions } from './stateCard.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import { readZipAllTextFiles, normalizeRetrieveZipPath } from '../lib/zipBinary.js';
 import { t } from '../../shared/i18n.js';
@@ -684,11 +685,10 @@ export async function loadCustomObjectPicklist() {
     });
     if (!res.ok) {
       void handleToolResponseFailure(res, { artifact_type: 'FieldDependency', phase: 'list_custom_objects' });
-      if (res.reason === 'NO_SID') {
-        showToast(t('toast.noSessionLeft'), 'warn');
-      } else {
-        showToast(res.error || t('toast.listCustomObjectFailed'), 'error');
-      }
+      // the message lives in the results card (padlock for a missing session), not in a corner toast
+      showFieldDepMessage(res.reason === 'NO_SID'
+        ? unauthorizedOptions(t('toast.noSessionLeft'))
+        : { kind: 'error', text: res.error || t('toast.listCustomObjectFailed') });
       if (select) {
         select.innerHTML = `<option value="">${t('genPkg.error')}</option>`;
         select.disabled = true;
@@ -708,12 +708,14 @@ export async function loadCustomObjectPicklist() {
     if (select) select.disabled = false;
     applyPicklistFilter();
 
+    // the org answered: any earlier "not authorised" card goes away
+    showStateCard(document.getElementById('fieldDepTableScreen'), null);
     if (customObjectRecords.length === 0) {
-      showToast(t('toast.emptyCustomObjectList'), 'warn');
+      showFieldDepMessage({ kind: 'empty', text: t('toast.emptyCustomObjectList') });
     }
   } catch (e) {
     void handleToolError(e, { artifact_type: 'FieldDependency', phase: 'load_objects' });
-    showToast(String(e?.message || e), 'error');
+    showFieldDepMessage({ kind: 'error', text: String(e?.message || e) });
     if (select) {
       select.innerHTML = `<option value="">${t('genPkg.error')}</option>`;
       select.disabled = true;
@@ -722,6 +724,25 @@ export async function loadCustomObjectPicklist() {
 
   updateRetrieveEnabled();
   updateOrgHint();
+}
+
+/**
+ * Marks the results screen as retrieving so a card with a spinner shows inside it, instead of a spinner toast.
+ * Always cleared by the caller's `finally`, so an early return or a failure cannot leave it stuck.
+ */
+function setFieldDepRetrieving(on) {
+  const screen = document.getElementById('fieldDepTableScreen');
+  if (!screen) return;
+  // a new attempt (or a change of org) always starts without the previous message card
+  if (on) showStateCard(screen, null);
+  if (on) screen.dataset.loading = 'true';
+  else delete screen.dataset.loading;
+}
+
+/** Paints a message card on the results surface (the same one the loading card uses). */
+function showFieldDepMessage(options) {
+  const host = document.getElementById('fieldDepTableScreen');
+  if (host) showStateCard(host, options);
 }
 
 async function runRetrieveBoth() {
@@ -743,7 +764,8 @@ async function runRetrieveBoth() {
 
   clearFieldDepCache();
   showFieldDepTableView();
-  showToastWithSpinner(t('toast.retrieveAndAnalysis'));
+  // The progress now lives inside the results area (a card over the dotted surface), not in a toast.
+  setFieldDepRetrieving(true);
 
   try {
     const [leftRes, rightRes] = await Promise.all([
@@ -751,24 +773,20 @@ async function runRetrieveBoth() {
       bg({ type: 'metadata:retrievePackageXml', orgId: state.rightOrgId, packageXml: pkg })
     ]);
 
-    dismissSpinnerToast();
+    setFieldDepRetrieving(false);
 
-    if (!leftRes.ok) {
-      showToast(`${t('fieldDep.leftOrg')}: ${leftRes.error || leftRes.reason || 'retrieve failed'}`, 'error');
+    // A failed retrieve is ONE card on the results surface: "org not authorised" when the session is missing (naming
+    // which org), otherwise a plain error. Never a raw reason in a table row, and never a corner toast.
+    const failSide = !leftRes.ok ? { res: leftRes, org: leftOrg, label: t('fieldDep.leftOrg') } : !rightRes.ok ? { res: rightRes, org: rightOrg, label: t('fieldDep.rightOrg') } : null;
+    if (failSide) {
       setResultsVisible(true);
       showFieldDepTableView();
-      renderFieldDepTable({
-        errorMessage: t('toast.leftRetrieveFailed', { error: leftRes.error || leftRes.reason || '' })
-      });
-      return;
-    }
-    if (!rightRes.ok) {
-      showToast(`${t('fieldDep.rightOrg')}: ${rightRes.error || rightRes.reason || 'retrieve failed'}`, 'error');
-      setResultsVisible(true);
-      showFieldDepTableView();
-      renderFieldDepTable({
-        errorMessage: t('toast.rightRetrieveFailed', { error: rightRes.error || rightRes.reason || '' })
-      });
+      const noSession = failSide.res.reason === 'NO_SID' || /session|sesi[oó]n/i.test(String(failSide.res.error || ''));
+      const orgName = savedOrgEnvLabel(failSide.org);
+      const text = noSession
+        ? `${failSide.label} · ${orgName}: ${t('toast.noSession')}`
+        : `${failSide.label} · ${orgName}: ${failSide.res.error || t('toast.retrieveFailed', { side: failSide.label })}`;
+      showFieldDepMessage(noSession ? unauthorizedOptions(text) : { kind: 'error', text });
       return;
     }
 
@@ -807,8 +825,10 @@ async function runRetrieveBoth() {
     showToast(t('toast.dependenciesUpdated'), 'info');
   } catch (e) {
     void handleToolError(e, { artifact_type: 'FieldDependency', phase: 'retrieve_compare' });
-    dismissSpinnerToast();
     showToast(String(e?.message || e), 'error');
+  } finally {
+    // Safety net: whatever path ended the run (early return, thrown error), never leave the card stuck.
+    setFieldDepRetrieving(false);
   }
 }
 
@@ -841,6 +861,9 @@ function wireIfNeeded() {
  * y recarga la picklist desde la org izquierda. Llamar al cambiar org izquierda o derecha.
  */
 export function resetFieldDependencyToInitial() {
+  // changing org (or re-authorising it) must not leave the previous "not authorised" card on screen
+  const screen = document.getElementById('fieldDepTableScreen');
+  if (screen?.querySelector(':scope > .sfoc-state-card:not(.is-loading)')) showStateCard(screen, null);
   wireIfNeeded();
   updateOrgHint();
   loadCustomObjectPicklist();

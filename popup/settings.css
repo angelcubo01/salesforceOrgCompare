@@ -1828,3 +1828,543 @@ html[data-ui-theme='light'] .sfoc-modal-body {
     width: 100%;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+ * Ajustes · rediseño por grupos con iconos.
+ * Usa los tokens del sistema de diseño (cambian solos con data-ui-theme), así
+ * que las mismas reglas valen en claro y oscuro. El prefijo de documento gana
+ * a la hoja global, que se carga después.
+ * ════════════════════════════════════════════════════════════════════════ */
+html[data-sfoc-document='settings'] {
+  --settings-gap: 14px;
+  --settings-icon-bg: color-mix(in srgb, var(--sfoc-accent) 14%, transparent);
+  --settings-icon-fg: color-mix(in srgb, var(--sfoc-accent) 60%, var(--sfoc-text));
+}
+
+html[data-sfoc-document='settings'] body {
+  background: var(--sfoc-bg-app);
+  color: var(--sfoc-text);
+}
+
+html[data-sfoc-document='settings'] .settings-shell {
+  max-width: 760px;
+  padding: 28px 24px 56px;
+}
+
+/* Cabecera */
+html[data-sfoc-document='settings'] .settings-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--sfoc-border);
+}
+html[data-sfoc-document='settings'] .settings-brand-logo { width: 64px; height: auto; flex: 0 0 auto; }
+html[data-sfoc-document='settings'] .settings-title { margin: 0 0 4px; color: var(--sfoc-text); }
+html[data-sfoc-document='settings'] .settings-lead { color: var(--sfoc-text-muted); }
+
+/* Iconos compartidos */
+html[data-sfoc-document='settings'] .settings-icon { flex: 0 0 auto; }
+
+/* Pestañas con icono */
+html[data-sfoc-document='settings'] .settings-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-color: var(--sfoc-border);
+  background: color-mix(in srgb, var(--sfoc-bg-panel) 92%, transparent);
+  backdrop-filter: blur(10px);
+}
+html[data-sfoc-document='settings'] .settings-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--sfoc-text-muted);
+  transition: background var(--sfoc-transition), color var(--sfoc-transition);
+}
+html[data-sfoc-document='settings'] .settings-tab:hover { color: var(--sfoc-text); background: var(--sfoc-color-hover); }
+html[data-sfoc-document='settings'] .settings-tab.is-active {
+  color: #fff;
+  background: var(--sfoc-accent);
+}
+html[data-sfoc-document='settings'] .settings-tab[hidden] { display: none; }
+
+/* Las secciones siguen la superficie única del sistema de diseño (sfoc-design-system.css):
+ * un panel con separadores, no una tarjeta flotante por grupo. */
+
+/* Título de tarjeta: icono en pastilla + texto normal (no mayúsculas) */
+html[data-sfoc-document='settings'] .settings-card-title,
+html[data-sfoc-document='settings'] .settings-advanced-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  color: var(--sfoc-text);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  text-transform: none;
+}
+html[data-sfoc-document='settings'] .settings-card-title > .settings-icon,
+html[data-sfoc-document='settings'] .settings-advanced-summary > .settings-icon {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 9px;
+  color: var(--settings-icon-fg);
+  background: var(--settings-icon-bg);
+}
+
+/* Campos en rejilla de dos columnas */
+html[data-sfoc-document='settings'] .settings-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+}
+html[data-sfoc-document='settings'] .settings-field { min-width: 0; }
+html[data-sfoc-document='settings'] .settings-field--span { grid-column: 1 / -1; }
+html[data-sfoc-document='settings'] .settings-field .settings-select,
+html[data-sfoc-document='settings'] .settings-field .settings-number,
+html[data-sfoc-document='settings'] .settings-field .settings-text { max-width: 100%; width: 100%; }
+html[data-sfoc-document='settings'] .settings-label { color: var(--sfoc-text); font-size: 0.86rem; }
+html[data-sfoc-document='settings'] .settings-hint { margin: 6px 0 16px; color: var(--sfoc-text-muted); font-size: 0.78rem; line-height: 1.45; }
+html[data-sfoc-document='settings'] .settings-hint--nomargin { margin: 0 0 14px; }
+
+/* Controles con tokens */
+html[data-sfoc-document='settings'] .settings-select,
+html[data-sfoc-document='settings'] .settings-number,
+html[data-sfoc-document='settings'] .settings-text {
+  min-height: 38px;
+  color: var(--sfoc-text);
+  background: var(--sfoc-bg-app);
+  border: 1px solid var(--sfoc-border-strong);
+  border-radius: 9px;
+  transition: border-color var(--sfoc-transition), box-shadow var(--sfoc-transition);
+}
+html[data-sfoc-document='settings'] .settings-select:hover,
+html[data-sfoc-document='settings'] .settings-number:hover,
+html[data-sfoc-document='settings'] .settings-text:hover { border-color: var(--sfoc-color-focus); }
+html[data-sfoc-document='settings'] .settings-select:focus-visible,
+html[data-sfoc-document='settings'] .settings-number:focus,
+html[data-sfoc-document='settings'] .settings-text:focus {
+  border-color: var(--sfoc-color-focus);
+  box-shadow: var(--sfoc-focus-ring);
+  outline: none;
+}
+
+/* Pie de tarjeta: estado a la izquierda, acciones a la derecha */
+html[data-sfoc-document='settings'] .settings-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sfoc-border);
+}
+html[data-sfoc-document='settings'] .settings-card-footer .settings-status { flex: 1 1 auto; margin: 0; min-height: 0; }
+
+/* Botones con icono */
+html[data-sfoc-document='settings'] .settings-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  color: var(--sfoc-text);
+  background: var(--sfoc-surface-2);
+  border: 1px solid var(--sfoc-border-strong);
+  border-radius: 9px;
+  box-shadow: none;
+}
+html[data-sfoc-document='settings'] .settings-secondary:hover:not(:disabled) {
+  background: var(--sfoc-color-hover);
+  border-color: var(--sfoc-color-focus);
+  transform: none;
+}
+html[data-sfoc-document='settings'] .settings-primary-action {
+  color: #fff;
+  background: var(--sfoc-accent);
+  border-color: var(--sfoc-accent);
+}
+html[data-sfoc-document='settings'] .settings-primary-action:hover:not(:disabled) {
+  color: #fff;
+  background: var(--sfoc-accent-strong);
+  border-color: var(--sfoc-accent-strong);
+}
+html[data-sfoc-document='settings'] .settings-danger-action {
+  color: var(--sfoc-danger);
+  border-color: color-mix(in srgb, var(--sfoc-danger) 45%, var(--sfoc-border));
+  background: transparent;
+}
+html[data-sfoc-document='settings'] .settings-danger-action:hover:not(:disabled) {
+  color: var(--sfoc-danger);
+  border-color: var(--sfoc-danger);
+  background: color-mix(in srgb, var(--sfoc-danger) 10%, transparent);
+}
+
+/* Interruptores: el checkbox nativo con aspecto de switch (sigue siendo un checkbox). */
+html[data-sfoc-document='settings'] .settings-toggle-list { display: grid; gap: 8px; }
+html[data-sfoc-document='settings'] .settings-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--sfoc-border);
+  border-radius: 11px;
+  background: var(--sfoc-surface-2);
+  transition: border-color var(--sfoc-transition), background var(--sfoc-transition);
+}
+html[data-sfoc-document='settings'] .settings-toggle-row:hover { border-color: var(--sfoc-border-strong); }
+html[data-sfoc-document='settings'] .settings-toggle-row--master { margin: 6px 0 16px; }
+html[data-sfoc-document='settings'] .settings-toggle-copy { display: grid; gap: 3px; min-width: 0; }
+html[data-sfoc-document='settings'] .settings-toggle-title { color: var(--sfoc-text); font-size: 0.9rem; font-weight: 650; }
+html[data-sfoc-document='settings'] .settings-toggle-hint { margin: 0; }
+
+html[data-sfoc-document='settings'] input.settings-switch {
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 22px;
+  margin: 1px 0 0;
+  border: 1px solid var(--sfoc-border-strong);
+  border-radius: 999px;
+  background: var(--sfoc-bg-app);
+  cursor: pointer;
+  transition: background var(--sfoc-transition), border-color var(--sfoc-transition);
+}
+html[data-sfoc-document='settings'] input.settings-switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sfoc-text-muted);
+  transition: transform 160ms ease, background var(--sfoc-transition);
+}
+html[data-sfoc-document='settings'] input.settings-switch:checked {
+  border-color: var(--sfoc-accent);
+  background: var(--sfoc-accent);
+}
+html[data-sfoc-document='settings'] input.settings-switch:checked::before { transform: translateX(16px); background: #fff; }
+html[data-sfoc-document='settings'] input.settings-switch:indeterminate { border-color: var(--sfoc-accent); }
+html[data-sfoc-document='settings'] input.settings-switch:indeterminate::before { transform: translateX(8px); background: var(--sfoc-accent); }
+html[data-sfoc-document='settings'] input.settings-switch:focus-visible { outline: none; box-shadow: var(--sfoc-focus-ring); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-sfoc-document='settings'] input.settings-switch::before { transition: none; }
+}
+
+/* Avanzado (details) como tarjeta plegable */
+html[data-sfoc-document='settings'] .settings-advanced-summary {
+  margin: 0;
+  padding: 16px 22px;
+  cursor: pointer;
+  border-radius: 14px;
+}
+html[data-sfoc-document='settings'] .settings-advanced-summary::before { display: none; }
+html[data-sfoc-document='settings'] .settings-advanced-summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-right: 2px solid var(--sfoc-text-muted);
+  border-bottom: 2px solid var(--sfoc-text-muted);
+  transform: rotate(-45deg);
+  transition: transform 160ms ease;
+}
+html[data-sfoc-document='settings'] .settings-advanced[open] > .settings-advanced-summary::after { transform: rotate(45deg); }
+html[data-sfoc-document='settings'] .settings-advanced-summary:hover { background: var(--sfoc-color-hover); }
+html[data-sfoc-document='settings'] .settings-advanced-inner { padding: 16px 22px 18px; border-top: 1px solid var(--sfoc-border); }
+html[data-sfoc-document='settings'] .settings-advanced-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+}
+html[data-sfoc-document='settings'] .settings-adv-section-title {
+  grid-column: 1 / -1;
+  margin: 14px 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--sfoc-border);
+  color: var(--sfoc-text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+html[data-sfoc-document='settings'] .settings-adv-field { min-width: 0; margin-bottom: 12px; }
+html[data-sfoc-document='settings'] .settings-adv-field .settings-number,
+html[data-sfoc-document='settings'] .settings-adv-field .settings-text { max-width: 100%; width: 100%; }
+
+/* Acerca de: lista de pares clave/valor y enlaces con icono */
+html[data-sfoc-document='settings'] .settings-about-list { display: grid; gap: 8px; margin: 0 0 4px; }
+html[data-sfoc-document='settings'] .settings-about-row {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--sfoc-surface-2);
+}
+html[data-sfoc-document='settings'] .settings-about-row dt { color: var(--sfoc-text-muted); font-size: 0.84rem; }
+html[data-sfoc-document='settings'] .settings-about-row dd { margin: 0; min-width: 0; }
+html[data-sfoc-document='settings'] .settings-version-value { margin: 0; color: var(--sfoc-text); }
+html[data-sfoc-document='settings'] .settings-install-id-cell { display: flex; align-items: center; gap: 10px; }
+html[data-sfoc-document='settings'] .settings-install-id-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; }
+html[data-sfoc-document='settings'] .settings-copy-id { margin: 0; min-height: 30px; padding: 4px 10px; }
+html[data-sfoc-document='settings'] .settings-links { gap: 8px; margin-top: 10px; }
+html[data-sfoc-document='settings'] .settings-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--sfoc-border);
+  border-radius: 999px;
+  color: var(--settings-icon-fg);
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+html[data-sfoc-document='settings'] .settings-link:hover { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); text-decoration: none; }
+html[data-sfoc-document='settings'] .settings-links-sep { display: none; }
+
+/* Logi */
+html[data-sfoc-document='settings'] .settings-card--logi { display: grid; gap: 12px; }
+html[data-sfoc-document='settings'] .settings-card--logi[hidden] { display: none; }
+html[data-sfoc-document='settings'] .settings-logi-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--sfoc-accent) 35%, var(--sfoc-border));
+  border-radius: 12px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sfoc-accent) 16%, var(--sfoc-bg-panel)) 0%, var(--sfoc-bg-panel) 70%);
+}
+html[data-sfoc-document='settings'] .settings-logi-hero-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: #fff;
+  background: var(--sfoc-accent);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--sfoc-accent) 40%, transparent);
+}
+html[data-sfoc-document='settings'] .settings-logi-hero-copy { min-width: 0; }
+html[data-sfoc-document='settings'] .settings-card-title--hero { margin: 2px 0 6px; font-size: 1.05rem; }
+html[data-sfoc-document='settings'] .settings-logi-hero .settings-hint--nomargin { margin: 0; }
+
+html[data-sfoc-document='settings'] .settings-subcard,
+html[data-sfoc-document='settings'] .settings-logi-usage {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--sfoc-border);
+  border-radius: 12px;
+  background: var(--sfoc-surface-2);
+}
+html[data-sfoc-document='settings'] .settings-subcard[hidden] { display: none; }
+html[data-sfoc-document='settings'] .settings-subcard--danger { border-color: color-mix(in srgb, var(--sfoc-danger) 30%, var(--sfoc-border)); }
+html[data-sfoc-document='settings'] .settings-subcard-title,
+html[data-sfoc-document='settings'] .settings-logi-usage-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--sfoc-text);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+html[data-sfoc-document='settings'] .settings-subcard-title > .settings-icon { color: var(--settings-icon-fg); }
+html[data-sfoc-document='settings'] .settings-subcard--danger .settings-subcard-title > .settings-icon { color: var(--sfoc-danger); }
+html[data-sfoc-document='settings'] .settings-subcard-title label { cursor: default; }
+html[data-sfoc-document='settings'] .settings-logi-language-row .settings-select { max-width: none; }
+html[data-sfoc-document='settings'] .settings-logi-usage-track { background: var(--sfoc-bg-app); }
+html[data-sfoc-document='settings'] .settings-logi-usage-fill { background: var(--sfoc-accent); }
+html[data-sfoc-document='settings'] .settings-logi-usage-meta { color: var(--sfoc-text); }
+
+html[data-sfoc-document='settings'] .settings-logi-modes { margin: 4px 0 0; }
+html[data-sfoc-document='settings'] .settings-logi-mode {
+  border-color: var(--sfoc-border);
+  background: var(--sfoc-bg-panel);
+}
+html[data-sfoc-document='settings'] .settings-logi-mode:hover { border-color: var(--sfoc-border-strong); }
+html[data-sfoc-document='settings'] .settings-logi-mode[data-expanded='true'] {
+  border-color: var(--sfoc-accent);
+  background: color-mix(in srgb, var(--sfoc-accent) 7%, var(--sfoc-bg-panel));
+}
+html[data-sfoc-document='settings'] .settings-logi-mode[data-active='true'] { border-color: color-mix(in srgb, var(--sfoc-success) 55%, var(--sfoc-border)); }
+html[data-sfoc-document='settings'] .settings-logi-mode-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sfoc-text);
+}
+html[data-sfoc-document='settings'] .settings-logi-mode-title > .settings-icon {
+  box-sizing: content-box;
+  padding: 4px;
+  border-radius: 7px;
+  color: var(--settings-icon-fg);
+  background: var(--settings-icon-bg);
+}
+html[data-sfoc-document='settings'] .settings-logi-mode-desc { color: var(--sfoc-text-muted); padding-left: 32px; }
+html[data-sfoc-document='settings'] .settings-logi-mode-card input[type='radio'] { accent-color: var(--sfoc-accent); }
+
+/* Salesforce UI Integration: cada integración es una fila-tarjeta */
+html[data-sfoc-document='settings'] .settings-sf-inject-integrations {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+html[data-sfoc-document='settings'] .settings-subheading { margin: 0 0 4px; color: var(--sfoc-text); font-size: 0.92rem; font-weight: 700; }
+html[data-sfoc-document='settings'] #settingsSfInjectIntegrations { display: grid; gap: 8px; }
+html[data-sfoc-document='settings'] .settings-sf-inject-integration-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--sfoc-border);
+  border-radius: 11px;
+  background: var(--sfoc-surface-2);
+  transition: border-color var(--sfoc-transition);
+}
+html[data-sfoc-document='settings'] .settings-sf-inject-integration-row:hover { border-color: var(--sfoc-border-strong); }
+html[data-sfoc-document='settings'] .settings-sf-inject-integration-row:has(input:checked) {
+  border-color: color-mix(in srgb, var(--sfoc-accent) 45%, var(--sfoc-border));
+}
+html[data-sfoc-document='settings'] .settings-sf-inject-integration-row .settings-checkbox-row { margin: 0; }
+html[data-sfoc-document='settings'] .settings-sf-inject-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sfoc-text);
+  font-weight: 650;
+}
+html[data-sfoc-document='settings'] .settings-sf-inject-title > .settings-icon { color: var(--settings-icon-fg); }
+html[data-sfoc-document='settings'] .settings-sf-inject-integration-row .settings-hint--nested {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-left: 30px;
+}
+html[data-sfoc-document='settings'] .settings-sf-inject-configure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sfoc-text);
+  background: var(--sfoc-bg-panel);
+  border: 1px solid var(--sfoc-border-strong);
+}
+html[data-sfoc-document='settings'] .settings-sf-inject-configure:hover {
+  color: var(--sfoc-text);
+  background: var(--sfoc-color-hover);
+  border-color: var(--sfoc-color-focus);
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  html[data-sfoc-document='settings'] .settings-field-grid,
+  html[data-sfoc-document='settings'] .settings-advanced-fields { grid-template-columns: 1fr; }
+  html[data-sfoc-document='settings'] .settings-about-row { grid-template-columns: 1fr; gap: 4px; }
+  html[data-sfoc-document='settings'] .settings-tab:not(.is-active) .settings-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+/* "Uso" es una subtarjeta como las demás: la hoja global lo pinta con borde lateral. */
+html[data-sfoc-document='settings'] .settings-subcard.settings-logi-usage {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--sfoc-border);
+  border-radius: 12px;
+  background: var(--sfoc-surface-2);
+}
+
+/* Peligro en Logi: la regla `.settings-secondary` de este bloque tiene más especificidad que la de peligro
+ * del tema claro (#b91c1c), así que se repite aquí con el mismo valor para que no se pierda. */
+html[data-sfoc-document='settings'] .settings-secondary.settings-logi-danger {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.45);
+  background: transparent;
+}
+html[data-sfoc-document='settings'] .settings-secondary.settings-logi-danger:hover:not(:disabled) {
+  color: #fca5a5;
+  border-color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
+}
+html[data-sfoc-document='settings'][data-ui-theme='light'] .settings-secondary.settings-logi-danger {
+  color: #b91c1c;
+  border-color: rgba(185, 28, 28, 0.4);
+}
+html[data-sfoc-document='settings'][data-ui-theme='light'] .settings-secondary.settings-logi-danger:hover:not(:disabled) {
+  background: rgba(185, 28, 28, 0.08);
+}
+
+/* Estado «Solicitud enviada» de Logi en tema claro: --sfoc-success (#2e844a) sobre la tarjeta tintada queda en
+ * 4,49:1, justo bajo el 4,5:1 de WCAG AA. Un verde más oscuro da margen sin cambiar el tono. */
+html[data-sfoc-document='settings'][data-ui-theme='light'] .settings-logi-access-copy .settings-logi-access-status {
+  color: #1f6b3a;
+}
+
+/* Objetos de log personalizados (visor de Apex logs → Network). */
+.settings-custom-logs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.settings-custom-logs-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(14rem, 2fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.settings-custom-logs-remove {
+  min-width: 36px;
+  justify-content: center;
+}
+
+.settings-custom-logs-row input[aria-invalid='true'] {
+  border-color: #f87171;
+}
+
+@media (max-width: 640px) {
+  .settings-custom-logs-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Pulido: filas separadas, acción «Añadir» alineada a la izquierda y pie consistente. */
+html[data-sfoc-document='settings'] .settings-custom-logs-list {
+  margin: 12px 0 8px;
+}
+html[data-sfoc-document='settings'] .settings-custom-logs-row {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--sfoc-border);
+}
+html[data-sfoc-document='settings'] .settings-custom-logs-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+html[data-sfoc-document='settings'] .settings-custom-logs-add {
+  margin-top: 4px;
+}
+html[data-sfoc-document='settings'] .settings-custom-logs-row .settings-field {
+  margin: 0;
+}
+html[data-sfoc-document='settings'] .settings-custom-logs-row .settings-label {
+  margin-bottom: 4px;
+}

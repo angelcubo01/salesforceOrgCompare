@@ -109,6 +109,7 @@ import { setupSetupAuditTrailPanel, refreshSetupAuditTrailPanel } from './ui/set
 import { setupFieldHistoryPanel, refreshFieldHistoryPanel } from './ui/fieldHistoryPanel.js';
 import { setupPermissionDiffPanel, refreshPermissionDiffPanel } from './ui/permissionDiffPanel.js';
 import { setupQuickEditPanel, refreshQuickEditPanel } from './ui/quickEditPanel.js';
+import { setupCodeEditorEmptyState } from './ui/codeEditorEmptyState.js';
 import {
   setupLightningQuickEditPanel,
   refreshLightningQuickEditPanel
@@ -356,6 +357,7 @@ async function init() {
   setupFieldHistoryPanel();
   setupQuickEditPanel();
   setupLightningQuickEditPanel();
+  setupCodeEditorEmptyState();
   setupFieldDependencyPanel();
   setupObjectDescribePanel();
   setupRestExplorerPanel();

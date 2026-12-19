@@ -1,7 +1,7 @@
 import '../shared/installEarlyExceptionCapture.js';
 import { loadMonaco, createSingleEditor } from './editor/monaco.js';
 import { loadLang, t } from '../shared/i18n.js';
-import { loadExtensionSettings, applyUiThemeToDocument } from '../shared/extensionSettings.js';
+import { loadExtensionSettings, applyUiThemeToDocument, getApexLogCustomObjects } from '../shared/extensionSettings.js';
 import { bg } from './core/bridge.js';
 import { apexViewerIdbTake } from './lib/apexViewerIdb.js';
 import { parseApexDebugLog, formatLogSize, formatMs, sliceParsedForExecution } from '../shared/apexLogParser.js';
@@ -22,6 +22,8 @@ import { renderStandaloneViewerState } from '../shared/standaloneViewerState.js'
 import { renderDatabaseView } from './lib/apexLogViewer/databaseView.js';
 import { renderAnalysisView, layoutAnalysisTreeEditor } from './lib/apexLogViewer/analysisView.js';
 import { renderNetworkView } from './lib/apexLogViewer/networkView.js';
+import { mergeCustomLogSources } from './lib/apexLogViewer/customLogsView.js';
+import { extractCustomLogObjectsFromLog } from '../shared/apexLogCustomObjectParser.js';
 import { renderPlatformView } from './lib/apexLogViewer/platformView.js';
 import { mountFindBar } from './lib/apexLogViewer/findBar.js';
 import {
@@ -423,6 +425,71 @@ async function main() {
       /* fallback ID */
     }
     return {};
+  }
+
+  /**
+   * Logs personalizados (Ajustes → Herramientas). Ligados a la org y al log de esta página:
+   * viewerContext no cambia durante la vida del visor.
+   * @type {import('./lib/apexLogViewer/customLogsView.js').CustomLogsState}
+   */
+  let customLogsState = { status: 'idle' };
+  let customLogsRequest = 0;
+  // Los tests Apex revierten sus DML al terminar: sus registros de log ya no existen en la org.
+  const isApexTestLog = /External entry point: public static testMethod/.test(content);
+  /** Registros reconstruidos desde el propio log (APEX_CODE FINEST), por configuración vigente. */
+  let customLogsFromLogCache = null;
+  function getCustomLogsFromLog() {
+    const objects = getApexLogCustomObjects();
+    const key = JSON.stringify(objects);
+    if (customLogsFromLogCache?.key !== key) {
+      customLogsFromLogCache = { key, objects: extractCustomLogObjectsFromLog(content, objects) };
+    }
+    return customLogsFromLogCache.objects;
+  }
+  const customLogsOrgId = viewerContext.orgId;
+  const customLogsLogId = viewerContext.logId;
+  const customLogsRecordBase = /^https:\/\//i.test(viewerContext.instanceUrl)
+    ? viewerContext.instanceUrl.replace(/\/+$/, '')
+    : '';
+
+  async function loadCustomLogs(force = false) {
+    if (!force && customLogsState.status !== 'idle') return;
+    const fromLog = getCustomLogsFromLog();
+    const hasLogRecords = fromLog.some((o) => o.records.length);
+    if (!customLogsOrgId || !customLogsLogId) {
+      // Log local (sin org): lo único disponible es lo que vuelca el propio log.
+      customLogsState = hasLogRecords ? { status: 'ready', objects: fromLog } : { status: 'unavailable' };
+      return;
+    }
+    const requestId = ++customLogsRequest;
+    customLogsState = { status: 'loading' };
+    let next;
+    try {
+      const res = await bg({ type: 'apexViewer:customLogRecords', orgId: customLogsOrgId, logId: customLogsLogId });
+      if (res?.ok) {
+        next = { status: 'ready', objects: mergeCustomLogSources(Array.isArray(res.objects) ? res.objects : [], fromLog) };
+      } else if (hasLogRecords) {
+        next = { status: 'ready', objects: fromLog };
+      } else {
+        next = { status: 'error', error: res?.reason === 'NO_SID' ? t('apexLogViewer.customLogs.noSession') : String(res?.error || '') };
+      }
+    } catch (e) {
+      next = hasLogRecords ? { status: 'ready', objects: fromLog } : { status: 'error', error: String(e?.message || '') };
+    }
+    // Una respuesta tardía de una petición anterior no pisa a la más reciente.
+    if (requestId === customLogsRequest) customLogsState = next;
+  }
+
+  function getCustomLogsOption() {
+    if (!getApexLogCustomObjects().length) return null;
+    return {
+      getState: () => customLogsState,
+      load: loadCustomLogs,
+      isTestRun: isApexTestLog,
+      recordUrl: customLogsRecordBase
+        ? (id) => (/^[a-zA-Z0-9]{15,18}$/.test(id) ? `${customLogsRecordBase}/${id}` : '')
+        : undefined
+    };
   }
 
   if (titleEl) titleEl.textContent = title;
@@ -879,7 +946,9 @@ async function main() {
         );
         break;
       case 'network':
-        renderNetworkView(document.getElementById('apexLogNetworkMount'), parsed, jump, t);
+        renderNetworkView(document.getElementById('apexLogNetworkMount'), parsed, jump, t, {
+          customLogs: getCustomLogsOption()
+        });
         break;
       case 'platform':
         renderPlatformView(document.getElementById('apexLogPlatformMount'), parsed, jump, t);
@@ -908,6 +977,14 @@ async function main() {
       if (tabId === 'analysis') layoutAnalysisTreeEditor();
     });
   }
+
+  window.addEventListener('sfoc:extension-settings-changed', () => {
+    // Objetos/campos configurados pueden haber cambiado: recargar al volver a abrir el segmento.
+    customLogsRequest++;
+    customLogsState = { status: 'idle' };
+    renderedTabs.delete('network');
+    if (getActiveTabId() === 'network') renderTab('network', true);
+  });
 
   mountApexLogTabs(tabsNav, tabLabel, onTabSelect, t);
   setComparisonTabVisible(false);

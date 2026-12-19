@@ -61,7 +61,7 @@ export const logiWave1Es = {
   // ── Limits ───────────────────────────────────────────────────────────────────────────
   'logi.wave1.orgLimits.interpret.label': 'Interpretar límites',
   'logi.wave1.orgLimits.interpret.description': 'Ordena los límites por gravedad según tu umbral de aviso y explica qué vigilar primero.',
-  'logi.wave1.orgLimits.interpret.noContext': 'Pulsa "Actualizar límites" para cargar los datos y vuelve a intentarlo.',
+  'logi.wave1.orgLimits.interpret.noContext': 'Abre Límites del entorno y elige un entorno para cargar los datos; después vuelve a intentarlo.',
 
   // ── Environment status ───────────────────────────────────────────────────────────────
   'logi.wave1.environmentStatus.explainImpact.label': 'Explicar el impacto de incidentes',
@@ -128,7 +128,7 @@ export const logiWave1En = {
   // ── Limits ───────────────────────────────────────────────────────────────────────────
   'logi.wave1.orgLimits.interpret.label': 'Interpret limits',
   'logi.wave1.orgLimits.interpret.description': 'Ranks the limits by severity using your warning threshold and explains what to watch first.',
-  'logi.wave1.orgLimits.interpret.noContext': 'Press "Refresh limits" to load the data and try again.',
+  'logi.wave1.orgLimits.interpret.noContext': 'Open Org Limits and pick an org to load the data, then try again.',
 
   // ── Environment status ───────────────────────────────────────────────────────────────
   'logi.wave1.environmentStatus.explainImpact.label': 'Explain incident impact',

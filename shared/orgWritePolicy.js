@@ -1,8 +1,9 @@
 /**
  * Políticas de escritura por org (deploy, DML, REST mutaciones).
  *
- * Cubierto por assertOrgWriteAllowed: deploy, DML, REST write, anonymous apex e importación masiva.
- * Fuera de alcance (permisos Salesforce del usuario): debug logs, trace flags, deleteAll logs.
+ * Cubierto por assertOrgWriteAllowed: deploy, DML, REST write, anonymous apex,
+ * importación masiva y creación de trazas de depuración desde Workbench.
+ * Fuera de alcance (permisos Salesforce del usuario): gestión de trazas existentes y borrado de logs.
  */
 
 /** Acciones permitidas en producción (no aplicar bloqueo de deploy). */
@@ -10,7 +11,8 @@ export const PRODUCTION_WRITE_ALLOWED_ACTIONS = Object.freeze([
   'anonymous_apex_execute',
   'bulk_import',
   // Data Workbench usa esta acción para actualizaciones individuales.
-  'dml_execute'
+  'dml_execute',
+  'debug_trace_create'
 ]);
 
 /**

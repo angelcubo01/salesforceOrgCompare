@@ -8,9 +8,10 @@ export const helpOnboardingEs = {
   'help.tool.FlowAnalyzer.body3': 'Los hallazgos son comprobaciones estáticas. Logi puede ayudarte a interpretarlos a partir de un resumen de recuentos y tipos. Los valores y el JSON permanecen en el visor.',
   'onboarding.tool.FlowAnalyzer.title': 'Guía de Flow Analyzer',
   'onboarding.tool.FlowAnalyzer.lead': 'Revisa el comportamiento de un flow en el diagrama o en sus metadatos.',
-  'onboarding.tool.FlowAnalyzer.step1': 'Selecciona el entorno de origen. Para comparar con otro entorno, activa Comparar entornos en la cabecera y selecciona el destino.',
-  'onboarding.tool.FlowAnalyzer.step2': 'Busca por etiqueta o nombre API, selecciona el flow y elige las versiones que quieres revisar.',
-  'onboarding.tool.FlowAnalyzer.step3': 'Usa este interruptor para comparar el mismo flow en los dos entornos. Desactívalo para volver a revisar solo el entorno de origen.',
+  'onboarding.tool.FlowAnalyzer.step1': 'Elige el entorno origen. Para comparar con otro, activa Comparar entornos en la cabecera y elige un destino.',
+  'onboarding.tool.FlowAnalyzer.step2': 'Busca un flow por etiqueta o API name y elige las versiones a revisar.',
+  'onboarding.tool.FlowAnalyzer.step3': 'Comparar entornos analiza el mismo flow en ambos entornos. Desactívalo para revisar solo el origen.',
+  'onboarding.tool.FlowAnalyzer.step4': 'Alterna entre el diagrama visual y la vista de metadata. Los hallazgos son comprobaciones estáticas.',
   'help.open': 'Ayuda',
   'help.openTitle': 'Guía de la herramienta actual',
   'help.close': 'Cerrar',
@@ -102,7 +103,7 @@ export const helpOnboardingEs = {
   'help.tool.ApexCoverageCompare.lead':
     'Comprueba si las clases Apex tienen la misma cobertura de tests en dos entornos.',
   'help.tool.ApexCoverageCompare.body1':
-    'Selecciona ambos entornos y pulsa Cargar datos para obtener el porcentaje de cada clase.',
+    'Selecciona ambos entornos y carga la cobertura para obtener el porcentaje de cada clase.',
   'help.tool.ApexCoverageCompare.body2':
     'La tabla muestra el delta entre entornos. Ordena por diferencia para ver lo más desalineado.',
   'help.tool.ApexCoverageCompare.body3':
@@ -134,7 +135,7 @@ export const helpOnboardingEs = {
   'help.tool.PermissionDiff.body1':
     'Elige la pestaña que quieras analizar: perfil/permission set, objeto/campo, custom permission o usuario.',
   'help.tool.PermissionDiff.body2':
-    'Escribe el nombre y pulsa Consultar. Los resultados se obtienen en vivo del entorno.',
+    'Escribe el nombre y elige una sugerencia. Los resultados se obtienen en vivo del entorno.',
   'help.tool.PermissionDiff.body3':
     'Activa Modo comparación para ver qué permisos difieren entre los dos entornos seleccionados.',
 
@@ -182,7 +183,7 @@ export const helpOnboardingEs = {
   'help.tool.OrgLimits.lead':
     'Consulta cuánto has consumido de cada límite operativo del entorno (consultas, almacenamiento, etc.).',
   'help.tool.OrgLimits.body1':
-    'Elige el entorno y pulsa Actualizar límites. Las barras muestran el uso respecto al máximo.',
+    'Elige el entorno y los límites se cargan solos. Las barras muestran el uso respecto al máximo.',
   'help.tool.OrgLimits.body2':
     'Pasa el cursor sobre una barra para ver cifras concretas.',
   'help.tool.OrgLimits.body3':
@@ -242,7 +243,7 @@ export const helpOnboardingEs = {
   'help.tool.ObjectDescribe.lead':
     'Explora el esquema de un objeto Salesforce: campos, tipos, relaciones y permisos de lectura/escritura.',
   'help.tool.ObjectDescribe.body1':
-    'Selecciona el entorno y pulsa Cargar objetos para rellenar el desplegable.',
+    'Selecciona el entorno: los objetos se cargan solos en el desplegable.',
   'help.tool.ObjectDescribe.body2':
     'Elige un objeto y revisa la tabla de campos con API name, tipo y flags updateable/createable.',
   'help.tool.ObjectDescribe.body3':
@@ -330,244 +331,210 @@ export const helpOnboardingEs = {
   'onboarding.common.overviewNote': 'Tour breve de {count} pasos. Puedes salir cuando quieras.',
   'onboarding.common.actionNote': 'No se ejecutará nada durante el tour; vuelve aquí cuando estés listo.',
   'onboarding.common.resultNote': 'Listo: al finalizar puedes continuar desde este punto.',
-  'onboarding.common.keyboardHint':
-    'Teclado: si la herramienta usa una organización Salesforce, Alt+1 la abre. Si usa dos, Alt+1 abre la principal y Alt+2 la segunda. Usa ↑/↓ y Enter para elegir; Escape cierra la lista.',
 
   'onboarding.tool.Comparator.title': 'Comparador de metadatos',
   'onboarding.tool.Comparator.lead':
     'Compara el mismo componente entre dos entornos y ves las diferencias resaltadas.',
-  'onboarding.tool.Comparator.step1':
-    'Arriba elige el entorno de referencia (izquierda) y el que quieres contrastar (derecha).',
-  'onboarding.tool.Comparator.step2':
-    'Busca por nombre en el panel izquierdo y abre un elemento para ver el diff.',
-  'onboarding.tool.Comparator.step3':
-    'También puedes cargar un package.xml local desde la barra superior.',
+  'onboarding.tool.Comparator.step1': 'Elige a la izquierda el entorno de referencia y a la derecha el que quieres comparar.',
+  'onboarding.tool.Comparator.step2': 'Busca un componente por nombre y ábrelo para ver las diferencias resaltadas.',
+  'onboarding.tool.Comparator.step3': 'También puedes cargar un package.xml local desde la barra superior para comparar sus componentes.',
 
   'onboarding.tool.ApexTests.title': 'Hub de tests Apex',
   'onboarding.tool.ApexTests.lead':
     'Ejecuta tests automatizados y revisa resultados sin salir de la aplicación.',
-  'onboarding.tool.ApexTests.step1': 'Selecciona el entorno arriba a la izquierda.',
-  'onboarding.tool.ApexTests.step2':
-    'Pulsa Ejecutar tests para abrir el runner, elegir clases, métodos o suites y lanzar la ejecución.',
-  'onboarding.tool.ApexTests.step3':
-    'Abre resultados, cobertura por línea o exporta el informe cuando termine.',
+  'onboarding.tool.ApexTests.step1': 'Elige el entorno donde se ejecutarán los tests.',
+  'onboarding.tool.ApexTests.step2': 'Abre el selector para elegir clases, métodos o suites y lanzar la ejecución.',
+  'onboarding.tool.ApexTests.step3': 'Cada ejecución aparece aquí con su estado. Abre sus resultados, la cobertura o la exportación desde la fila.',
 
   'onboarding.tool.QuickEdit.title': 'Editor Apex',
   'onboarding.tool.QuickEdit.lead':
     'Busca, edita y publica clases y triggers en el entorno seleccionado.',
-  'onboarding.tool.QuickEdit.step1': 'Escribe en el buscador el nombre de la clase o del trigger.',
-  'onboarding.tool.QuickEdit.step2':
-    'Edita en el panel con resaltado de sintaxis y guarda cambios locales.',
-  'onboarding.tool.QuickEdit.step3': 'Usa Validate o Deploy según tu flujo habitual de publicación.',
+  'onboarding.tool.QuickEdit.step1': 'Busca la clase o el trigger Apex que quieres editar.',
+  'onboarding.tool.QuickEdit.step2': 'Edita el código aquí. Tus cambios se quedan en local hasta que hagas deploy.',
+  'onboarding.tool.QuickEdit.step3': 'Validate comprueba el cambio sin guardarlo en el entorno; Deploy lo publica.',
+  'onboarding.tool.QuickEdit.step4': 'Aquí aparecen los mensajes de compilación y de tests del último Validate o Deploy.',
 
   'onboarding.tool.LightningQuickEdit.title': 'Editor Lightning',
   'onboarding.tool.LightningQuickEdit.lead':
     'Busca componentes LWC y Aura, edítalos y despliégalos en el entorno seleccionado.',
-  'onboarding.tool.LightningQuickEdit.step1': 'Escribe el nombre del bundle en el buscador.',
-  'onboarding.tool.LightningQuickEdit.step2':
-    'Edita HTML, JavaScript o markup en el panel con resaltado de sintaxis.',
-  'onboarding.tool.LightningQuickEdit.step3': 'Validate o Deploy y sigue el estado desde Deploy Status.',
+  'onboarding.tool.LightningQuickEdit.step1': 'Busca el bundle LWC o Aura que quieres editar.',
+  'onboarding.tool.LightningQuickEdit.step2': 'Edita los archivos del bundle aquí. Tus cambios se quedan en local hasta que hagas deploy.',
+  'onboarding.tool.LightningQuickEdit.step3': 'Validate comprueba el cambio sin guardarlo en el entorno; Deploy lo publica.',
+  'onboarding.tool.LightningQuickEdit.step4': 'Aquí aparecen los mensajes de compilación del último Validate o Deploy.',
 
   'onboarding.tool.AnonymousApex.title': 'Anonymous Apex',
   'onboarding.tool.AnonymousApex.lead':
     'Ejecuta fragmentos de Apex puntuales para probar lógica sin crear una clase.',
-  'onboarding.tool.AnonymousApex.step1': 'Selecciona el entorno donde quieres ejecutar.',
-  'onboarding.tool.AnonymousApex.step2': 'Escribe el código, ejecuta y revisa errores o la respuesta.',
-  'onboarding.tool.AnonymousApex.step3':
-    'Guarda scripts frecuentes y ábrelos desde la biblioteca. Abre el log en el visor si lo necesitas.',
+  'onboarding.tool.AnonymousApex.step1': 'Elige el entorno donde se ejecutará el script.',
+  'onboarding.tool.AnonymousApex.step2': 'Ejecutar lanza el script en ese entorno. Comprueba el destino antes de ejecutar.',
+  'onboarding.tool.AnonymousApex.step3': 'Scripts guardados conserva los que reutilizas, para no reescribirlos.',
+  'onboarding.tool.AnonymousApex.step4': 'Escribe tu Apex aquí. El resultado y los errores aparecen debajo del editor.',
 
   'onboarding.tool.QueryExplorer.title': 'Data export',
   'onboarding.tool.QueryExplorer.lead':
     'Consulta registros del entorno, guarda consultas útiles y compara resultados entre entornos.',
-  'onboarding.tool.QueryExplorer.step1':
-    'Elige el entorno. Escribe tu consulta (por ejemplo registros de Account) y pulsa Ejecutar.',
-  'onboarding.tool.QueryExplorer.step2':
-    'Guarda consultas con nombre para reutilizarlas. Exporta resultados a CSV o JSON si lo necesitas.',
-  'onboarding.tool.QueryExplorer.step3':
-    'Pulsa Ejecutar para lanzar la consulta. Activa Modo comparación si quieres contrastarla en los dos entornos.',
+  'onboarding.tool.QueryExplorer.step1': 'Escribe aquí tu SOQL o SOSL, por ejemplo una consulta sobre registros de Account.',
+  'onboarding.tool.QueryExplorer.step2': 'Consultas guardadas te deja reabrir las que usas a menudo.',
+  'onboarding.tool.QueryExplorer.step3': 'Ejecutar lanza la consulta en el entorno elegido. El modo comparación la lanza en los dos entornos.',
+  'onboarding.tool.QueryExplorer.step4': 'Los resultados aparecen aquí. Expórtalos a CSV o JSON, o prepáralos para importar.',
 
   'onboarding.tool.DebugLogBrowser.title': 'Debug Log Browser',
   'onboarding.tool.DebugLogBrowser.lead':
     'Lista, filtra y abre logs de depuración del entorno.',
-  'onboarding.tool.DebugLogBrowser.step1': 'Selecciona el entorno y actualiza la lista de logs.',
-  'onboarding.tool.DebugLogBrowser.step2': 'Filtra por usuario, aplicación o rango de fechas.',
-  'onboarding.tool.DebugLogBrowser.step3':
-    'Abre un log en el visor estructurado para ver consultas, errores y límites sin leer el archivo entero.',
+  'onboarding.tool.DebugLogBrowser.step1': 'Elige el entorno cuyos logs quieres ver.',
+  'onboarding.tool.DebugLogBrowser.step2': 'Filtra por usuario, operación, estado, texto o rango de fechas.',
+  'onboarding.tool.DebugLogBrowser.step3': 'Abre un log en el visor para ver consultas, errores y límites sin leer el archivo entero.',
 
   'onboarding.tool.ApexCoverageCompare.title': 'Comparar cobertura Apex',
   'onboarding.tool.ApexCoverageCompare.lead':
     'Comprueba si las clases tienen la misma cobertura de tests en dos entornos.',
-  'onboarding.tool.ApexCoverageCompare.step1': 'Selecciona ambas organizaciones arriba.',
-  'onboarding.tool.ApexCoverageCompare.step2': 'Pulsa Cargar datos para obtener la cobertura de cada lado.',
-  'onboarding.tool.ApexCoverageCompare.step3':
-    'Revisa el delta y abre el detalle por línea si hace falta profundizar.',
+  'onboarding.tool.ApexCoverageCompare.step1': 'Elige los dos entornos cuya cobertura quieres comparar.',
+  'onboarding.tool.ApexCoverageCompare.step2': 'Cargar cobertura lee la cobertura de tests de cada entorno.',
+  'onboarding.tool.ApexCoverageCompare.step3': 'La tabla muestra cada clase en paralelo con la diferencia. Abre una fila para ver el detalle por línea.',
 
   'onboarding.tool.FieldDependency.title': 'Dependencias de picklist',
   'onboarding.tool.FieldDependency.lead':
     'Compara cómo se relacionan los valores de listas desplegables dependientes entre entornos.',
-  'onboarding.tool.FieldDependency.step1': 'Elige un objeto de la lista en el entorno de referencia.',
-  'onboarding.tool.FieldDependency.step2':
-    'Obtén los metadatos y revisa el diff de dependencias entre entornos.',
-  'onboarding.tool.FieldDependency.step3':
-    'Compara antes de un deploy si las reglas de campos dependientes han cambiado.',
+  'onboarding.tool.FieldDependency.step1': 'Busca el objeto cuyas picklists dependientes quieres revisar.',
+  'onboarding.tool.FieldDependency.step2': 'Obtener dependencias lee los campos controladores y dependientes de ese objeto.',
+  'onboarding.tool.FieldDependency.step3': 'La tabla lista cada dependencia. Con un segundo entorno elegido, se resaltan las diferencias entre ambos.',
 
   'onboarding.tool.DependencyExplorer.title': 'Explorador de dependencias',
   'onboarding.tool.DependencyExplorer.lead':
     'Descubre qué metadatos usa un componente antes de cambiarlo o desplegarlo.',
-  'onboarding.tool.DependencyExplorer.step1': 'Elige el tipo y busca el componente (mín. 2 caracteres).',
-  'onboarding.tool.DependencyExplorer.step2':
-    'Pulsa Analizar. Activa comparación entre entornos si quieres ver diferencias de dependencias.',
-  'onboarding.tool.DependencyExplorer.step3': 'Exporta resumen, CSV o package.xml desde el menú ⋯.',
+  'onboarding.tool.DependencyExplorer.step1': 'Elige el tipo de metadata y busca el componente por nombre (mínimo 2 caracteres).',
+  'onboarding.tool.DependencyExplorer.step2': 'Analizar encuentra lo que usa ese componente y lo que lo usa a él.',
+  'onboarding.tool.DependencyExplorer.step3': 'Abre el menú ⋯ para exportar un resumen, un CSV o un package.xml del resultado.',
+  'onboarding.tool.DependencyExplorer.step4': 'Las dependencias se agrupan aquí por categoría.',
 
   'onboarding.tool.PermissionDiff.title': 'Analizador de permisos',
   'onboarding.tool.PermissionDiff.lead':
     'Consulta qué puede hacer un perfil o permission set, o quién tiene acceso a un objeto.',
-  'onboarding.tool.PermissionDiff.step1':
-    'Elige la pestaña que quieras analizar: perfil/permission set, objeto/campo, custom permission o usuario.',
-  'onboarding.tool.PermissionDiff.step2':
-    'Escribe el nombre y pulsa Consultar para ver los resultados del entorno.',
-  'onboarding.tool.PermissionDiff.step3':
-    'Activa Modo comparación para ver diferencias entre los dos entornos.',
+  'onboarding.tool.PermissionDiff.step1': 'Elige qué analizar: un perfil o permission set, un objeto o campo, un permiso personalizado o un usuario.',
+  'onboarding.tool.PermissionDiff.step2': 'Escribe el nombre a consultar. El resultado muestra lo que permite ese acceso.',
+  'onboarding.tool.PermissionDiff.step3': 'Activa el modo comparación para ver cómo difiere el mismo acceso entre dos entornos.',
+  'onboarding.tool.PermissionDiff.step4': 'Aquí aparecen los permisos en detalle.',
 
   'onboarding.tool.CustomSettingsCompare.title': 'Comparar Custom Settings',
   'onboarding.tool.CustomSettingsCompare.lead':
     'Revisa si los valores de Custom Settings coinciden entre entornos registro a registro.',
-  'onboarding.tool.CustomSettingsCompare.step1':
-    'Selecciona ambos entornos; los tipos se cargan desde el de referencia.',
-  'onboarding.tool.CustomSettingsCompare.step2': 'Elige un tipo y revisa la tabla de registros comparados.',
-  'onboarding.tool.CustomSettingsCompare.step3':
-    'Activa «solo diferencias» para centrarte en lo que ha cambiado.',
+  'onboarding.tool.CustomSettingsCompare.step1': 'Elige los dos entornos a comparar. Los tipos se leen del entorno de referencia.',
+  'onboarding.tool.CustomSettingsCompare.step2': 'Elige un tipo de Custom Settings para compararlo registro a registro.',
+  'onboarding.tool.CustomSettingsCompare.step3': 'Solo diferencias oculta los registros que ya coinciden.',
+  'onboarding.tool.CustomSettingsCompare.step4': 'Los registros aparecen aquí, con cada valor distinto resaltado.',
 
   'onboarding.tool.CustomMetadataCompare.title': 'Comparar Custom Metadata',
   'onboarding.tool.CustomMetadataCompare.lead':
     'Contrasta registros de Custom Metadata entre dos entornos.',
-  'onboarding.tool.CustomMetadataCompare.step1':
-    'Selecciona ambos entornos y espera a que carguen los tipos disponibles.',
-  'onboarding.tool.CustomMetadataCompare.step2':
-    'Elige un tipo y revisa los valores campo a campo.',
-  'onboarding.tool.CustomMetadataCompare.step3':
-    'Filtra por diferencias para localizar registros desalineados.',
+  'onboarding.tool.CustomMetadataCompare.step1': 'Elige los dos entornos a comparar y espera a que carguen los tipos.',
+  'onboarding.tool.CustomMetadataCompare.step2': 'Elige un tipo de Custom Metadata para compararlo campo a campo.',
+  'onboarding.tool.CustomMetadataCompare.step3': 'Solo diferencias oculta los registros que ya coinciden.',
+  'onboarding.tool.CustomMetadataCompare.step4': 'Los registros aparecen aquí, con cada valor distinto resaltado.',
 
   'onboarding.tool.RecordCompare.title': 'Comparar registros',
   'onboarding.tool.RecordCompare.lead':
     'Compara los campos de un registro entre dos entornos o de dos registros distintos.',
-  'onboarding.tool.RecordCompare.step1':
-    'Selecciona los entornos y el objeto, o introduce el Id directamente.',
-  'onboarding.tool.RecordCompare.step2': 'Busca el registro o introduce su Id en cada lado.',
-  'onboarding.tool.RecordCompare.step3':
-    'Revisa la tabla: campos iguales y distintos resaltados por color.',
+  'onboarding.tool.RecordCompare.step1': 'Elige los entornos y después el objeto o los Ids de los registros a comparar.',
+  'onboarding.tool.RecordCompare.step2': 'Comparar lee ambos registros y alinea sus campos.',
+  'onboarding.tool.RecordCompare.step3': 'La tabla resalta qué campos coinciden y cuáles difieren.',
 
   'onboarding.tool.EnvironmentStatus.title': 'Estado entornos Salesforce',
   'onboarding.tool.EnvironmentStatus.lead':
     'Vista general de todos tus entornos guardados: versión, instancia, Trust y sesión.',
-  'onboarding.tool.EnvironmentStatus.step1':
-    'Revisa la tabla con todos tus entornos: versión, instancia y estado de sesión.',
-  'onboarding.tool.EnvironmentStatus.step2':
-    'Comprueba si alguna sesión ha caducado o hay incidencias en Trust.',
+  'onboarding.tool.EnvironmentStatus.step1': 'Cada fila es un entorno guardado con su versión, instancia y estado de sesión.',
+  'onboarding.tool.EnvironmentStatus.step2': 'Actualizar vuelve a comprobar el estado. Usa los enlaces a Trust o Company Info para ver el detalle de incidencias.',
   'onboarding.tool.EnvironmentStatus.step3':
     'Usa los enlaces a Trust o Company Info para más detalle.',
 
   'onboarding.tool.OrgLimits.title': 'Límites del entorno',
   'onboarding.tool.OrgLimits.lead':
     'Consulta cuánto has consumido de cada límite operativo del entorno.',
-  'onboarding.tool.OrgLimits.step1': 'Elige el entorno y pulsa Actualizar límites.',
-  'onboarding.tool.OrgLimits.step2': 'Pasa el cursor sobre las barras para ver cifras concretas.',
-  'onboarding.tool.OrgLimits.step3': 'Activa comparación para ver dos entornos en paralelo.',
+  'onboarding.tool.OrgLimits.step1': 'Elige el entorno: sus límites se cargan solos.',
+  'onboarding.tool.OrgLimits.step2': 'Cada anillo muestra cuánto se ha usado de un límite. Los que superan tu umbral de aviso van primero, en rojo.',
+  'onboarding.tool.OrgLimits.step3': 'Activa el modo comparación para ver dos entornos en paralelo.',
 
   'onboarding.tool.DeployStatus.title': 'Deploy Status',
   'onboarding.tool.DeployStatus.lead':
     'Monitoriza en vivo qué deploy está en curso en el entorno seleccionado.',
-  'onboarding.tool.DeployStatus.step1': 'Elige el entorno en el desplegable superior izquierdo.',
-  'onboarding.tool.DeployStatus.step2':
-    'Consulta el progreso de componentes y tests con las ruedas de progreso.',
-  'onboarding.tool.DeployStatus.step3': 'Explora el historial paginado y abre el detalle de cada deploy.',
+  'onboarding.tool.DeployStatus.step1': 'Elige el entorno cuyos despliegues quieres seguir.',
+  'onboarding.tool.DeployStatus.step2': 'Los despliegues en curso muestran el progreso de componentes y tests. Los terminados se listan debajo.',
+  'onboarding.tool.DeployStatus.step3': 'Abre un despliegue del historial para ver sus errores, tests y componentes.',
+  'onboarding.tool.DeployStatus.step4': 'Úsalo tras un Validate o Deploy desde los editores para confirmar que terminó.',
 
   'onboarding.tool.SetupAuditTrail.title': 'Historial de cambios en setup',
   'onboarding.tool.SetupAuditTrail.lead':
     'Audita quién cambió qué en la configuración del entorno.',
-  'onboarding.tool.SetupAuditTrail.step1': 'Selecciona el entorno y aplica filtros de usuario o acción.',
-  'onboarding.tool.SetupAuditTrail.step2': 'Ajusta el rango de fechas según tu revisión.',
-  'onboarding.tool.SetupAuditTrail.step3':
-    'Recorre la tabla para localizar cambios recientes antes de un deploy.',
+  'onboarding.tool.SetupAuditTrail.step1': 'Filtra los cambios por usuario o acción.',
+  'onboarding.tool.SetupAuditTrail.step2': 'Ajusta el rango de fechas que quieres revisar.',
+  'onboarding.tool.SetupAuditTrail.step3': 'Cada fila es un cambio de Setup: quién lo hizo, cuándo y qué cambió. Revísalo antes de un despliegue.',
 
   'onboarding.tool.FieldHistory.title': 'Historial de campos',
   'onboarding.tool.FieldHistory.lead':
     'Consulta quién cambió qué valor en un registro cuando el objeto tiene track history.',
-  'onboarding.tool.FieldHistory.step1': 'Elige el entorno, escribe el objeto y pulsa Cargar objeto.',
-  'onboarding.tool.FieldHistory.step2':
-    'Revisa la lista de campos trackeados e introduce el Id del registro.',
-  'onboarding.tool.FieldHistory.step3':
-    'Ajusta fechas y filtros, luego Cargar historial para ver valores anterior y nuevo.',
+  'onboarding.tool.FieldHistory.step1': 'Escribe el objeto. Se cargan los campos con seguimiento de historial.',
+  'onboarding.tool.FieldHistory.step2': 'Escribe el Id del registro cuyo historial quieres.',
+  'onboarding.tool.FieldHistory.step3': 'Cargar historial lee los cambios, con fecha, usuario y valor anterior y nuevo.',
+  'onboarding.tool.FieldHistory.step4': 'Cada cambio aparece aquí con su valor anterior y nuevo.',
 
   'onboarding.tool.GeneratePackageXml.title': 'Generar package.xml',
   'onboarding.tool.GeneratePackageXml.lead':
     'Arma un package.xml a medida para tu próximo retrieve o deploy.',
-  'onboarding.tool.GeneratePackageXml.step1':
-    'Selecciona el entorno de referencia y busca tipos de metadatos.',
-  'onboarding.tool.GeneratePackageXml.step2':
-    'Marca los miembros que quieres incluir; el XML se genera a la derecha.',
-  'onboarding.tool.GeneratePackageXml.step3':
-    'Descarga el archivo o lanza Retrieve ZIP. Comparación alinea con otro entorno.',
+  'onboarding.tool.GeneratePackageXml.step1': 'Busca el tipo de metadata que quieres incluir.',
+  'onboarding.tool.GeneratePackageXml.step2': 'Marca los miembros a incluir. El XML se genera a la derecha según eliges.',
+  'onboarding.tool.GeneratePackageXml.step3': 'Descarga el package.xml, o recupera un ZIP con los componentes elegidos.',
+  'onboarding.tool.GeneratePackageXml.step4': 'Este es el XML generado. Activa la comparación para alinear tu selección con otro entorno.',
 
   'onboarding.tool.MetadataTypeCompare.title': 'Comparar tipo de metadatos',
   'onboarding.tool.MetadataTypeCompare.lead':
     'Mira de un vistazo qué miembros de un tipo existen en cada entorno y cuáles difieren.',
-  'onboarding.tool.MetadataTypeCompare.step1':
-    'Selecciona ambos entornos y elige un tipo de metadatos en el desplegable.',
-  'onboarding.tool.MetadataTypeCompare.step2': 'Pulsa Comparar para ver la lista de miembros con su estado.',
-  'onboarding.tool.MetadataTypeCompare.step3':
-    'Abre un miembro en el comparador o filtra solo diferencias.',
+  'onboarding.tool.MetadataTypeCompare.step1': 'Elige los dos entornos y un tipo de metadata.',
+  'onboarding.tool.MetadataTypeCompare.step2': 'Comparar lista los miembros de ese tipo en cada entorno con su estado.',
+  'onboarding.tool.MetadataTypeCompare.step3': 'La tabla muestra qué existe en cada entorno y qué difiere. Abre un miembro en el comparador para ver el detalle.',
 
   'onboarding.tool.ObjectDescribe.title': 'Describe de objeto',
   'onboarding.tool.ObjectDescribe.lead':
     'Consulta campos y metadatos de un objeto sin ir a Setup.',
-  'onboarding.tool.ObjectDescribe.step1': 'Selecciona el entorno y pulsa Cargar objetos.',
-  'onboarding.tool.ObjectDescribe.step2': 'Elige el objeto en el desplegable y revisa la tabla de campos.',
-  'onboarding.tool.ObjectDescribe.step3':
-    'Usa la API name y los flags para preparar consultas o imports.',
+  'onboarding.tool.ObjectDescribe.step1': 'Busca el objeto por nombre, o pega el Id de un registro para encontrar su objeto.',
+  'onboarding.tool.ObjectDescribe.step2': 'Elige el objeto de la lista. Sus campos se cargan solos.',
+  'onboarding.tool.ObjectDescribe.step3': 'Revisa campos, relaciones y tipos de registro. Usa los API names y los flags para preparar consultas o imports.',
 
   'onboarding.tool.DataWorkbench.title': 'Data import',
   'onboarding.tool.DataWorkbench.lead':
     'Importa datos masivos desde CSV, Excel o JSON.',
-  'onboarding.tool.DataWorkbench.step1':
-    'Elige el objeto y la operación de importación.',
-  'onboarding.tool.DataWorkbench.step2':
-    'Pega datos, revisa columnas y mapea cada una a un campo Salesforce.',
-  'onboarding.tool.DataWorkbench.step3':
-    'Ejecutar importación aplica DML en el entorno seleccionado.',
+  'onboarding.tool.DataWorkbench.step1': 'Elige el objeto y la operación: insertar, actualizar, upsert o eliminar.',
+  'onboarding.tool.DataWorkbench.step2': 'Pega tus datos (CSV, Excel o JSON), revisa las columnas y asigna cada una a un campo de Salesforce.',
+  'onboarding.tool.DataWorkbench.step3': 'Run aplica la operación en el entorno elegido. Se respetan los entornos de solo lectura y la política de escritura.',
+  'onboarding.tool.DataWorkbench.step4': 'La vista previa muestra cada fila antes y después de ejecutar.',
 
   'onboarding.tool.PermissionAccess.title': 'Acceso a objetos y campos',
   'onboarding.tool.PermissionAccess.lead':
     'Actualiza rápidamente permisos en una única organización.',
-  'onboarding.tool.PermissionAccess.step1':
-    'Busca y selecciona un objeto; después puedes buscar un campo por etiqueta o API name. Todos los destinos editables se cargan automáticamente.',
-  'onboarding.tool.PermissionAccess.step2':
-    'Filtra la matriz unificada y marca los permisos; cada modificación se añade directamente a la cola.',
-  'onboarding.tool.PermissionAccess.step3':
-    'Revisa el estado actual y final, confirma el entorno y aplica; los fallos se pueden reintentar por separado.',
+  'onboarding.tool.PermissionAccess.step1': 'Elige un objeto y, si quieres, un campo. Todos los perfiles y permission sets editables se cargan solos.',
+  'onboarding.tool.PermissionAccess.step2': 'Marca en la matriz los permisos a cambiar. Cada cambio entra en la cola según lo haces.',
+  'onboarding.tool.PermissionAccess.step3': 'Revisa el estado actual y final en la cola, confirma el entorno y aplica los cambios.',
+  'onboarding.tool.PermissionAccess.step4': 'La cola aísla cada cambio: un fallo no detiene los válidos y reintentar nunca repite lo ya aplicado.',
 
   'onboarding.tool.RestExplorer.title': 'REST Explorer',
   'onboarding.tool.RestExplorer.lead':
     'Prueba llamadas REST con la sesión del entorno activo.',
-  'onboarding.tool.RestExplorer.step1': 'Elige método y escribe la ruta del recurso REST.',
-  'onboarding.tool.RestExplorer.step2': 'Opcional: cuerpo JSON para POST o PATCH.',
-  'onboarding.tool.RestExplorer.step3': 'Revisa status y respuesta en el panel de resultados.',
+  'onboarding.tool.RestExplorer.step1': 'Elige el método y escribe la ruta del recurso REST.',
+  'onboarding.tool.RestExplorer.step2': 'Añade un cuerpo JSON si el método lo necesita (POST, PATCH o PUT).',
+  'onboarding.tool.RestExplorer.step3': 'Enviar hace la llamada con la sesión del entorno activo.',
+  'onboarding.tool.RestExplorer.step4': 'El estado y la respuesta aparecen aquí.',
 
   'onboarding.tool.EventMonitor.title': 'Event Monitor',
   'onboarding.tool.EventMonitor.lead':
     'Escucha eventos de plataforma y CDC en tiempo real.',
-  'onboarding.tool.EventMonitor.step1': 'Selecciona tipo de canal y pulsa Cargar canales.',
-  'onboarding.tool.EventMonitor.step2': 'Elige canal, replay Id y Suscríbete.',
-  'onboarding.tool.EventMonitor.step3':
-    'Filtra eventos, copia payloads o desuscribe cuando termines.',
+  'onboarding.tool.EventMonitor.step1': 'Elige el tipo de canal y carga los canales disponibles.',
+  'onboarding.tool.EventMonitor.step2': 'Elige un canal y un replay Id, y suscríbete.',
+  'onboarding.tool.EventMonitor.step3': 'Los eventos aparecen aquí según llegan. Fíltralos, copia un payload o cancela la suscripción al terminar. Replay Id -1 recibe solo eventos nuevos; -2 reproduce los guardados.',
 
   'onboarding.tool.BulkJobMonitor.title': 'Monitor Bulk API',
   'onboarding.tool.BulkJobMonitor.lead':
     'Sigue un job Bulk por Id y descarga sus resultados.',
-  'onboarding.tool.BulkJobMonitor.step1': 'Pega el Job Id del entorno seleccionado.',
-  'onboarding.tool.BulkJobMonitor.step2': 'Pulsa Cargar job para ver estado y batches.',
-  'onboarding.tool.BulkJobMonitor.step3':
-    'Descarga resultados CSV desde la fila de cada batch o tipo de resultado.'
+  'onboarding.tool.BulkJobMonitor.step1': 'Pega el Id del job Bulk que quieres seguir.',
+  'onboarding.tool.BulkJobMonitor.step2': 'Cargar job lee el estado del job y sus batches.',
+  'onboarding.tool.BulkJobMonitor.step3': 'Cada batch muestra su estado y progreso. Descarga el CSV de los resultados correctos, fallidos o de la consulta.',
 };
 
 export const helpOnboardingEn = {
@@ -578,9 +545,10 @@ export const helpOnboardingEn = {
   'help.tool.FlowAnalyzer.body3': 'Findings are static checks. Logi can help interpret them from a summary of counts and types. Values and raw JSON stay in the viewer.',
   'onboarding.tool.FlowAnalyzer.title': 'Flow Analyzer guide',
   'onboarding.tool.FlowAnalyzer.lead': 'Review a flow in the diagram or inspect its metadata.',
-  'onboarding.tool.FlowAnalyzer.step1': 'Choose a source org. To compare with another org, turn on Compare orgs in the header and select a target.',
-  'onboarding.tool.FlowAnalyzer.step2': 'Search by label or API name, select a flow, and choose the versions to review.',
-  'onboarding.tool.FlowAnalyzer.step3': 'Use this switch to compare the same flow in both orgs. Turn it off to review the source org on its own.',
+  'onboarding.tool.FlowAnalyzer.step1': 'Choose the source org. To compare with another org, turn on Compare orgs in the header and pick a target.',
+  'onboarding.tool.FlowAnalyzer.step2': 'Search a flow by label or API name and choose the versions to review.',
+  'onboarding.tool.FlowAnalyzer.step3': 'Compare orgs analyzes the same flow in both orgs. Turn it off to review only the source org.',
+  'onboarding.tool.FlowAnalyzer.step4': 'Switch between the visual diagram and the metadata view. Findings are static checks.',
   'help.open': 'Help',
   'help.openTitle': 'Guide for the current tool',
   'help.close': 'Close',
@@ -672,7 +640,7 @@ export const helpOnboardingEn = {
   'help.tool.ApexCoverageCompare.lead':
     'Check whether Apex classes have the same test coverage in two orgs.',
   'help.tool.ApexCoverageCompare.body1':
-    'Select both orgs and press Load data to get each class percentage.',
+    'Select both orgs and load the coverage to get each class percentage.',
   'help.tool.ApexCoverageCompare.body2':
     'The table shows the delta between orgs. Sort by difference to see the biggest gaps.',
   'help.tool.ApexCoverageCompare.body3':
@@ -704,7 +672,7 @@ export const helpOnboardingEn = {
   'help.tool.PermissionDiff.body1':
     'Choose the analysis tab: profile/permission set, object/field, custom permission, or user.',
   'help.tool.PermissionDiff.body2':
-    'Type the name and press Query. Results are fetched live from the org.',
+    'Type the name and pick a suggestion. Results are fetched live from the org.',
   'help.tool.PermissionDiff.body3':
     'Enable comparison mode to see which permissions differ between the two selected orgs.',
 
@@ -752,7 +720,7 @@ export const helpOnboardingEn = {
   'help.tool.OrgLimits.lead':
     'See how much of each operational limit the org has consumed (queries, storage, etc.).',
   'help.tool.OrgLimits.body1':
-    'Pick the org and press Refresh limits. Bars show usage against the maximum.',
+    'Pick the org and the limits load on their own. Bars show usage against the maximum.',
   'help.tool.OrgLimits.body2':
     'Hover over a bar for exact figures.',
   'help.tool.OrgLimits.body3':
@@ -812,7 +780,7 @@ export const helpOnboardingEn = {
   'help.tool.ObjectDescribe.lead':
     'Explore a Salesforce object schema: fields, types, relationships, and read/write permissions.',
   'help.tool.ObjectDescribe.body1':
-    'Select the org and press Load objects to fill the dropdown.',
+    'Select the org: the objects load on their own into the dropdown.',
   'help.tool.ObjectDescribe.body2':
     'Pick an object and review the field table with API name, type, and updateable/createable flags.',
   'help.tool.ObjectDescribe.body3':
@@ -900,241 +868,208 @@ export const helpOnboardingEn = {
   'onboarding.common.overviewNote': 'A short {count}-step tour. You can leave whenever you want.',
   'onboarding.common.actionNote': 'Nothing runs during the tour; come back here when you are ready.',
   'onboarding.common.resultNote': 'All set: when you finish, continue from this point.',
-  'onboarding.common.keyboardHint':
-    'Keyboard: when a tool uses one Salesforce org, Alt+1 opens it. When it uses two, Alt+1 opens the primary org and Alt+2 the second. Use ↑/↓ and Enter to choose; Escape closes the list.',
 
   'onboarding.tool.Comparator.title': 'Metadata comparator',
   'onboarding.tool.Comparator.lead':
     'Compare the same component across two orgs with a highlighted diff.',
-  'onboarding.tool.Comparator.step1':
-    'Above, pick the reference org (left) and the one you want to contrast (right).',
-  'onboarding.tool.Comparator.step2':
-    'Search by name in the left panel and open an item to see the diff.',
-  'onboarding.tool.Comparator.step3':
-    'You can also load a local package.xml from the top toolbar.',
+  'onboarding.tool.Comparator.step1': 'Choose the reference org on the left and the org to compare on the right.',
+  'onboarding.tool.Comparator.step2': 'Search a component by name, then open it to see the highlighted differences.',
+  'onboarding.tool.Comparator.step3': 'You can also load a local package.xml from the toolbar to compare its components.',
 
   'onboarding.tool.ApexTests.title': 'Apex tests Hub',
   'onboarding.tool.ApexTests.lead':
     'Run automated tests and review results without leaving the app.',
-  'onboarding.tool.ApexTests.step1': 'Select the org in the top-left dropdown.',
-  'onboarding.tool.ApexTests.step2':
-    'Press Run tests to open the runner, choose classes, methods, or suites, and start the execution.',
-  'onboarding.tool.ApexTests.step3':
-    'Open results, line coverage, or export the report when finished.',
+  'onboarding.tool.ApexTests.step1': 'Choose the org where the tests will run.',
+  'onboarding.tool.ApexTests.step2': 'Open the runner to pick classes, methods or suites and start the run.',
+  'onboarding.tool.ApexTests.step3': 'Each run appears here with its status. Open its results, coverage or export from the row.',
 
   'onboarding.tool.QuickEdit.title': 'Apex Editor',
   'onboarding.tool.QuickEdit.lead':
     'Search, edit, and publish classes and triggers to the selected org.',
-  'onboarding.tool.QuickEdit.step1': 'Type the class or trigger name in the search box.',
-  'onboarding.tool.QuickEdit.step2':
-    'Edit in the panel with syntax highlighting and keep local changes.',
-  'onboarding.tool.QuickEdit.step3': 'Use Validate or Deploy according to your usual release flow.',
+  'onboarding.tool.QuickEdit.step1': 'Search the Apex class or trigger you want to edit.',
+  'onboarding.tool.QuickEdit.step2': 'Edit the code here. Your changes stay local until you deploy.',
+  'onboarding.tool.QuickEdit.step3': 'Validate checks the change without saving it in the org; Deploy publishes it.',
+  'onboarding.tool.QuickEdit.step4': 'Compile and test messages for the last Validate or Deploy appear here.',
 
   'onboarding.tool.LightningQuickEdit.title': 'Lightning Editor',
   'onboarding.tool.LightningQuickEdit.lead':
     'Search LWC and Aura bundles, edit them, and deploy to the selected org.',
-  'onboarding.tool.LightningQuickEdit.step1': 'Type the bundle name in the search box.',
-  'onboarding.tool.LightningQuickEdit.step2':
-    'Edit HTML, JavaScript, or markup in the panel with syntax highlighting.',
-  'onboarding.tool.LightningQuickEdit.step3': 'Validate or Deploy and follow status in Deploy Status.',
+  'onboarding.tool.LightningQuickEdit.step1': 'Search the LWC or Aura bundle you want to edit.',
+  'onboarding.tool.LightningQuickEdit.step2': 'Edit the bundle files here. Your changes stay local until you deploy.',
+  'onboarding.tool.LightningQuickEdit.step3': 'Validate checks the change without saving it in the org; Deploy publishes it.',
+  'onboarding.tool.LightningQuickEdit.step4': 'Compile messages for the last Validate or Deploy appear here.',
 
   'onboarding.tool.AnonymousApex.title': 'Anonymous Apex',
   'onboarding.tool.AnonymousApex.lead':
     'Run one-off Apex snippets to test logic without creating a class.',
-  'onboarding.tool.AnonymousApex.step1': 'Select the org where you want to execute.',
-  'onboarding.tool.AnonymousApex.step2': 'Write code, run it, and review errors or the response.',
-  'onboarding.tool.AnonymousApex.step3':
-    'Save frequent scripts in the library. Open the log in the viewer if needed.',
+  'onboarding.tool.AnonymousApex.step1': 'Choose the org where the script will run.',
+  'onboarding.tool.AnonymousApex.step2': 'Run executes the script in that org. Check the target before you run it.',
+  'onboarding.tool.AnonymousApex.step3': 'Saved scripts keeps the ones you reuse, so you do not rewrite them.',
+  'onboarding.tool.AnonymousApex.step4': 'Write your Apex here. The result and any errors appear below the editor.',
 
   'onboarding.tool.QueryExplorer.title': 'Data export',
   'onboarding.tool.QueryExplorer.lead':
     'Query org records, save useful queries, and compare results across orgs.',
-  'onboarding.tool.QueryExplorer.step1':
-    'Pick the org. Write your query (for example Account records) and press Run.',
-  'onboarding.tool.QueryExplorer.step2':
-    'Save named queries for reuse. Export results to CSV or JSON if needed.',
-  'onboarding.tool.QueryExplorer.step3':
-    'Press Run to execute the query. Enable comparison mode when you want to contrast it across both orgs.',
+  'onboarding.tool.QueryExplorer.step1': 'Write your SOQL or SOSL here, for example a query over Account records.',
+  'onboarding.tool.QueryExplorer.step2': 'Saved queries lets you reopen the ones you use often.',
+  'onboarding.tool.QueryExplorer.step3': 'Run executes the query in the selected org. Comparison mode runs it in both orgs.',
+  'onboarding.tool.QueryExplorer.step4': 'Results appear here. Export them as CSV or JSON, or prepare them for import.',
 
   'onboarding.tool.DebugLogBrowser.title': 'Debug log browser',
   'onboarding.tool.DebugLogBrowser.lead':
     'List, filter, and open debug logs for the org.',
-  'onboarding.tool.DebugLogBrowser.step1': 'Select the org and refresh the log list.',
-  'onboarding.tool.DebugLogBrowser.step2': 'Filter by user, application, or date range.',
-  'onboarding.tool.DebugLogBrowser.step3':
-    'Open a log in the structured viewer to see queries, errors, and limits without reading the whole file.',
+  'onboarding.tool.DebugLogBrowser.step1': 'Choose the org whose logs you want to see.',
+  'onboarding.tool.DebugLogBrowser.step2': 'Filter by user, operation, status, text or date range.',
+  'onboarding.tool.DebugLogBrowser.step3': 'Open a log in the viewer to see queries, errors and limits without reading the whole file.',
 
   'onboarding.tool.ApexCoverageCompare.title': 'Compare Apex coverage',
   'onboarding.tool.ApexCoverageCompare.lead':
     'Check whether classes have the same test coverage in two orgs.',
-  'onboarding.tool.ApexCoverageCompare.step1': 'Select both organizations above.',
-  'onboarding.tool.ApexCoverageCompare.step2': 'Press Load data to get coverage on each side.',
-  'onboarding.tool.ApexCoverageCompare.step3':
-    'Review the delta and open line detail if you need to dig deeper.',
+  'onboarding.tool.ApexCoverageCompare.step1': 'Choose the two orgs whose coverage you want to compare.',
+  'onboarding.tool.ApexCoverageCompare.step2': 'Load coverage reads each org’s test coverage.',
+  'onboarding.tool.ApexCoverageCompare.step3': 'The table shows each class side by side with the difference. Open a row for line detail.',
 
   'onboarding.tool.FieldDependency.title': 'Picklist dependencies',
   'onboarding.tool.FieldDependency.lead':
     'Compare how dependent picklist values relate across orgs.',
-  'onboarding.tool.FieldDependency.step1': 'Pick an object from the list on the reference org.',
-  'onboarding.tool.FieldDependency.step2':
-    'Retrieve metadata and review the dependency diff between orgs.',
-  'onboarding.tool.FieldDependency.step3':
-    'Compare before a deploy if dependent field rules have changed.',
+  'onboarding.tool.FieldDependency.step1': 'Search the object whose dependent picklists you want to review.',
+  'onboarding.tool.FieldDependency.step2': 'Get dependencies reads the controlling and dependent fields of that object.',
+  'onboarding.tool.FieldDependency.step3': 'The table lists each dependency. With a second org selected, differences between them are highlighted.',
 
   'onboarding.tool.DependencyExplorer.title': 'Dependency explorer',
   'onboarding.tool.DependencyExplorer.lead':
     'Discover which metadata a component uses before you change or deploy it.',
-  'onboarding.tool.DependencyExplorer.step1': 'Choose the type and search for the component (min. 2 characters).',
-  'onboarding.tool.DependencyExplorer.step2':
-    'Press Analyze. Enable org comparison if you want dependency differences.',
-  'onboarding.tool.DependencyExplorer.step3': 'Export summary, CSV, or package.xml from the ⋯ menu.',
+  'onboarding.tool.DependencyExplorer.step1': 'Choose the metadata type, then search the component by name (at least 2 characters).',
+  'onboarding.tool.DependencyExplorer.step2': 'Analyze finds what that component uses and what uses it.',
+  'onboarding.tool.DependencyExplorer.step3': 'Open the ⋯ menu to export a summary, a CSV or a package.xml of the result.',
+  'onboarding.tool.DependencyExplorer.step4': 'Dependencies are grouped by category here.',
 
   'onboarding.tool.PermissionDiff.title': 'Permission analyzer',
   'onboarding.tool.PermissionDiff.lead':
     'See what a profile or permission set can do, or who has access to an object.',
-  'onboarding.tool.PermissionDiff.step1':
-    'Choose the analysis tab: profile/permission set, object/field, custom permission, or user.',
-  'onboarding.tool.PermissionDiff.step2':
-    'Type the name and press Query to see results from the org.',
-  'onboarding.tool.PermissionDiff.step3':
-    'Enable comparison mode to see differences between the two orgs.',
+  'onboarding.tool.PermissionDiff.step1': 'Choose what to analyze: a profile or permission set, an object or field, a custom permission, or a user.',
+  'onboarding.tool.PermissionDiff.step2': 'Type the name to query. The result shows what that access allows.',
+  'onboarding.tool.PermissionDiff.step3': 'Turn on comparison mode to see how the same access differs between two orgs.',
+  'onboarding.tool.PermissionDiff.step4': 'The detailed permissions appear here.',
 
   'onboarding.tool.CustomSettingsCompare.title': 'Compare Custom Settings',
   'onboarding.tool.CustomSettingsCompare.lead':
     'Check whether Custom Settings values match across orgs record by record.',
-  'onboarding.tool.CustomSettingsCompare.step1':
-    'Select both orgs; types load from the reference org.',
-  'onboarding.tool.CustomSettingsCompare.step2': 'Pick a type and review the compared records table.',
-  'onboarding.tool.CustomSettingsCompare.step3':
-    'Enable “differences only” to focus on what changed.',
+  'onboarding.tool.CustomSettingsCompare.step1': 'Choose the two orgs to compare. The types are read from the reference org.',
+  'onboarding.tool.CustomSettingsCompare.step2': 'Pick a Custom Settings type to compare record by record.',
+  'onboarding.tool.CustomSettingsCompare.step3': 'Show only differences hides the records that already match.',
+  'onboarding.tool.CustomSettingsCompare.step4': 'Records appear here, with each differing value highlighted.',
 
   'onboarding.tool.CustomMetadataCompare.title': 'Compare Custom Metadata',
   'onboarding.tool.CustomMetadataCompare.lead':
     'Contrast Custom Metadata records between two orgs.',
-  'onboarding.tool.CustomMetadataCompare.step1':
-    'Select both orgs and wait for available types to load.',
-  'onboarding.tool.CustomMetadataCompare.step2': 'Pick a type and review values field by field.',
-  'onboarding.tool.CustomMetadataCompare.step3':
-    'Filter by differences to find misaligned records.',
+  'onboarding.tool.CustomMetadataCompare.step1': 'Choose the two orgs to compare and wait for the types to load.',
+  'onboarding.tool.CustomMetadataCompare.step2': 'Pick a Custom Metadata type to compare field by field.',
+  'onboarding.tool.CustomMetadataCompare.step3': 'Show only differences hides the records that already match.',
+  'onboarding.tool.CustomMetadataCompare.step4': 'Records appear here, with each differing value highlighted.',
 
   'onboarding.tool.RecordCompare.title': 'Compare records',
   'onboarding.tool.RecordCompare.lead':
     'Compare a record’s fields across two orgs or between two different records.',
-  'onboarding.tool.RecordCompare.step1':
-    'Select orgs and object, or enter the Id directly.',
-  'onboarding.tool.RecordCompare.step2': 'Search for the record or enter its Id on each side.',
-  'onboarding.tool.RecordCompare.step3':
-    'Review the table: matching and differing fields are color-highlighted.',
+  'onboarding.tool.RecordCompare.step1': 'Choose the orgs, then the object or the record Ids to compare.',
+  'onboarding.tool.RecordCompare.step2': 'Compare reads both records and lines their fields up.',
+  'onboarding.tool.RecordCompare.step3': 'The table highlights which fields match and which differ.',
 
   'onboarding.tool.EnvironmentStatus.title': 'Salesforce org status',
   'onboarding.tool.EnvironmentStatus.lead':
     'Overview of all saved orgs: version, instance, Trust, and session.',
-  'onboarding.tool.EnvironmentStatus.step1':
-    'Review the table for all orgs: version, instance, and session status.',
-  'onboarding.tool.EnvironmentStatus.step2':
-    'Check if any session expired or there are Trust incidents.',
+  'onboarding.tool.EnvironmentStatus.step1': 'Each row is one saved org with its version, instance and session state.',
+  'onboarding.tool.EnvironmentStatus.step2': 'Refresh checks the status again. Use the links to Trust or Company Info for incident details.',
   'onboarding.tool.EnvironmentStatus.step3':
     'Use Trust or Company Info links for more detail.',
 
   'onboarding.tool.OrgLimits.title': 'Org limits',
   'onboarding.tool.OrgLimits.lead':
     'See how much of each operational limit the org has consumed.',
-  'onboarding.tool.OrgLimits.step1': 'Pick the org and press Refresh limits.',
-  'onboarding.tool.OrgLimits.step2': 'Hover over bars for exact figures.',
-  'onboarding.tool.OrgLimits.step3': 'Enable comparison to view two orgs side by side.',
+  'onboarding.tool.OrgLimits.step1': 'Choose the org: its limits load on their own.',
+  'onboarding.tool.OrgLimits.step2': 'Each ring shows how much of a limit is used. Limits above your warning threshold come first, in red.',
+  'onboarding.tool.OrgLimits.step3': 'Turn on comparison mode to see two orgs side by side.',
 
   'onboarding.tool.DeployStatus.title': 'Deploy Status',
   'onboarding.tool.DeployStatus.lead':
     'Monitor live deploys in progress for the selected org.',
-  'onboarding.tool.DeployStatus.step1': 'Pick the org in the top-left dropdown.',
-  'onboarding.tool.DeployStatus.step2':
-    'Check component and test progress with the progress wheels.',
-  'onboarding.tool.DeployStatus.step3': 'Browse paginated history and open each deploy’s detail.',
+  'onboarding.tool.DeployStatus.step1': 'Choose the org whose deployments you want to follow.',
+  'onboarding.tool.DeployStatus.step2': 'Deployments in progress show component and test progress. Finished ones are listed below.',
+  'onboarding.tool.DeployStatus.step3': 'Open a deployment from the history to see its errors, tests and components.',
+  'onboarding.tool.DeployStatus.step4': 'Use this after a Validate or Deploy from the editors to confirm it finished.',
 
   'onboarding.tool.SetupAuditTrail.title': 'Setup change history',
   'onboarding.tool.SetupAuditTrail.lead':
     'Audit who changed what in org setup.',
-  'onboarding.tool.SetupAuditTrail.step1': 'Select the org and apply user or action filters.',
-  'onboarding.tool.SetupAuditTrail.step2': 'Adjust the date range for your review.',
-  'onboarding.tool.SetupAuditTrail.step3':
-    'Browse the table to find recent changes before a deploy.',
+  'onboarding.tool.SetupAuditTrail.step1': 'Filter the changes by user or action.',
+  'onboarding.tool.SetupAuditTrail.step2': 'Set the date range you want to review.',
+  'onboarding.tool.SetupAuditTrail.step3': 'Each row is a Setup change: who made it, when, and what changed. Review it before a deployment.',
 
   'onboarding.tool.FieldHistory.title': 'Field history',
   'onboarding.tool.FieldHistory.lead':
     'See who changed which value on a record when the object has track history.',
-  'onboarding.tool.FieldHistory.step1': 'Pick the org, enter the object, and press Load object.',
-  'onboarding.tool.FieldHistory.step2':
-    'Review tracked fields and enter the record Id.',
-  'onboarding.tool.FieldHistory.step3':
-    'Adjust dates and filters, then Load history to see old and new values.',
+  'onboarding.tool.FieldHistory.step1': 'Enter the object. The fields with history tracking are loaded.',
+  'onboarding.tool.FieldHistory.step2': 'Enter the Id of the record whose history you want.',
+  'onboarding.tool.FieldHistory.step3': 'Load history reads the changes, with date, user, and old and new value.',
+  'onboarding.tool.FieldHistory.step4': 'Each change appears here with its old and new value.',
 
   'onboarding.tool.GeneratePackageXml.title': 'Generate package.xml',
   'onboarding.tool.GeneratePackageXml.lead':
     'Build a custom package.xml for your next retrieve or deploy.',
-  'onboarding.tool.GeneratePackageXml.step1':
-    'Select the reference org and search for metadata types.',
-  'onboarding.tool.GeneratePackageXml.step2':
-    'Check members to include; XML is generated on the right.',
-  'onboarding.tool.GeneratePackageXml.step3':
-    'Download the file or run Retrieve ZIP. Comparison aligns with another org.',
+  'onboarding.tool.GeneratePackageXml.step1': 'Search the metadata type you want to include.',
+  'onboarding.tool.GeneratePackageXml.step2': 'Check the members to include. The XML is generated on the right as you choose.',
+  'onboarding.tool.GeneratePackageXml.step3': 'Download the package.xml, or retrieve a ZIP with the selected components.',
+  'onboarding.tool.GeneratePackageXml.step4': 'This is the generated XML. Turn on comparison to align your selection with another org.',
 
   'onboarding.tool.MetadataTypeCompare.title': 'Compare metadata type',
   'onboarding.tool.MetadataTypeCompare.lead':
     'See at a glance which members of a type exist in each org and which differ.',
-  'onboarding.tool.MetadataTypeCompare.step1':
-    'Select both orgs and pick a metadata type in the dropdown.',
-  'onboarding.tool.MetadataTypeCompare.step2': 'Press Compare to see the member list with status.',
-  'onboarding.tool.MetadataTypeCompare.step3':
-    'Open a member in the comparator or filter differences only.',
+  'onboarding.tool.MetadataTypeCompare.step1': 'Choose the two orgs and a metadata type.',
+  'onboarding.tool.MetadataTypeCompare.step2': 'Compare lists the members of that type in each org with their status.',
+  'onboarding.tool.MetadataTypeCompare.step3': 'The table shows what exists in each org and what differs. Open a member in the comparator for detail.',
 
   'onboarding.tool.ObjectDescribe.title': 'Object describe',
   'onboarding.tool.ObjectDescribe.lead':
     'Inspect object fields and metadata without opening Setup.',
-  'onboarding.tool.ObjectDescribe.step1': 'Select the org and press Load objects.',
-  'onboarding.tool.ObjectDescribe.step2': 'Pick the object in the dropdown and review the field table.',
-  'onboarding.tool.ObjectDescribe.step3':
-    'Use API names and flags to prepare queries or imports.',
+  'onboarding.tool.ObjectDescribe.step1': 'Search the object by name, or paste a record Id to find its object.',
+  'onboarding.tool.ObjectDescribe.step2': 'Pick the object from the list. Its fields load automatically.',
+  'onboarding.tool.ObjectDescribe.step3': 'Review fields, relationships and record types. Use API names and flags to prepare queries or imports.',
 
   'onboarding.tool.DataWorkbench.title': 'Data import',
   'onboarding.tool.DataWorkbench.lead':
     'Bulk-import data from CSV, Excel, or JSON.',
-  'onboarding.tool.DataWorkbench.step1':
-    'Pick the object and import operation.',
-  'onboarding.tool.DataWorkbench.step2':
-    'Paste data, review columns, and map each one to a Salesforce field.',
-  'onboarding.tool.DataWorkbench.step3':
-    'Run import applies DML in the selected org.',
+  'onboarding.tool.DataWorkbench.step1': 'Choose the object and the operation: insert, update, upsert or delete.',
+  'onboarding.tool.DataWorkbench.step2': 'Paste your data (CSV, Excel or JSON), review the columns and map each one to a Salesforce field.',
+  'onboarding.tool.DataWorkbench.step3': 'Run applies the operation in the selected org. Read-only orgs and the write policy are respected.',
+  'onboarding.tool.DataWorkbench.step4': 'The preview shows each row before and after the run.',
 
   'onboarding.tool.PermissionAccess.title': 'Object & Field Access',
   'onboarding.tool.PermissionAccess.lead':
     'Update permissions quickly in one org.',
-  'onboarding.tool.PermissionAccess.step1':
-    'Search for and select an object, then optionally find a field by label or API name. Every editable target loads automatically.',
-  'onboarding.tool.PermissionAccess.step2':
-    'Filter the unified matrix and check permissions; every modification is queued immediately.',
-  'onboarding.tool.PermissionAccess.step3':
-    'Review current and final states, confirm the environment, and apply; failed changes can be retried separately.',
+  'onboarding.tool.PermissionAccess.step1': 'Choose an object and, if you want, a field. Every editable profile and permission set loads automatically.',
+  'onboarding.tool.PermissionAccess.step2': 'Check the permissions to change in the matrix. Each change is queued as you make it.',
+  'onboarding.tool.PermissionAccess.step3': 'Review current and final state in the queue, confirm the org, then apply the changes.',
+  'onboarding.tool.PermissionAccess.step4': 'The queue keeps every change isolated: a failure does not stop the valid ones, and retrying never repeats what was already applied.',
 
   'onboarding.tool.RestExplorer.title': 'REST Explorer',
   'onboarding.tool.RestExplorer.lead':
     'Try REST calls with the active org session.',
-  'onboarding.tool.RestExplorer.step1': 'Choose method and enter the REST resource path.',
-  'onboarding.tool.RestExplorer.step2': 'Optional: JSON body for POST or PATCH.',
-  'onboarding.tool.RestExplorer.step3': 'Review status and response in the results panel.',
+  'onboarding.tool.RestExplorer.step1': 'Choose the method and write the REST resource path.',
+  'onboarding.tool.RestExplorer.step2': 'Add a JSON body if the method needs one (POST, PATCH or PUT).',
+  'onboarding.tool.RestExplorer.step3': 'Send makes the call with the active org session.',
+  'onboarding.tool.RestExplorer.step4': 'The status and response appear here.',
 
   'onboarding.tool.EventMonitor.title': 'Event Monitor',
   'onboarding.tool.EventMonitor.lead':
     'Listen to platform and CDC events in real time.',
-  'onboarding.tool.EventMonitor.step1': 'Select channel type and press Load channels.',
-  'onboarding.tool.EventMonitor.step2': 'Pick channel, replay Id, and Subscribe.',
-  'onboarding.tool.EventMonitor.step3':
-    'Filter events, copy payloads, or unsubscribe when done.',
+  'onboarding.tool.EventMonitor.step1': 'Choose the channel type and load the available channels.',
+  'onboarding.tool.EventMonitor.step2': 'Choose a channel and a replay Id, then subscribe.',
+  'onboarding.tool.EventMonitor.step3': 'Events appear here as they arrive. Filter them, copy a payload, or unsubscribe when you are done. Replay Id -1 receives only new events; -2 replays stored ones.',
 
   'onboarding.tool.BulkJobMonitor.title': 'Bulk API monitor',
   'onboarding.tool.BulkJobMonitor.lead':
     'Track a Bulk job by Id and download its results.',
-  'onboarding.tool.BulkJobMonitor.step1': 'Paste the Job Id for the selected org.',
-  'onboarding.tool.BulkJobMonitor.step2': 'Press Load job to see status and batches.',
-  'onboarding.tool.BulkJobMonitor.step3':
-    'Download CSV results from each batch or result type row.'
+  'onboarding.tool.BulkJobMonitor.step1': 'Paste the Id of the Bulk job you want to follow.',
+  'onboarding.tool.BulkJobMonitor.step2': 'Load job reads the job status and its batches.',
+  'onboarding.tool.BulkJobMonitor.step3': 'Each batch shows its state and progress. Download the CSV for the successful, failed or query results.',
 };

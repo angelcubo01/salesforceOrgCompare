@@ -2,7 +2,7 @@ import { runPanelRead } from './panelRead.js';
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
-import { showToast, showToastWithSpinner, dismissSpinnerToast } from './toast.js';
+import { createStateCard, stateOptionsFromIcon } from './stateCard.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import { handleToolResponseFailure } from '../../shared/reportToolError.js';
 import { getSetupAuditDefaultRangeHours } from '../../shared/extensionSettings.js';
@@ -254,6 +254,22 @@ function updatePaginationUi(totalFilteredRows) {
   }
 }
 
+/** Flags the results card so the toolbar and footer hide while only a loading / empty / error card shows. */
+function setResultsState(flag, on) {
+  document.querySelector('.setup-audit-results-card')?.toggleAttribute(flag, on);
+}
+
+/** A message row inside the table area: icon + text, drawn as one centred card on the dotted surface. */
+function renderStateRow(tbody, iconName, message) {
+  const tr = document.createElement('tr');
+  tr.className = 'sfoc-table-empty-row';
+  const td = document.createElement('td');
+  td.colSpan = 5;
+  td.appendChild(createStateCard(stateOptionsFromIcon(iconName, message)));
+  tr.appendChild(td);
+  tbody.appendChild(tr);
+}
+
 function renderRows() {
   const { tbody, empty } = getFilterElements();
   if (!tbody || !empty) return;
@@ -262,15 +278,15 @@ function renderRows() {
   const pageRows = pagination.getSlice(rows).rows;
   currentPage = pagination.page;
   tbody.innerHTML = '';
+  setResultsState('data-loading', false);
   if (!pageRows.length) {
-    empty.classList.remove('hidden');
-    const tr = document.createElement('tr');
-    tr.className = 'sfoc-table-empty-row';
-    tr.innerHTML = `<td colspan="5">${escapeHtml(t('setupAudit.empty'))}</td>`;
-    tbody.appendChild(tr);
+    empty.classList.add('hidden');
+    renderStateRow(tbody, 'inbox', t('setupAudit.empty'));
+    setResultsState('data-empty', true);
     return;
   }
   empty.classList.add('hidden');
+  setResultsState('data-empty', false);
   for (const row of pageRows) {
     const tr = document.createElement('tr');
     const userName = String(row?.CreatedBy?.Name || '').trim();
@@ -343,8 +359,9 @@ async function loadAuditTrail() {
     if (status) status.textContent = t('setupAudit.invalidRange');
     return;
   }
-  if (status) status.textContent = t('setupAudit.loading');
-  showToastWithSpinner(t('setupAudit.loading'));
+  if (status) status.textContent = '';
+  setResultsState('data-empty', false);
+  setResultsState('data-loading', true);
   try {
     const res = await bg({
       type: 'setupAuditTrail:list',
@@ -355,8 +372,13 @@ async function loadAuditTrail() {
     if (!res?.ok) {
       const msg = res?.reason === 'NO_SID' ? t('toast.noSession') : res?.error || t('setupAudit.loadError');
       void handleToolResponseFailure(res, { artifact_type: 'SetupAuditTrail', phase: 'list' });
-      if (status) status.textContent = msg;
-      showToast(msg, 'error');
+      const { tbody } = getFilterElements();
+      if (tbody) {
+        tbody.innerHTML = '';
+        renderStateRow(tbody, res?.reason === 'NO_SID' ? 'lock' : 'alert-triangle', msg);
+      }
+      setResultsState('data-loading', false);
+      setResultsState('data-empty', true);
       return;
     }
     lastRows = Array.isArray(res.rows) ? res.rows : [];
@@ -367,7 +389,7 @@ async function loadAuditTrail() {
     if (status) status.textContent = '';
     renderRows();
   } finally {
-    dismissSpinnerToast();
+    setResultsState('data-loading', false);
   }
 }
 

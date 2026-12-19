@@ -41,9 +41,12 @@ function getOrgId() {
   return document.getElementById('leftOrg')?.value || state.leftOrgId || '';
 }
 
-function setStatus(msg) {
+function setStatus(msg, kind = '') {
   const el = document.getElementById('objectDescribeStatus');
-  if (el) el.textContent = msg || '';
+  if (!el) return;
+  el.textContent = msg || '';
+  if (kind) el.dataset.kind = kind;
+  else delete el.dataset.kind;
 }
 
 function populateObjectSelect(sobjects) {
@@ -85,7 +88,7 @@ async function loadGlobal() {
     void logToolUsage('ObjectDescribe', 'describe_global', { ok: true, rowCount: globalSobjects.length });
   } catch (e) {
     void handleToolError(e, { artifact_type: 'ObjectDescribe', phase: 'describe_global' });
-    setStatus(String(e?.message || e));
+    setStatus(String(e?.message || e), 'error');
     showToast(String(e?.message || e), 'error');
   } finally {
     loadInFlight = false;
@@ -113,7 +116,7 @@ async function loadDescribe(objectApiName) {
     lastDescribe = null;
     renderDescribe();
     void handleToolError(e, { artifact_type: 'ObjectDescribe', phase: 'describe_sobject' });
-    setStatus(String(e?.message || e));
+    setStatus(String(e?.message || e), 'error');
     showToast(String(e?.message || e), 'error');
   } finally {
     dismissSpinnerToast();

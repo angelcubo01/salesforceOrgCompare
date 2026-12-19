@@ -122,13 +122,15 @@ test('object and field matrices filter targets, queue checkbox changes, and retr
   });
   const scrollStyles = await page.evaluate(() => ({
     panelY: getComputedStyle(document.querySelector('#permissionAccessPanel')).overflowY,
+    innerY: getComputedStyle(document.querySelector('#permissionAccessPanel .permission-access-inner')).overflowY,
     flowY: getComputedStyle(document.querySelector('#permissionAccessFlowScroll')).overflowY,
     matrixX: getComputedStyle(document.querySelector('#permissionAccessMatrixGroups .permission-access-table-wrap')).overflowX,
     matrixY: getComputedStyle(document.querySelector('#permissionAccessMatrixGroups .permission-access-table-wrap')).overflowY,
     matrixMaxHeight: getComputedStyle(document.querySelector('#permissionAccessMatrixGroups .permission-access-table-wrap')).maxHeight,
     queueX: getComputedStyle(document.querySelector('#permissionAccessQueueBody').closest('.permission-access-table-wrap')).overflowX
   }));
-  expect(scrollStyles).toMatchObject({ panelY: 'auto', flowY: 'visible', matrixX: 'auto', matrixY: 'auto', queueX: 'auto' });
+  // Workbench contract: the panel clips and exactly one inner wrapper owns the vertical scroll.
+  expect(scrollStyles).toMatchObject({ panelY: 'hidden', innerY: 'auto', flowY: 'visible', matrixX: 'auto', matrixY: 'auto', queueX: 'auto' });
   expect(scrollStyles.matrixMaxHeight).not.toBe('none');
 
   await page.locator('#permissionAccessTargetsTitle').click();

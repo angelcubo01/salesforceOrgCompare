@@ -1,4 +1,12 @@
-const TRACK_COLOR = '#334155';
+const TRACK_FALLBACK = '#334155';
+
+/** The ring track follows the theme (the workbench border colour) so it stays visible in light and dark. */
+function trackColor() {
+  try {
+    const v = getComputedStyle(document.body).getPropertyValue('--workbench-border').trim();
+    return v || TRACK_FALLBACK;
+  } catch { return TRACK_FALLBACK; }
+}
 const DEFAULT_SIZE = 92;
 const START_ANGLE = -Math.PI / 2;
 
@@ -33,10 +41,10 @@ function drawRing(ctx, cx, cy, radius, width, percent, color) {
   ctx.lineCap = 'round';
   ctx.lineWidth = width;
   ctx.beginPath();
-  ctx.strokeStyle = TRACK_COLOR;
+  ctx.strokeStyle = trackColor();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.stroke();
-  if (p > 0) {
+  if (p >= 0.005) {
     ctx.beginPath();
     ctx.strokeStyle = color;
     ctx.arc(cx, cy, radius, START_ANGLE, end);

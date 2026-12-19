@@ -382,7 +382,9 @@ body.sidebar-collapsed .sidebar {
 }
 
 /* Object & Field Access: data-table blueprint adapted to the extension theme. */
-body[data-ui-mode="v2"] .sfoc-tool-panel.permission-access-panel { overflow-x: hidden; overflow-y: auto; }
+/* One scroll owner (workbench contract): the panel clips, the inner wrapper scrolls. */
+body[data-ui-mode="v2"] .sfoc-tool-panel.permission-access-panel { overflow: hidden; }
+body[data-ui-mode="v2"] .sfoc-tool-panel.permission-access-panel > .permission-access-inner { height: 100%; overflow-x: hidden; overflow-y: auto; }
 body.artifact-permission-access .org-dropdown-right,
 body.artifact-permission-access [data-comparison-toggle] { display: none; }
 .permission-access-inner { display: flex; flex-direction: column; width: min(1500px, 100%); min-height: 100%; margin: 0 auto; padding: var(--slds-g-spacing-5, 1.5rem); box-sizing: border-box; }
@@ -11453,17 +11455,23 @@ body.artifact-lightning-quick-edit .quick-edit-panel-inner {
 
 .code-editor-search-results .quick-open-crumbs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
   width: 100%;
   min-width: 0;
 }
 
+/* The name gets the whole row; the modified date drops to its own line
+ * below it instead of competing with the name for width. */
+.code-editor-search-results .quick-open-crumb-name { flex: 1 1 0; }
+
 .code-editor-search-results .quick-open-crumb-date {
-  margin-left: auto;
-  flex-shrink: 0;
+  flex: 1 0 100%;
+  margin-left: 0;
+  padding-left: 2px;
   font-size: 11px;
-  color: #64748b;
+  color: #94a3b8;
   white-space: nowrap;
 }
 

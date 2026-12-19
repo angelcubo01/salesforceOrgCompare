@@ -17,6 +17,7 @@ import {
   parseExactPermissionResource
 } from '../../shared/permissionsDiffCore.js';
 import { handleToolError } from '../../shared/reportToolError.js';
+import { buildOrgPicklistLabel } from '../../shared/orgPrefs.js';
 import {
   customPermCommitActive,
   invalidateCustomPermCommit,
@@ -412,6 +413,36 @@ function hasActiveResults() {
   return containerCommitActive() && !!(lastCompare || lastSingle);
 }
 
+/** Alias and group of every saved org, read once; the user labels repaint when they arrive. */
+let orgNamePrefs = null;
+let orgNamePrefsRequested = false;
+
+function loadOrgNamePrefs() {
+  if (orgNamePrefsRequested) return;
+  orgNamePrefsRequested = true;
+  Promise.resolve(chrome.storage.sync.get(['orgAliases', 'orgGroups']))
+    .then((extras) => { orgNamePrefs = { aliases: extras?.orgAliases || {}, groups: extras?.orgGroups || {} }; })
+    .catch(() => { orgNamePrefs = {}; })
+    .then(() => syncUserFieldLabels());
+}
+
+function envNameFor(orgId) {
+  const org = state.orgsList.find((item) => item.id === orgId);
+  return org ? buildOrgPicklistLabel(org, orgNamePrefs || {}) : '';
+}
+
+/** The two user fields are named after the environment they search, the same name shown in the org selectors. */
+function syncUserFieldLabels() {
+  loadOrgNamePrefs();
+  const left = document.getElementById('permissionDiffUserLeftLabel');
+  const right = document.getElementById('permissionDiffUserRightLabel');
+  const compare = !!state.permissionDiffCompareMode;
+  const leftEnv = envNameFor(state.leftOrgId);
+  const rightEnv = envNameFor(state.rightOrgId);
+  if (left) left.textContent = compare && leftEnv ? t('permDiff.userInOrg', { org: leftEnv }) : t('permDiff.userLeft');
+  if (right) right.textContent = rightEnv ? t('permDiff.userInOrg', { org: rightEnv }) : t('permDiff.userLeft');
+}
+
 function syncDirectionUi() {
   const { containerBlock, resourceBlock, customPermBlock, userBlock, userRightField, diffOnly } = els();
   const resource = isResourceMode();
@@ -422,6 +453,7 @@ function syncDirectionUi() {
   customPermBlock?.classList.toggle('is-active', customPerm);
   userBlock?.classList.toggle('is-active', user);
   userRightField?.classList.toggle('hidden', !state.permissionDiffCompareMode);
+  syncUserFieldLabels();
   for (const tab of document.querySelectorAll('[data-permission-diff-tab]')) {
     const active = tab.dataset.permissionDiffTab === queryDirection;
     tab.setAttribute('aria-selected', String(active));

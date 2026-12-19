@@ -31,6 +31,7 @@ export const state = {
   packageRetrieveZipCache: {},
   fileViewerLoadingDepth: 0,
   spinnerToast: null,
+  spinnerSurface: null,
   /** Navegación por fragmentos del visor (ver `viewerLimits.js` / `viewerChunkUi.js`). */
   viewerChunk: null,
   /** Items fijados en la lista (máximo 5). Almacena claves `type:key`. */

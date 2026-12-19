@@ -21,7 +21,10 @@ import {
   normalizeDateDisplayFormat,
   normalizeMonacoThemeId,
   applyUiThemeToDocument,
-  defaultMonacoThemeForUiTheme
+  defaultMonacoThemeForUiTheme,
+  APEX_LOG_CUSTOM_OBJECTS_MAX,
+  normalizeApexLogCustomFields,
+  getApexLogCustomObjects
 } from '../shared/extensionSettings.js';
 import { initPosthogClient, syncPosthogAppLanguage, syncPosthogOptOut } from '../shared/posthogClient.js';
 import { handleToolError } from '../shared/reportToolError.js';
@@ -45,6 +48,7 @@ import {
   normalizeLogiQuickActionPromptStore
 } from '../shared/logi/logiQuickActionPrompts.js';
 import { wireSfInjectSettings } from '../sfInject/popup/settingsPanel.js';
+import { mountSettingsIcons } from './settingsIcons.js';
 import { setupStandaloneCommandPalette } from '../shared/commandPaletteBridge.js';
 import { openQuickLinksSettingsModal } from '../sfInject/popup/quickLinksSettings.js';
 import { SF_INJECT_CONFIG_KEY, normalizeSfInjectConfig } from '../sfInject/lib/settings.js';
@@ -418,6 +422,162 @@ function wireGeneralTraceSettings() {
   });
 }
 
+const SF_OBJECT_API_NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,79}$/;
+let customLogsRowSeq = 0;
+
+/**
+ * @param {HTMLElement} list
+ * @param {{ objectApiName?: string, fields?: string[] }} [entry]
+ */
+function appendCustomLogRow(list, entry = {}) {
+  const n = ++customLogsRowSeq;
+  const row = document.createElement('div');
+  row.className = 'settings-custom-logs-row';
+
+  const objWrap = document.createElement('div');
+  objWrap.className = 'settings-field';
+  const objLabel = document.createElement('label');
+  objLabel.className = 'settings-label';
+  objLabel.htmlFor = `settingsCustomLogObj_${n}`;
+  objLabel.dataset.i18n = 'settings.customLogs.objectLabel';
+  objLabel.textContent = t('settings.customLogs.objectLabel');
+  const objInput = document.createElement('input');
+  objInput.type = 'text';
+  objInput.id = `settingsCustomLogObj_${n}`;
+  objInput.className = 'settings-text settings-text--wide';
+  objInput.dataset.role = 'object';
+  objInput.autocomplete = 'off';
+  objInput.spellcheck = false;
+  objInput.placeholder = 'Log__c';
+  objInput.value = entry.objectApiName || '';
+  objWrap.append(objLabel, objInput);
+
+  const fieldsWrap = document.createElement('div');
+  fieldsWrap.className = 'settings-field settings-custom-logs-fields';
+  const fieldsLabel = document.createElement('label');
+  fieldsLabel.className = 'settings-label';
+  fieldsLabel.htmlFor = `settingsCustomLogFields_${n}`;
+  fieldsLabel.dataset.i18n = 'settings.customLogs.fieldsLabel';
+  fieldsLabel.textContent = t('settings.customLogs.fieldsLabel');
+  const fieldsInput = document.createElement('input');
+  fieldsInput.type = 'text';
+  fieldsInput.id = `settingsCustomLogFields_${n}`;
+  fieldsInput.className = 'settings-text settings-text--wide';
+  fieldsInput.dataset.role = 'fields';
+  fieldsInput.autocomplete = 'off';
+  fieldsInput.spellcheck = false;
+  fieldsInput.placeholder = 'Name, StackTrace__c, Message__c';
+  fieldsInput.value = (entry.fields || []).join(', ');
+  fieldsWrap.append(fieldsLabel, fieldsInput);
+
+  const removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
+  removeBtn.className = 'settings-secondary settings-custom-logs-remove';
+  removeBtn.dataset.settingsIcon = 'trash';
+  removeBtn.dataset.i18nAriaLabel = 'settings.customLogs.remove';
+  removeBtn.setAttribute('aria-label', t('settings.customLogs.remove'));
+  removeBtn.title = t('settings.customLogs.remove');
+  removeBtn.addEventListener('click', () => {
+    row.remove();
+    syncCustomLogsAddButton();
+  });
+
+  row.append(objWrap, fieldsWrap, removeBtn);
+  list.appendChild(row);
+  mountSettingsIcons(row);
+  syncCustomLogsAddButton();
+  return row;
+}
+
+function syncCustomLogsAddButton() {
+  const list = document.getElementById('settingsCustomLogsList');
+  const add = document.getElementById('settingsCustomLogsAdd');
+  if (!list || !add) return;
+  add.disabled = list.querySelectorAll('.settings-custom-logs-row').length >= APEX_LOG_CUSTOM_OBJECTS_MAX;
+}
+
+/** @param {{ objectApiName: string, fields: string[] }[]} objects */
+function renderCustomLogRows(objects) {
+  const list = document.getElementById('settingsCustomLogsList');
+  if (!list) return;
+  list.replaceChildren();
+  for (const o of objects || []) appendCustomLogRow(list, o);
+  syncCustomLogsAddButton();
+}
+
+function refreshCustomLogsI18n() {
+  document.querySelectorAll('#settingsCustomLogsList [data-i18n-aria-label]').forEach((el) => {
+    const label = t(el.getAttribute('data-i18n-aria-label') || '');
+    el.setAttribute('aria-label', label);
+    el.setAttribute('title', label);
+  });
+}
+
+function wireCustomLogsSettings() {
+  const list = document.getElementById('settingsCustomLogsList');
+  const add = document.getElementById('settingsCustomLogsAdd');
+  const save = document.getElementById('settingsCustomLogsSave');
+  const statusEl = document.getElementById('settingsCustomLogsStatus');
+  if (!list) return;
+  // Hasta cargar lo guardado no se puede editar: si no, el primer render borraría filas nuevas.
+  let loaded = false;
+  if (add) add.disabled = true;
+  if (save) save.disabled = true;
+  void loadExtensionSettings().then((cfg) => {
+    renderCustomLogRows(cfg.apexLogCustomObjects || []);
+    loaded = true;
+    list.dataset.loaded = 'true';
+    if (save) save.disabled = false;
+    syncCustomLogsAddButton();
+  });
+  // Importar una copia de seguridad (u otra pestaña) cambia la config: reflejarlo sin recargar.
+  window.addEventListener('sfoc:extension-settings-changed', () => {
+    if (!loaded) return;
+    renderCustomLogRows(getApexLogCustomObjects());
+  });
+  add?.addEventListener('click', () => {
+    if (!loaded) return;
+    if (list.querySelectorAll('.settings-custom-logs-row').length >= APEX_LOG_CUSTOM_OBJECTS_MAX) return;
+    appendCustomLogRow(list).querySelector('input')?.focus();
+  });
+  save?.addEventListener('click', async () => {
+    if (!loaded) return;
+    if (statusEl) statusEl.textContent = '';
+    const entries = [];
+    const invalid = [];
+    for (const row of list.querySelectorAll('.settings-custom-logs-row')) {
+      const objInput = /** @type {HTMLInputElement | null} */ (row.querySelector('[data-role="object"]'));
+      const fieldsInput = /** @type {HTMLInputElement | null} */ (row.querySelector('[data-role="fields"]'));
+      const objectApiName = String(objInput?.value || '').trim();
+      const fieldsRaw = String(fieldsInput?.value || '').trim();
+      if (!objectApiName && !fieldsRaw) continue;
+      const fields = normalizeApexLogCustomFields(fieldsRaw, objectApiName);
+      const ok = SF_OBJECT_API_NAME_RE.test(objectApiName) && fields.length > 0;
+      objInput?.setAttribute('aria-invalid', SF_OBJECT_API_NAME_RE.test(objectApiName) ? 'false' : 'true');
+      fieldsInput?.setAttribute('aria-invalid', fields.length ? 'false' : 'true');
+      if (!ok) {
+        invalid.push(objectApiName || '—');
+        continue;
+      }
+      entries.push({ objectApiName, fields });
+    }
+    if (invalid.length) {
+      // No guardamos nada a medias: así no se pierde en silencio una fila mal escrita.
+      if (statusEl) {
+        statusEl.textContent = t('settings.customLogs.invalid', { objects: invalid.join(', ') });
+        statusEl.style.color = '#f87171';
+      }
+      return;
+    }
+    const cfg = await saveExtensionSettings({ apexLogCustomObjects: entries });
+    renderCustomLogRows(cfg.apexLogCustomObjects || []);
+    if (statusEl) {
+      statusEl.textContent = t('settings.advancedSaved');
+      statusEl.style.color = '#94a3b8';
+    }
+  });
+}
+
 function fillAdvancedInputsFromConfig(cfg) {
   for (const key of EXTENSION_ADVANCED_FIELD_KEYS) {
     const el = document.getElementById(`adv_${key}`);
@@ -500,6 +660,7 @@ function wireAdvancedPanel() {
     if (statusEl) statusEl.textContent = '';
     const cfg = await resetExtensionSettings();
     fillAdvancedInputsFromConfig(cfg);
+    renderCustomLogRows(cfg.apexLogCustomObjects || []);
     if (statusEl) {
       statusEl.textContent = t('settings.advancedSaved');
       statusEl.style.color = '#94a3b8';
@@ -584,6 +745,7 @@ function wireLanguageSelect() {
     document.title = t('settings.pageTitle');
     refreshAdvancedFieldI18n();
     refreshGeneralTraceFieldI18n();
+    refreshCustomLogsI18n();
     refreshAppearanceSelectLabels();
   });
 }
@@ -879,12 +1041,14 @@ async function main() {
   document.documentElement.lang = getCurrentLang();
   document.title = t('settings.pageTitle');
   applyStaticTranslations();
+  mountSettingsIcons();
   const setActiveSettingsTab = wireSettingsTabs();
   wireLanguageSelect();
   mountLogiAccessRequest();
   mountLogiRevokeAccess();
   wireAppearanceSettings();
   wireGeneralTraceSettings();
+  wireCustomLogsSettings();
   wireAdvancedPanel();
   wireOrgsBackup();
   wireSfInjectSettings(t);

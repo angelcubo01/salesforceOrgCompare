@@ -10,9 +10,13 @@
   --fa-modified: #ffcb75;
   --fa-fault: #df93c6;
   padding: clamp(12px, 2vw, 24px);
-  overflow: auto;
+  /* The workbench contract is one scroll owner: the panel clips and .fa-shell scrolls. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   color: var(--fa-ink);
 }
+#flowAnalyzerPanel > .fa-shell { flex: 1 1 auto; }
 
 html[data-ui-theme="light"] #flowAnalyzerPanel {
   --fa-accent: #005b98;
@@ -25,12 +29,17 @@ html[data-ui-theme="light"] #flowAnalyzerPanel {
 #flowAnalyzerPanel [hidden] { display: none !important; }
 .fa-shell {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   min-height: 0;
   margin: 0;
   overflow: auto;
   font-size: 13px;
 }
+/* Direct children keep their natural height; only the state card (below) is allowed to grow. */
+.fa-shell > * { flex: 0 0 auto; }
+.fa-shell > .fa-state { flex: 1 1 auto; }
 .fa-setup {
   padding: 12px;
   border: 1px solid var(--fa-border);
@@ -273,12 +282,61 @@ html[data-ui-theme="light"] #flowAnalyzerPanel {
   overflow: hidden;
 }
 #faStatus:empty, #faFallback:empty { display: none; }
-#faStatus:not(:empty) {
-  padding: 12px;
-  border: 1px solid var(--fa-border);
+.fa-state {
+  --fa-state-tone: var(--fa-muted);
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  /* Fills whatever height the shell has left below the setup bar (the shell is a flex column), so it
+   * follows window resizes instead of guessing the chrome height. The floor keeps it readable. */
+  flex: 1 1 auto;
+  min-height: 220px;
+  padding: 32px 20px;
+  border: 1px dashed var(--fa-border);
   border-radius: 8px;
-  background: var(--fa-canvas);
+  background-color: var(--fa-canvas);
+  background-image: radial-gradient(var(--fa-border) 1px, transparent 1px);
+  background-size: 18px 18px;
   color: var(--fa-muted);
+  text-align: center;
+}
+/* The state is the dotted SURFACE; its content sits on a card that hugs the text (no fake full-size card behind). */
+.fa-state > * { position: relative; }
+.fa-state > .fa-state-icon,
+.fa-state > #faStatus,
+.fa-state > .fa-state-hint { z-index: 1; }
+.fa-state[data-tone="error"] { --fa-state-tone: var(--fa-removed); }
+.fa-state[data-tone="loading"] { --fa-state-tone: var(--fa-accent); }
+.fa-state-art { max-width: min(240px, 70%); height: auto; color: var(--fa-accent); opacity: .55; }
+.fa-state[data-tone="error"] .fa-state-art { color: var(--fa-removed); }
+.fa-state-icon:empty { display: none; }
+.fa-state-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--fa-panel);
+  border: 1px solid var(--fa-border);
+  color: var(--fa-state-tone);
+}
+.fa-state[data-tone="loading"] .fa-state-icon svg { animation: fa-spin 1s linear infinite; }
+.fa-state #faStatus {
+  margin: 0;
+  max-width: 46ch;
+  color: var(--fa-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.fa-state-hint { margin: 0; max-width: 52ch; color: var(--fa-muted); font-size: 12px; }
+.fa-state-hint:empty { display: none; }
+@keyframes fa-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .fa-state[data-tone="loading"] .fa-state-icon svg { animation: none; }
 }
 
 @media (max-width: 1050px) {

@@ -1,7 +1,8 @@
 import { runPanelRead } from './panelRead.js';
 import { bg } from '../core/bridge.js';
 import { t, getCurrentLang } from '../../shared/i18n.js';
-import { showToast, showToastWithSpinner, dismissSpinnerToast } from './toast.js';
+import { showToast } from './toast.js';
+import { createIcon } from '../workbench/iconRegistry.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import { buildOrgPicklistLabel } from '../../shared/orgPrefs.js';
 import {
@@ -80,7 +81,9 @@ function renderSummary(rows) {
     ['visibleOrgs', visible.length], ['operationalInstances', operationalInstances.size], ['uniqueActiveIncidents', uniqueIncidents.size],
     ['maintenancesNext7Days', maintenances], ['expiredSessions', expired]
   ];
-  root.innerHTML = cards.map(([label, value]) => `<div class="env-status-summary-card"><span>${escapeHtml(t(`envStatus.summary.${label}`))}</span><strong>${escapeHtml(String(value))}</strong></div>`).join('');
+  const icons = { visibleOrgs: 'building-factory-2', operationalInstances: 'circle-check', uniqueActiveIncidents: 'alert-triangle', maintenancesNext7Days: 'timeline-event', expiredSessions: 'lock' };
+  root.innerHTML = cards.map(([label, value]) => `<div class="env-status-summary-card env-status-summary-${label}"><span class="env-status-summary-icon" data-icon="${icons[label]}"></span><div><span>${escapeHtml(t(`envStatus.summary.${label}`))}</span><strong>${escapeHtml(rows.length ? String(value) : '—')}</strong></div></div>`).join('');
+  root.querySelectorAll('.env-status-summary-icon').forEach((slot) => slot.appendChild(createIcon(slot.dataset.icon, { size: 20 })));
 }
 function instanceDetails(row, detail) {
   const instance = object(detail?.instance || row.instance);
@@ -178,7 +181,7 @@ async function renderTable() {
   const tbody = document.getElementById('environmentStatusTbody'); const empty = document.getElementById('environmentStatusEmpty'); const updated = document.getElementById('environmentStatusUpdated'); if (!tbody) return;
   const extras = await chrome.storage.sync.get(['orgAliases', 'orgGroups']); const aliases = extras.orgAliases || {}; const groups = extras.orgGroups || {}; const rows = lastRows.filter(filterRow);
   if (updated && lastFetchedAt) updated.textContent = t('envStatus.lastUpdated', { when: date(lastFetchedAt) }); renderSummary(lastRows); tbody.innerHTML = '';
-  if (!rows.length) { if (empty) { empty.hidden = false; empty.textContent = lastRows.length ? t('envStatus.emptyFilter') : t('envStatus.emptyNoOrgs'); } return; } if (empty) empty.hidden = true;
+  if (!rows.length) { if (empty) { empty.hidden = false; empty.classList.remove('hidden'); empty.replaceChildren(createIcon(lastRows.length ? 'search' : 'inbox', { size: 24 }), Object.assign(document.createElement('span'), { textContent: lastRows.length ? t('envStatus.emptyFilter') : t('envStatus.emptyNoOrgs') })); } document.querySelector('.env-status-results-card')?.setAttribute('data-empty', ''); return; } if (empty) empty.hidden = true; document.querySelector('.env-status-results-card')?.removeAttribute('data-empty');
   rows.forEach((row) => { const main = rowHtml(row, aliases, groups); tbody.append(main); if (expandedOrgIds.has(String(row.orgId || row.saved?.id || ''))) tbody.append(createDetailRow(row)); });
   wire(tbody);
 }
@@ -289,11 +292,16 @@ function wireTimelineItem(button) {
   button.addEventListener('pointerleave', (event) => { const popover = document.getElementById('envStatusTimelinePopover'); if (!popover?.contains(event.relatedTarget)) hideTimelinePopover(button); });
   button.addEventListener('blur', () => hideTimelinePopover(button)); button.addEventListener('click', () => void openTimelineEvent(button));
 }
+/** The results card shows the dotted loading state while the environments are fetched (no toast). */
+function setResultsLoading(on) {
+  document.querySelector('.env-status-results-card')?.toggleAttribute('data-loading', on);
+  document.getElementById('environmentStatusRefreshBtn')?.toggleAttribute('disabled', on);
+}
 async function runLoad() {
-  if (getSelectedArtifactType() !== 'EnvironmentStatus') return; const status = document.getElementById('environmentStatusStatus'); const generation = ++renderGeneration; showToastWithSpinner(t('envStatus.loading')); if (status) status.textContent = t('envStatus.loading');
+  if (getSelectedArtifactType() !== 'EnvironmentStatus') return; const status = document.getElementById('environmentStatusStatus'); const generation = ++renderGeneration; setResultsLoading(true); renderSummary(lastRows); if (status) status.textContent = '';
   try { const res = await bg({ type: 'environmentStatus:getAll', locale: lang(), force: true }); if (!res?.ok) throw new Error(res?.error || 'Fetch failed'); if (generation !== renderGeneration) return; lastRows = array(res.rows); lastFetchedAt = String(res.fetchedAt || new Date().toISOString()); await renderTable(); if (status) status.textContent = ''; }
   catch (error) { void handleToolError(error, { artifact_type: 'EnvironmentStatus', phase: 'fetch' }); if (status) status.textContent = t('envStatus.fetchError'); showToast(String(error?.message || error), 'error'); }
-  finally { dismissSpinnerToast(); }
+  finally { setResultsLoading(false); }
 }
 export async function refreshEnvironmentStatusPanel() {
   if (getSelectedArtifactType() === 'EnvironmentStatus' && !lastRows.length) await runLoad();

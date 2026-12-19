@@ -14,6 +14,8 @@ import {
 } from '../../shared/deployCoverage.js';
 import { randomStagingId } from '../../shared/randomId.js';
 import { showToast } from './toast.js';
+import { createIcon } from '../workbench/iconRegistry.js';
+import { createStateCard, unauthorizedOptions } from './stateCard.js';
 import { copyTextToClipboard } from '../lib/copyText.js';
 import { handleToolError } from '../../shared/reportToolError.js';
 import { getReturnContext, returnToQuickEditEditor } from '../lib/quickEditDeployContext.js';
@@ -25,7 +27,7 @@ const POLL_ACTIVE_MS = 3000;
 const POLL_IDLE_MS = 15000;
 const PAGE_SIZE = 10;
 const DONUT_SIZE = 176;
-const ACTIVE_DONUT_SIZE = 152;
+const ACTIVE_DONUT_SIZE = 112;
 
 const COLOR_SUCCESS = '#22c55e';
 const COLOR_PROGRESS = '#0176d3';
@@ -127,6 +129,7 @@ function captureDeployDetailScrollAnchor() {
 
 function setPanelLoading(loading) {
   document.getElementById('deployStatusLoading')?.classList.toggle('hidden', !loading);
+  document.querySelector('.deploy-status-panel-inner')?.toggleAttribute('data-loading', !!loading);
 }
 
 function resolveDeployStatus(row, soap = {}) {
@@ -651,14 +654,19 @@ function findRowByAsyncId(data, asyncId) {
 
 function showPanelError(message) {
   const el = document.getElementById('deployStatusPanelError');
+  const inner = document.querySelector('.deploy-status-panel-inner');
   if (!el) return;
   if (!message) {
     el.classList.add('hidden');
-    el.textContent = '';
+    el.replaceChildren();
+    inner?.removeAttribute('data-error');
     return;
   }
-  el.textContent = message;
+  // The failure (no session, fetch error) is the shared state card, centred on the dotted frame; the rest hides.
+  const noSession = message === t('deployStatus.noSession');
+  el.replaceChildren(createStateCard(noSession ? unauthorizedOptions(message) : { kind: 'error', text: message }));
   el.classList.remove('hidden');
+  inner?.setAttribute('data-error', noSession ? 'session' : 'error');
 }
 
 function navigateToDetail(asyncId) {
@@ -1014,7 +1022,7 @@ function rerenderInlineFailedDeployments() {
   if (viewMode !== 'summary' || !lastPollData?.failedHistory) return;
   const scrollState = captureDeploySummaryScrollAnchor();
   const openStackTraceKeys = captureOpenDeployStackTraceKeys();
-  renderHistoryTable(lastPollData.failedHistory, 'failed');
+  renderHistoryTable(lastPollData);
   restoreOpenDeployStackTraces(openStackTraceKeys);
   restoreScrollAnchor(scrollState.container, scrollState.anchor);
 }
@@ -1043,80 +1051,101 @@ async function toggleInlineFailedDeployDetails(asyncId) {
   rerenderInlineFailedDeployments();
 }
 
-/**
- * @param {{ records: Array<Record<string, unknown>>, totalCount: number, page: number, pageSize: number }} history
- * @param {'failed'|'succeeded'} bucket
- */
-function renderHistoryTable(history, bucket) {
-  const tbodyId = bucket === 'failed' ? 'deployStatusFailedTbody' : 'deployStatusSucceededTbody';
-  const navId = bucket === 'failed' ? 'deployStatusFailedNav' : 'deployStatusSucceededNav';
-  const tbody = document.getElementById(tbodyId);
-  const nav = document.getElementById(navId);
-  if (!tbody || !nav) return;
+/** Failed and succeeded deployments are ONE table, newest first. */
+function historyRowTime(row) {
+  const ms = new Date(row?.completedDate || row?.startDate || row?.createdDate || 0).getTime();
+  return Number.isFinite(ms) ? ms : 0;
+}
 
+/**
+ * Paints the merged history. Both buckets come from the background paginated separately, so the rows of this page
+ * are merged and sorted by date (most recent first) instead of being listed failed-then-succeeded.
+ * @param {{ failedHistory?: { records?: Array<Record<string, unknown>> }, succeededHistory?: { records?: Array<Record<string, unknown>> } }} data
+ */
+function renderHistoryTable(data) {
+  const tbody = document.getElementById('deployStatusFailedTbody');
+  const spare = document.getElementById('deployStatusSucceededTbody');
+  if (!tbody) return;
   tbody.innerHTML = '';
-  const records = history?.records || [];
-  if (!records.length) {
+  if (spare) spare.innerHTML = '';
+  const rows = [
+    ...(data?.failedHistory?.records || []).map((row) => ({ row, failed: true })),
+    ...(data?.succeededHistory?.records || []).map((row) => ({ row, failed: false }))
+  ].sort((a, b) => historyRowTime(b.row) - historyRowTime(a.row));
+
+  for (const { row, failed } of rows) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td colspan="${bucket === 'failed' ? 5 : 4}" class="deploy-status-empty-row">${escapeHtml(t('deployStatus.historyEmpty'))}</td>`;
+    const asyncId = String(row.asyncId || '');
+    tr.classList.toggle('deploy-status-row-selected', row.asyncId === selectedAsyncId);
+    tr.dataset.asyncId = asyncId;
+    tr.dataset.deployOutcome = failed ? 'failed' : 'succeeded';
+    const dateVal = row.completedDate || row.startDate;
+    const inlineDetail = failed ? inlineFailedDeployDetails.get(asyncId) : null;
+    const toggle = failed
+      ? `<button type="button" class="deploy-status-inline-toggle" data-toggle-deploy-inline="${escapeHtml(asyncId)}" aria-expanded="${inlineDetail ? 'true' : 'false'}" aria-label="${escapeHtml(t('deployStatus.viewDetails'))}" title="${escapeHtml(t('deployStatus.viewDetails'))}"></button>`
+      : '<span class="deploy-status-inline-toggle-spacer" aria-hidden="true"></span>';
+    tr.innerHTML = `
+      <td>${toggle}<button type="button" class="deploy-status-link-btn" data-view-deploy="${escapeHtml(asyncId)}">${escapeHtml(t('deployStatus.viewDetails'))}</button></td>
+      <td class="deploy-status-mono">${escapeHtml(asyncId)}</td>
+      <td>${buildStatusBadgeHtml(row)}</td>
+      <td>${failed ? escapeHtml(buildErrorsSummary(row)) : '—'}</td>
+      <td>${escapeHtml(formatDateTime(dateVal))}</td>
+    `;
     tbody.appendChild(tr);
-  } else {
-    for (const row of records) {
-      const tr = document.createElement('tr');
-      tr.classList.toggle('deploy-status-row-selected', row.asyncId === selectedAsyncId);
-      tr.dataset.asyncId = String(row.asyncId || '');
-      const dateVal = row.completedDate || row.startDate;
-      if (bucket === 'failed') {
-        const asyncId = String(row.asyncId || '');
-        const inlineDetail = inlineFailedDeployDetails.get(asyncId);
-        tr.innerHTML = `
-          <td><button type="button" class="deploy-status-inline-toggle" data-toggle-deploy-inline="${escapeHtml(asyncId)}" aria-expanded="${inlineDetail ? 'true' : 'false'}" aria-label="${escapeHtml(t('deployStatus.viewDetails'))}" title="${escapeHtml(t('deployStatus.viewDetails'))}"></button><button type="button" class="deploy-status-link-btn" data-view-deploy="${escapeHtml(row.asyncId)}">${escapeHtml(t('deployStatus.viewDetails'))}</button></td>
-          <td class="deploy-status-mono">${escapeHtml(row.asyncId)}</td>
-          <td>${buildStatusBadgeHtml(row)}</td>
-          <td>${escapeHtml(buildErrorsSummary(row))}</td>
-          <td>${escapeHtml(formatDateTime(dateVal))}</td>
-        `;
-        tbody.appendChild(tr);
-        if (inlineDetail) {
-          const detailRow = document.createElement('tr');
-          detailRow.className = 'deploy-status-inline-detail-row';
-          detailRow.dataset.deployInlineDetailId = asyncId;
-          const detailCell = document.createElement('td');
-          detailCell.colSpan = 5;
-          if (inlineDetail.state === 'loading') {
-            detailCell.innerHTML = `<div class="deploy-status-inline-detail deploy-status-inline-loading">${escapeHtml(t('deployStatus.loading'))}</div>`;
-          } else if (inlineDetail.state === 'error') {
-            detailCell.innerHTML = `<div class="deploy-status-inline-detail deploy-status-inline-error">${escapeHtml(decodeDeployText(inlineDetail.error || t('deployStatus.fetchError')))}</div>`;
-          } else {
-            detailCell.innerHTML = renderInlineFailedDeployDetail(inlineDetail.detail);
-          }
-          detailRow.appendChild(detailCell);
-          tbody.appendChild(detailRow);
-        }
+    if (inlineDetail) {
+      const detailRow = document.createElement('tr');
+      detailRow.className = 'deploy-status-inline-detail-row';
+      detailRow.dataset.deployInlineDetailId = asyncId;
+      const detailCell = document.createElement('td');
+      detailCell.colSpan = 5;
+      if (inlineDetail.state === 'loading') {
+        detailCell.innerHTML = `<div class="deploy-status-inline-detail deploy-status-inline-loading">${escapeHtml(t('deployStatus.loading'))}</div>`;
+      } else if (inlineDetail.state === 'error') {
+        detailCell.innerHTML = `<div class="deploy-status-inline-detail deploy-status-inline-error">${escapeHtml(decodeDeployText(inlineDetail.error || t('deployStatus.fetchError')))}</div>`;
       } else {
-        tr.innerHTML = `
-          <td><button type="button" class="deploy-status-link-btn" data-view-deploy="${escapeHtml(row.asyncId)}">${escapeHtml(t('deployStatus.viewDetails'))}</button></td>
-          <td class="deploy-status-mono">${escapeHtml(row.asyncId)}</td>
-          <td>${buildStatusBadgeHtml(row)}</td>
-          <td>${escapeHtml(formatDateTime(dateVal))}</td>
-        `;
+        detailCell.innerHTML = renderInlineFailedDeployDetail(inlineDetail.detail);
       }
-      if (bucket !== 'failed') tbody.appendChild(tr);
+      detailRow.appendChild(detailCell);
+      tbody.appendChild(detailRow);
     }
   }
+  renderHistoryEmptyState();
+  renderHistoryNav();
+}
 
-  const total = Number(history?.totalCount) || 0;
-  const page = Number(history?.page) || 0;
-  const pageSize = Number(history?.pageSize) || PAGE_SIZE;
-  const from = total === 0 ? 0 : page * pageSize + 1;
-  const to = Math.min(total, (page + 1) * pageSize);
-  const hasPrev = page > 0;
-  const hasNext = (page + 1) * pageSize < total;
+/** Both buckets share one table: when neither has rows on this page a single empty row is shown. */
+function renderHistoryEmptyState() {
+  const failed = document.getElementById('deployStatusFailedTbody');
+  const succeeded = document.getElementById('deployStatusSucceededTbody');
+  if (!failed || !succeeded) return;
+  if (failed.children.length) return;
+  const tr = document.createElement('tr');
+  tr.className = 'deploy-status-empty-row-wrap';
+  tr.innerHTML = `<td colspan="5" class="deploy-status-empty-row">${escapeHtml(t('deployStatus.historyEmpty'))}</td>`;
+  failed.appendChild(tr);
+}
 
+/**
+ * One navigation bar for the merged table. It moves both buckets together, so the counter shows the combined
+ * range and Next stays enabled while either bucket still has more pages.
+ */
+function renderHistoryNav() {
+  const nav = document.getElementById('deployStatusFailedNav');
+  if (!nav || !lastPollData) return;
+  const failed = lastPollData.failedHistory || {};
+  const succeeded = lastPollData.succeededHistory || {};
+  const pageSize = Number(failed.pageSize) || Number(succeeded.pageSize) || PAGE_SIZE;
+  const total = (Number(failed.totalCount) || 0) + (Number(succeeded.totalCount) || 0);
+  const shown = (failed.records?.length || 0) + (succeeded.records?.length || 0);
+  const seen = Math.min(failedPage * pageSize, Number(failed.totalCount) || 0) + Math.min(succeededPage * pageSize, Number(succeeded.totalCount) || 0) + shown;
+  const from = shown === 0 ? 0 : seen - shown + 1;
+  const to = seen;
+  const hasPrev = failedPage > 0 || succeededPage > 0;
+  const hasNext = (failedPage + 1) * pageSize < (Number(failed.totalCount) || 0) || (succeededPage + 1) * pageSize < (Number(succeeded.totalCount) || 0);
   nav.innerHTML = `
-    <button type="button" class="deploy-status-page-btn" data-page-bucket="${bucket}" data-page-dir="prev" ${hasPrev ? '' : 'disabled'}>${escapeHtml(t('deployStatus.prev'))}</button>
+    <button type="button" class="deploy-status-page-btn" data-page-bucket="all" data-page-dir="prev" ${hasPrev ? '' : 'disabled'}>${escapeHtml(t('deployStatus.prev'))}</button>
     <span class="deploy-status-page-info">${escapeHtml(t('deployStatus.pageInfo', { from, to, total }))}</span>
-    <button type="button" class="deploy-status-page-btn" data-page-bucket="${bucket}" data-page-dir="next" ${hasNext ? '' : 'disabled'}>${escapeHtml(t('deployStatus.next'))}</button>
+    <button type="button" class="deploy-status-page-btn" data-page-bucket="all" data-page-dir="next" ${hasNext ? '' : 'disabled'}>${escapeHtml(t('deployStatus.next'))}</button>
   `;
 }
 
@@ -1179,6 +1208,7 @@ function renderActiveCard(data) {
 
   card.innerHTML = `
     <div class="deploy-status-active-top">
+      <div class="deploy-status-active-main">
       <div class="deploy-status-active-head">
         ${buildStatusBadgeHtml(active, activeSoap, { useLongTitle: true })}
         ${
@@ -1190,8 +1220,6 @@ function renderActiveCard(data) {
             : ''
         }
       </div>
-      ${buildActiveChartsHtml()}
-    </div>
     <dl class="deploy-status-active-meta-grid">
       <div class="deploy-status-active-meta-item">
         <dt>${escapeHtml(t('deployStatus.metaName'))}</dt>
@@ -1221,6 +1249,9 @@ function renderActiveCard(data) {
           ? `<button type="button" class="deploy-status-cancel-btn" data-cancel-deploy="${escapeHtml(active.asyncId)}">${escapeHtml(t('deployStatus.cancelDeploy'))}</button>`
           : ''
       }
+    </div>
+      </div>
+      ${buildActiveChartsHtml()}
     </div>
   `;
   renderDonutsForRow(active, activeSoap || {}, ACTIVE_DEPLOY_CHART_IDS, ACTIVE_DONUT_SIZE);
@@ -1732,6 +1763,37 @@ async function openDeployCoverageModal() {
   );
 }
 
+/**
+ * The "org used to open source" picker belongs to the errors it affects: it sits at the top of the first visible
+ * errors card (component errors, else test failures) instead of floating between cards.
+ */
+function placeSourcePickerInFirstErrorCard() {
+  const host = document.getElementById('deployStatusSourceOrgPickerHost');
+  if (!host) return;
+  const card = ['deployStatusFailuresSection', 'deployStatusTestFailuresSection']
+    .map((id) => document.getElementById(id))
+    .find((el) => el && !el.classList.contains('hidden'));
+  const heading = card?.querySelector('.deploy-status-detail-section-title');
+  if (card && heading) heading.after(host);
+}
+
+/** One real icon per detail section, taken from the shared sprite (same icons as the rest of the tools). */
+const DETAIL_SECTION_ICONS = {
+  deployStatusFailuresSection: 'alert-circle',
+  deployStatusTestFailuresSection: 'flask',
+  deployStatusCoverageWarningsSection: 'chart-donut',
+  deployStatusSlowTestsSection: 'timeline-event',
+  deployStatusComponentsSection: 'package'
+};
+
+function decorateDetailSectionTitles() {
+  for (const [id, icon] of Object.entries(DETAIL_SECTION_ICONS)) {
+    const title = document.querySelector(`#${id} .deploy-status-detail-section-title`);
+    if (!title || title.querySelector(':scope > .sfoc-icon')) continue;
+    title.prepend(createIcon(icon, { size: 16 }));
+  }
+}
+
 function renderDetailView(data) {
   const detail = data?.detail;
   if (!detail?.row) {
@@ -1778,6 +1840,8 @@ function renderDetailView(data) {
     renderCoverageWarningsSection(rawSoap);
     renderSlowTestsSection(rawSoap);
     renderComponentsSection(rawSoap);
+    placeSourcePickerInFirstErrorCard();
+    decorateDetailSectionTitles();
   } else {
     sourcePickerHost?.classList.add('hidden');
     renderGlobalError(row, {});
@@ -1808,8 +1872,7 @@ function renderSummaryView(data) {
   }
   renderActiveCard(data);
   renderPendingQueueTable(data?.pendingQueue || data?.pendingHistory, data?.active?.asyncId);
-  renderHistoryTable(data?.failedHistory, 'failed');
-  renderHistoryTable(data?.succeededHistory, 'succeeded');
+  renderHistoryTable(data);
   restoreOpenDeployStackTraces(openStackTraceKeys);
   restoreScrollAnchor(scrollState.container, scrollState.anchor);
 }
@@ -2115,10 +2178,22 @@ export function setupDeployStatusPanel() {
     if (pageBtn && !pageBtn.hasAttribute('disabled')) {
       const bucket = pageBtn.getAttribute('data-page-bucket');
       const dir = pageBtn.getAttribute('data-page-dir');
-      if (bucket === 'failed') {
-        failedPage = Math.max(0, failedPage + (dir === 'next' ? 1 : -1));
+      const step = dir === 'next' ? 1 : -1;
+      const size = Number(lastPollData?.failedHistory?.pageSize) || Number(lastPollData?.succeededHistory?.pageSize) || PAGE_SIZE;
+      // Each bucket has its own number of pages: only advance the ones that still have rows, never past their end.
+      const canAdvance = (page, total) => (page + 1) * size < (Number(total) || 0);
+      if (bucket === 'all') {
+        if (step > 0) {
+          if (canAdvance(failedPage, lastPollData?.failedHistory?.totalCount)) failedPage += 1;
+          if (canAdvance(succeededPage, lastPollData?.succeededHistory?.totalCount)) succeededPage += 1;
+        } else {
+          failedPage = Math.max(0, failedPage - 1);
+          succeededPage = Math.max(0, succeededPage - 1);
+        }
+      } else if (bucket === 'failed') {
+        failedPage = Math.max(0, failedPage + step);
       } else if (bucket === 'succeeded') {
-        succeededPage = Math.max(0, succeededPage + (dir === 'next' ? 1 : -1));
+        succeededPage = Math.max(0, succeededPage + step);
       }
       void refreshDeployStatusPanel();
     }

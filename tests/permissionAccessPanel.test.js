@@ -43,7 +43,9 @@ describe('permission access panel', () => {
     expect(html).not.toContain('data-i18n="permissionAccess.subtitle"');
     expect(html).not.toContain('data-i18n="permissionAccess.matrixHint"');
     expect(html).not.toContain('data-i18n="permissionAccess.queueHint"');
-    expect(css).toMatch(/\.sfoc-tool-panel\.permission-access-panel\s*\{[^}]*overflow-y:\s*auto/);
+    // Workbench contract: the panel clips and exactly one inner wrapper owns the vertical scroll.
+    expect(css).toMatch(/\.sfoc-tool-panel\.permission-access-panel\s*\{[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/\.sfoc-tool-panel\.permission-access-panel\s*>\s*\.permission-access-inner\s*\{[^}]*overflow-y:\s*auto/);
     expect(css).toMatch(/\.permission-access-flow-scroll\s*\{[^}]*overflow:\s*visible/);
     expect(css).toMatch(/\.permission-access-table-wrap\s*\{[^}]*overflow-x:\s*auto/);
     expect(css).toMatch(/\.permission-access-matrix-table-wrap\s*\{[^}]*max-height:\s*min\(54vh,\s*36rem\)[^}]*overflow:\s*auto/);

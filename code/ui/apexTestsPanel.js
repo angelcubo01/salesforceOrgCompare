@@ -889,7 +889,17 @@ function renderMethodRows(className) {
   const { methodTbody, classTbody, methodFilter } = getEls();
   if (!methodTbody) return;
   methodTbody.replaceChildren();
-  if (!className) return;
+  if (!className) {
+    const hintRow = document.createElement('tr');
+    hintRow.className = 'apex-tests-method-empty-row';
+    const hintCell = document.createElement('td');
+    hintCell.colSpan = 2;
+    hintCell.className = 'apex-tests-empty-cell';
+    hintCell.textContent = t('apexTests.methodsPickClass');
+    hintRow.appendChild(hintCell);
+    methodTbody.appendChild(hintRow);
+    return;
+  }
   const allMethods = methodsByClassCache.get(className) || [];
   const q = String(methodFilter?.value || '').trim().toLowerCase();
   const methods = q
@@ -900,6 +910,7 @@ function renderMethodRows(className) {
     tr.className = 'apex-tests-method-empty-row';
     const td = document.createElement('td');
     td.colSpan = 2;
+    td.className = 'apex-tests-empty-cell';
     td.textContent = allMethods.length ? t('apexTests.noMatchingMethods') : t('apexTests.noMethodsUseFallback');
     tr.appendChild(td);
     methodTbody.appendChild(tr);
@@ -971,9 +982,15 @@ function refreshSelectionTree() {
       : t('apexTests.runAllLocalButton');
   }
   if (!classNames.length) {
-    const empty = document.createElement('p');
+    const empty = document.createElement('div');
     empty.className = 'apex-tests-tree-empty';
-    empty.textContent = t('apexTests.treeEmpty');
+    const title = document.createElement('p');
+    title.className = 'apex-tests-tree-empty-title';
+    title.textContent = t('apexTests.treeEmpty');
+    const hint = document.createElement('p');
+    hint.className = 'apex-tests-tree-empty-hint';
+    hint.textContent = t('apexTests.treeEmptyHint');
+    empty.append(title, hint);
     selectionTree.appendChild(empty);
     return;
   }
@@ -1564,6 +1581,8 @@ export function setupApexTestsPanel() {
     openApexTestsRunnerView();
     void refreshApexTestsPanel();
   });
+  // The empty-state button reuses the real "Select & run" action instead of duplicating it.
+  document.querySelector('[data-apex-tests-open-runner]')?.addEventListener('click', () => openRunner?.click());
   document.getElementById('apexTestsRefreshRunsBtn')?.addEventListener('click', async (event) => {
     const btn = /** @type {HTMLButtonElement} */ (event.currentTarget);
     if (btn.disabled) return;

@@ -105,7 +105,6 @@ export const WORKBENCH_HEADER_ACTIONS = Object.freeze({
   permissionAccessApply: action({ id: 'permission-access-apply', labelKey: 'permissionAccess.apply', icon: 'shield-cog', targetId: 'permissionAccessApplyBtn', variant: 'primary', risk: 'write', priority: 1, allowOverflow: false }),
   eventLoadChannels: action({ id: 'event-load-channels', labelKey: 'eventMonitor.loadChannels', icon: ACTION_ICONS.refresh, targetId: 'eventMonitorLoadChannelsBtn', variant: 'primary', priority: 1, allowOverflow: false }),
   environmentRefresh: action({ id: 'environment-refresh', labelKey: 'envStatus.refresh', icon: ACTION_ICONS.refresh, targetId: 'environmentStatusRefreshBtn', variant: 'primary', priority: 1, allowOverflow: false }),
-  limitsRefresh: action({ id: 'limits-refresh', labelKey: 'orgLimits.refresh', icon: ACTION_ICONS.refresh, targetId: 'orgLimitsRefreshBtn', variant: 'primary', priority: 1, allowOverflow: false }),
   deployRefresh: action({ id: 'deploy-refresh', labelKey: 'deployStatus.refresh', icon: ACTION_ICONS.refresh, targetId: 'deployStatusRefreshBtn', variant: 'primary', priority: 1, allowOverflow: false }),
   bulkLoad: action({ id: 'bulk-load', labelKey: 'bulkJob.load', icon: ACTION_ICONS.download, targetId: 'bulkJobLoadBtn', variant: 'primary', priority: 1, allowOverflow: false }),
   logsRefresh: action({ id: 'logs-refresh', labelKey: 'debugLogs.refresh', icon: ACTION_ICONS.refresh, targetId: 'debugLogBrowserRefreshBtn', variant: 'primary', priority: 1, allowOverflow: false }),
@@ -262,7 +261,7 @@ export const WORKBENCH_WORKSPACES = Object.freeze([
     id: 'object-describe', categoryId: 'analysis', labelKey: 'workbench.workspace.objectDescribe',
     descriptionKey: 'workbench.workspace.objectDescribeDescription', icon: 'schema',
     aliases: ['schema', 'describe'], keywords: ['object', 'fields'],
-    tabs: [tab('main', 'workbench.tab.schema', 'ObjectDescribe', 'analysis', 'objectDescribePanel', 'single', 'read', [WORKBENCH_HEADER_ACTIONS.objectDescribe])]
+    tabs: [tab('main', 'workbench.tab.schema', 'ObjectDescribe', 'analysis', 'objectDescribePanel', 'single', 'read', [])]
   }),
   workspace({
     id: 'data-workbench', categoryId: 'development', labelKey: 'workbench.workspace.dataWorkbench',
@@ -286,7 +285,7 @@ export const WORKBENCH_WORKSPACES = Object.freeze([
     id: 'org-limits', categoryId: 'monitoring', labelKey: 'workbench.workspace.orgLimits',
     descriptionKey: 'workbench.workspace.orgLimitsDescription', icon: 'gauge',
     aliases: ['limits'], keywords: ['quota', 'usage'],
-    tabs: [tab('main', 'workbench.tab.limits', 'OrgLimits', 'monitoring', 'orgLimitsPanel', 'single', 'read', [WORKBENCH_HEADER_ACTIONS.limitsRefresh])]
+    tabs: [tab('main', 'workbench.tab.limits', 'OrgLimits', 'monitoring', 'orgLimitsPanel', 'single', 'read', [])]
   }),
   workspace({
     id: 'deploy-status', categoryId: 'monitoring', labelKey: 'workbench.workspace.deployStatus',

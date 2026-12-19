@@ -28,7 +28,7 @@
           data-i18n-aria-label="popup.help.openTitle"
           aria-haspopup="dialog"
         >
-          <span class="popup-help-icon" aria-hidden="true">?</span>
+          <span class="popup-help-icon" data-settings-icon="help-circle" aria-hidden="true"></span>
         </button>
         <button
           type="button"
@@ -74,7 +74,7 @@
     </div>
 
     <section>
-      <h3 data-i18n="popup.savedOrgs">Tus entornos</h3>
+      <h3 class="popup-section-title"><span class="popup-section-icon" data-settings-icon="database" aria-hidden="true"></span><span data-i18n="popup.savedOrgs">Tus entornos</span></h3>
       <p class="section-hint" data-i18n="popup.savedOrgsHint">Arrastra el asa ⋮⋮ solo dentro del mismo grupo (o entre entornos sin grupo). Ese orden se usa en los desplegables de la aplicación.</p>
       <ul id="savedList" class="list">
         <li class="row orgs-loading-row" id="savedListLoading" aria-busy="true" hidden>
@@ -87,7 +87,7 @@
     </section>
 
     <section>
-      <h3 data-i18n="popup.detectedOrg">Entorno en esta pestaña</h3>
+      <h3 class="popup-section-title"><span class="popup-section-icon" data-settings-icon="cloud" aria-hidden="true"></span><span data-i18n="popup.detectedOrg">Entorno en esta pestaña</span></h3>
       <div id="detectedRow" class="row muted" data-i18n="popup.noDetected">No se ha detectado ningún entorno Salesforce</div>
     </section>
 

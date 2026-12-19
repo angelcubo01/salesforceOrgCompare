@@ -1879,6 +1879,30 @@ function formatApexTestOutcome(outcome) {
   return translated === key ? raw : translated;
 }
 
+/**
+ * Method-level result as the same icon + colour chip used for the job status, so a
+ * failure reads at a glance instead of being the plain word "Fail" in a grey cell.
+ * The label stays the translated outcome text; only the presentation changes.
+ */
+function buildMethodOutcomeChip(outcome) {
+  const raw = outcome != null ? String(outcome).trim() : '';
+  let meta = { icon: 'dot', tone: 'unknown' };
+  if (raw === 'Pass') meta = { icon: 'check', tone: 'completed' };
+  else if (raw === 'Fail' || raw === 'CompileFail') meta = { icon: 'x', tone: 'failed' };
+  else if (raw === 'Skip') meta = { icon: 'pause', tone: 'queued' };
+  const chip = document.createElement('span');
+  chip.className = `apex-tests-status-chip apex-tests-status-${meta.tone} apex-tests-outcome-chip`;
+  const icon = document.createElement('span');
+  icon.className = 'apex-tests-status-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.appendChild(createStatusIconSvg(meta.icon));
+  const label = document.createElement('span');
+  label.className = 'apex-tests-status-label';
+  label.textContent = formatApexTestOutcome(outcome);
+  chip.append(icon, label);
+  return chip;
+}
+
 function escapeRegexLiteral(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -2235,11 +2259,12 @@ function appendMethodRow(tb, row, orgId) {
     c2.textContent = '—';
   }
   const c3 = document.createElement('td');
-  c3.textContent = formatApexTestOutcome(row.Outcome);
+  c3.appendChild(buildMethodOutcomeChip(row.Outcome));
   const c4 = document.createElement('td');
   c4.className = 'apex-tests-runs-msg-cell';
   const msgText = row.Message != null ? String(row.Message).trim() : '';
   c4.textContent = msgText || '—';
+  if (!msgText) c4.classList.add('is-placeholder');
   const c5 = document.createElement('td');
   c5.className = 'apex-tests-runs-stack-cell';
   const stackText = row?.StackTrace != null ? String(row.StackTrace).trim() : '';
@@ -2249,6 +2274,7 @@ function appendMethodRow(tb, row, orgId) {
     c5.appendChild(pre);
   } else {
     c5.textContent = '—';
+    c5.classList.add('is-placeholder');
   }
   rtr.appendChild(c1);
   rtr.appendChild(c2);

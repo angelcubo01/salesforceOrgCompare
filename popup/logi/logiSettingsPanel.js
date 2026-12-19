@@ -11,6 +11,7 @@ import {
 import { mapLogiErrorToI18nKey } from '../../shared/logi/logiErrors.js';
 import { confirmSfocAction } from '../../code/ui/sfocModal.js';
 import { buildLogiProviderViewModel, providerIdFor, PROVIDER_ORDER } from './logiSettingsModel.js';
+import { LOGI_PROVIDER_ICONS, mountSettingsIcons } from '../settingsIcons.js';
 
 /**
  * Settings > Logi.
@@ -451,6 +452,7 @@ function renderModes() {
     radio.setAttribute('aria-expanded', String(view.expanded));
     if (type) radio.setAttribute('aria-controls', `settingsLogiForm-${type}`);
     const title = el('span', 'settings-logi-mode-title', type ? providerLabelFor(type) : t('settings.logi.modeFree'));
+    title.dataset.settingsIcon = LOGI_PROVIDER_ICONS[type || 'free'] || 'api';
     const desc = el('span', 'settings-logi-mode-desc', type ? t('settings.logi.providerOwnKey') : t('settings.logi.modeFreeDesc'));
     const state = el('span', 'settings-logi-mode-state');
     state.append(badge(view.badge));
@@ -476,6 +478,7 @@ function renderModes() {
     });
     wrap.append(row);
   }
+  mountSettingsIcons(wrap);
   if (focusedId) document.getElementById(focusedId)?.focus?.();
 }
 

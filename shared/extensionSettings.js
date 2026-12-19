@@ -166,8 +166,67 @@ const DEFAULTS = {
   setupAuditQueryDefaultLimit: 15_000,
   fieldHistoryQueryDefaultLimit: 5000,
   anonymousApexLogSearchMaxAttempts: 5,
-  anonymousApexLogSearchDelayMs: 800
+  anonymousApexLogSearchDelayMs: 800,
+  /**
+   * Objetos de log propios de la org (p. ej. Log__c) que el visor de Apex logs muestra en
+   * Network → Logs personalizados. Cada entrada: { objectApiName, fields: string[] }.
+   * @type {{ objectApiName: string, fields: string[] }[]}
+   */
+  apexLogCustomObjects: []
 };
+
+export const APEX_LOG_CUSTOM_OBJECTS_MAX = 10;
+export const APEX_LOG_CUSTOM_FIELDS_MAX = 30;
+const SF_IDENTIFIER_RE = /^[A-Za-z][A-Za-z0-9_]{0,79}$/;
+const SF_FIELD_PATH_RE = /^[A-Za-z][A-Za-z0-9_]{0,79}(\.[A-Za-z][A-Za-z0-9_]{0,79}){0,4}$/;
+
+/**
+ * Lista de campos (array o texto separado por comas/saltos de línea). Quita el prefijo
+ * `Objeto.` si coincide con el objeto, descarta nombres no válidos y duplicados.
+ * @param {unknown} raw
+ * @param {string} objectApiName
+ * @returns {string[]}
+ */
+export function normalizeApexLogCustomFields(raw, objectApiName = '') {
+  const list = Array.isArray(raw) ? raw : String(raw ?? '').split(/[,;\n]/);
+  const objPrefix = objectApiName ? `${objectApiName.toLowerCase()}.` : '';
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    let f = String(item ?? '').trim();
+    if (objPrefix && f.toLowerCase().startsWith(objPrefix)) f = f.slice(objPrefix.length);
+    if (!f || !SF_FIELD_PATH_RE.test(f)) continue;
+    const key = f.toLowerCase();
+    if (key === 'id' || seen.has(key)) continue;
+    seen.add(key);
+    out.push(f);
+    if (out.length >= APEX_LOG_CUSTOM_FIELDS_MAX) break;
+  }
+  return out;
+}
+
+/**
+ * @param {unknown} raw
+ * @returns {{ objectApiName: string, fields: string[] }[]}
+ */
+export function normalizeApexLogCustomObjects(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const objectApiName = String(entry.objectApiName ?? '').trim();
+    if (!SF_IDENTIFIER_RE.test(objectApiName)) continue;
+    const key = objectApiName.toLowerCase();
+    if (seen.has(key)) continue;
+    const fields = normalizeApexLogCustomFields(entry.fields, objectApiName);
+    if (!fields.length) continue;
+    seen.add(key);
+    out.push({ objectApiName, fields });
+    if (out.length >= APEX_LOG_CUSTOM_OBJECTS_MAX) break;
+  }
+  return out;
+}
 
 /** @type {typeof DEFAULTS} */
 let cache = { ...DEFAULTS };
@@ -240,6 +299,10 @@ function normalizeConfig(partial) {
     }
     if (k === 'apexTestsSkipCodeCoverage') {
       next[k] = src[k] === true;
+      continue;
+    }
+    if (k === 'apexLogCustomObjects') {
+      next[k] = normalizeApexLogCustomObjects(src[k]);
       continue;
     }
     if (src[k] != null) next[k] = clampField(k, src[k]);
@@ -456,6 +519,14 @@ export function getAnonymousApexLogSearchMaxAttempts() {
 
 export function getAnonymousApexLogSearchDelayMs() {
   return cache.anonymousApexLogSearchDelayMs;
+}
+
+/** @returns {{ objectApiName: string, fields: string[] }[]} */
+export function getApexLogCustomObjects() {
+  return normalizeApexLogCustomObjects(cache.apexLogCustomObjects).map((o) => ({
+    objectApiName: o.objectApiName,
+    fields: [...o.fields]
+  }));
 }
 
 /** Expuesto para tests de normalización. */

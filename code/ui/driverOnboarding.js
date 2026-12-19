@@ -1,5 +1,6 @@
 import { t } from '../../shared/i18n.js';
 import { getToolOnboardingTour } from './toolOnboardingTours.js';
+import { WORKBENCH_HEADER_ACTIONS } from '../workbench/workspaceRegistry.js';
 
 const TARGET_WAIT_MS = 4000;
 const TARGET_POLL_MS = 40;
@@ -42,22 +43,43 @@ function createTourIcon(icon) {
   return svg;
 }
 
-function decoratePopover(popover, item, totalSteps) {
+function decoratePopover(popover, item, stepIndex, totalSteps) {
   const presentation = presentationForStep(item.id);
   const title = popover.title;
   const description = popover.description;
   if (!title || !description) return;
 
   popover.wrapper.dataset.tourStep = item.id;
+  popover.wrapper.dataset.tourTone = presentation.tone;
+  // Driver.js fija `style.display` en el título; el apilado vive en un
+  // contenedor propio para que badge y título no compartan línea.
   title.replaceChildren();
+  const stack = document.createElement('span');
+  stack.className = 'sfoc-driver-title-stack';
   const badge = document.createElement('span');
   badge.className = `sfoc-driver-step-badge is-${presentation.tone}${presentation.animated ? ' is-animated' : ''}`;
   badge.appendChild(createTourIcon(presentation.icon));
-  badge.appendChild(document.createTextNode(t(presentation.labelKey)));
+  const badgeLabel = document.createElement('span');
+  badgeLabel.textContent = t(presentation.labelKey);
+  badge.appendChild(badgeLabel);
   const titleText = document.createElement('span');
   titleText.className = 'sfoc-driver-step-title';
   titleText.textContent = t(item.titleKey);
-  title.append(badge, titleText);
+  stack.append(badge, titleText);
+  title.appendChild(stack);
+
+  popover.wrapper.querySelector('.sfoc-driver-meter')?.remove();
+  if (totalSteps > 1 && Number.isInteger(stepIndex)) {
+    const meter = document.createElement('span');
+    meter.className = `sfoc-driver-meter is-${presentation.tone}`;
+    meter.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.className = 'sfoc-driver-meter-fill';
+    fill.style.setProperty('--sfoc-tour-from', `${(Math.max(stepIndex, 0) / totalSteps) * 100}%`);
+    fill.style.setProperty('--sfoc-tour-to', `${((stepIndex + 1) / totalSteps) * 100}%`);
+    meter.appendChild(fill);
+    popover.wrapper.prepend(meter);
+  }
 
   description.replaceChildren();
   const guidance = document.createElement('p');
@@ -75,13 +97,6 @@ function decoratePopover(popover, item, totalSteps) {
       : t(presentation.noteKey);
     note.appendChild(document.createTextNode(noteText));
     description.appendChild(note);
-  }
-  if (item.id === 'overview') {
-    const keyboardNote = document.createElement('p');
-    keyboardNote.className = 'sfoc-driver-note is-keyboard';
-    keyboardNote.appendChild(createTourIcon('sliders'));
-    keyboardNote.appendChild(document.createTextNode(t('onboarding.common.keyboardHint')));
-    description.appendChild(keyboardNote);
   }
 }
 
@@ -104,9 +119,72 @@ function isElementVisible(element) {
   return element.getClientRects().length > 0;
 }
 
+/** targetId del control legacy -> id de la acción que lo replica en la cabecera v2. */
+const HEADER_ACTION_BY_TARGET = new Map(
+  Object.values(WORKBENCH_HEADER_ACTIONS)
+    .filter((action) => action.handler?.targetId)
+    .map((action) => [action.handler.targetId, action.id])
+);
+
+function cssEscape(value) {
+  return globalThis.CSS?.escape ? globalThis.CSS.escape(value) : String(value).replace(/["\\]/g, '\\$&');
+}
+
+/**
+ * En v2 muchas acciones legacy quedan ocultas y la cabecera muestra una copia
+ * que delega en ellas. El tour debe señalar lo que el usuario ve: la copia de
+ * la cabecera o, si está en el menú de desbordamiento, el botón «Más acciones».
+ */
+function findHeaderProxy(selector) {
+  const idMatch = /^#([\w-]+)$/.exec(selector);
+  if (!idMatch) return undefined;
+  const targetId = idMatch[1];
+  const proxy = Array.from(document.querySelectorAll(`[data-source-id="${cssEscape(targetId)}"]`))
+    .find(isElementVisible);
+  if (proxy) return proxy;
+  const actionId = HEADER_ACTION_BY_TARGET.get(targetId);
+  if (!actionId) return undefined;
+  const actions = Array.from(document.querySelectorAll(`[data-action-id="${cssEscape(actionId)}"]`));
+  const visibleAction = actions.find((element) => !element.closest('.workbench-more-menu') && isElementVisible(element));
+  if (visibleAction) return visibleAction;
+  if (actions.some((element) => element.closest('.workbench-more-menu') && !element.hidden)) {
+    const more = document.getElementById('workbenchMoreActionsBtn');
+    if (isElementVisible(more)) return more;
+  }
+  return undefined;
+}
+
+/**
+ * Un anchor puede declarar alternativas separadas por coma, en orden de
+ * preferencia: muchas zonas solo existen con datos o en modo comparación, y el
+ * paso debe caer en el siguiente bloque visible en lugar de saltarse.
+ */
+function splitAnchorCandidates(selector) {
+  const parts = [];
+  let depth = 0;
+  let current = '';
+  for (const char of String(selector || '')) {
+    if (char === '[' || char === '(') depth += 1;
+    if (char === ']' || char === ')') depth -= 1;
+    if (char === ',' && depth === 0) {
+      if (current.trim()) parts.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += char;
+  }
+  if (current.trim()) parts.push(current.trim());
+  return parts;
+}
+
 function findVisibleElement(selector) {
-  const element = document.querySelector(selector);
-  return isElementVisible(element) ? element : undefined;
+  for (const candidate of splitAnchorCandidates(selector)) {
+    const element = document.querySelector(candidate);
+    if (isElementVisible(element)) return element;
+    const proxy = findHeaderProxy(candidate);
+    if (proxy) return proxy;
+  }
+  return undefined;
 }
 
 async function waitForRouteReady(definition) {
@@ -126,7 +204,8 @@ async function waitForRouteReady(definition) {
 function tagAnchors(definition) {
   const previous = new Map();
   for (const item of definition.steps) {
-    const element = document.querySelector(item.anchor);
+    const element = findVisibleElement(item.anchor)
+      || document.querySelector(splitAnchorCandidates(item.anchor)[0] || item.anchor);
     if (!element || previous.has(element)) continue;
     previous.set(element, element.getAttribute('data-onboarding-anchor'));
     element.setAttribute('data-onboarding-anchor', `${definition.toolId}.${item.id}`);
@@ -202,11 +281,17 @@ async function finalizeSession(session, outcome, { alreadyDestroyed = false } = 
 }
 
 function renderCustomPopover(popover, session, hookOptions) {
-  const activeStep = session.definition.steps[hookOptions?.index];
-  if (activeStep) decoratePopover(popover, activeStep, session.definition.steps.length);
+  const index = hookOptions?.index;
+  const activeStep = session.definition.steps[index];
+  if (activeStep) decoratePopover(popover, activeStep, index, session.definition.steps.length);
   popover.closeButton.setAttribute('aria-label', t('onboarding.common.skip'));
   popover.closeButton.title = t('onboarding.common.skip');
   popover.progress.setAttribute('aria-live', 'polite');
+  // Driver enfoca la X por defecto; la acción esperada en cada paso es avanzar.
+  requestAnimationFrame(() => {
+    if (popover.wrapper.contains(document.activeElement) && document.activeElement !== popover.closeButton) return;
+    popover.nextButton?.focus?.({ preventScroll: true });
+  });
 
   if (popover.footer.querySelector('.sfoc-driver-skip')) return;
   const skip = document.createElement('button');
@@ -319,7 +404,7 @@ export async function startDriverToolOnboarding(toolId, options = {}) {
       doneBtnText: t('onboarding.common.finish'),
       skipMissingElement: true,
       waitForElement: TARGET_WAIT_MS,
-      onPopoverRender: (popover) => renderCustomPopover(popover, session),
+      onPopoverRender: (popover, hookOptions) => renderCustomPopover(popover, session, hookOptions),
       onCloseClick: () => void finalizeSession(session, 'skipped'),
       onDoneClick: () => void finalizeSession(session, 'completed'),
       onDestroyStarted: () => void finalizeSession(session, 'skipped'),

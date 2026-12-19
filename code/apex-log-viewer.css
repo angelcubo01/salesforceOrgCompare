@@ -3273,3 +3273,87 @@ html[data-ui-theme='light'] .apex-log-error-card {
   color: var(--sfoc-color-text);
   box-shadow: inset 0 -2px 0 var(--sfoc-color-primary);
 }
+
+/* Network → Logs personalizados */
+.apex-log-custom-logs-user-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--alb-muted);
+}
+
+.apex-log-custom-logs-hint {
+  margin: 0 var(--sfoc-space-3) var(--sfoc-space-2);
+  font-size: 12px;
+  color: var(--alb-muted);
+}
+
+.apex-log-custom-logs-cell {
+  white-space: pre-wrap;
+  vertical-align: top;
+}
+
+/* Network → Logs personalizados: acabado */
+.apex-log-custom-logs-toolbar {
+  gap: 10px;
+}
+.apex-log-custom-logs-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.apex-log-custom-logs-toolbar-row > .apex-log-filter {
+  flex: 1 1 18rem;
+}
+.apex-log-custom-logs-toolbar-row > .apex-log-filter-select {
+  flex: 0 1 16rem;
+}
+.apex-log-custom-logs-toolbar-row > .apex-log-summary-chips {
+  margin-left: auto;
+}
+.apex-log-custom-logs-user-toggle[hidden] {
+  display: none;
+}
+.apex-log-custom-logs-empty p {
+  margin: 0;
+}
+.apex-log-custom-logs-empty-hint {
+  max-width: 46rem;
+  margin: 8px auto 0 !important;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.apex-log-custom-logs-table th {
+  white-space: nowrap;
+}
+.apex-log-custom-logs-col-first {
+  width: 1%;
+  white-space: nowrap;
+}
+.apex-log-custom-logs-line {
+  display: block;
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+}
+.apex-log-custom-logs-time {
+  display: block;
+  font-size: 11px;
+  color: var(--alb-muted);
+}
+.apex-log-custom-logs-cell.is-empty {
+  color: var(--alb-muted);
+}
+.apex-log-custom-logs-trunc {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--sfoc-color-border-strong);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--alb-muted);
+  vertical-align: middle;
+}

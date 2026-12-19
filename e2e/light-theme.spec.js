@@ -14,7 +14,7 @@ const TOOL_ROUTES = [
   ['development', 'QuickEdit', 'quickEditPanel'],
   ['development', 'LightningQuickEdit', 'lightningQuickEditPanel'],
   ['development', 'AnonymousApex', 'anonymousApexPanel'],
-  ['monitoring', 'QueryExplorer', 'queryExplorerPanel'],
+  ['development', 'QueryExplorer', 'queryExplorerPanel'],
   ['development', 'RestExplorer', 'restExplorerPanel'],
   ['development', 'DebugLogBrowser', 'debugLogBrowserPanel'],
   ['development', 'EventMonitor', 'eventMonitorPanel'],
@@ -254,7 +254,7 @@ test('comparador, formulario, tabla y editor cumplen WCAG A/AA completo', async 
   const page = await openExtensionPage(context, extensionId, 'code/code.html');
   const representatives = [
     ['comparator', 'Comparator', 'standardComparePanel'],
-    ['monitoring', 'QueryExplorer', 'queryExplorerPanel'],
+    ['development', 'QueryExplorer', 'queryExplorerPanel'],
     ['analysis', 'ObjectDescribe', 'objectDescribePanel'],
     ['development', 'QuickEdit', 'quickEditPanel']
   ];

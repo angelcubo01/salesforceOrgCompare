@@ -4,6 +4,7 @@
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
+import { createStateCard } from './stateCard.js';
 import { showToast, showToastWithSpinner, dismissSpinnerToast } from './toast.js';
 import { getSelectedArtifactType } from './artifactTypeUi.js';
 import { handleToolError, handleToolResponseFailure } from '../../shared/reportToolError.js';
@@ -309,6 +310,14 @@ function statusLabel(status) {
   return t(`metadataTypeCompare.status.${status}`);
 }
 
+/** Before the first comparison: the shared state card with its icon, on the dotted surface. */
+function showMetadataTypeEmptyCard() {
+  const mount = document.getElementById('metadataTypeCompareTableMount');
+  if (!mount) return;
+  mount.replaceChildren(createStateCard({ kind: 'info', icon: 'search', text: t('metadataTypeCompare.pickTypeAndCompare') }));
+  mount.setAttribute('data-state-surface', 'info');
+}
+
 function renderTable() {
   const mount = document.getElementById('metadataTypeCompareTableMount');
   if (!mount) return;
@@ -335,7 +344,6 @@ function renderTable() {
     if (selectedMemberKey) void openInComparator(selectedMemberKey);
   });
   toolbar.appendChild(openComparatorBtn);
-  mount.appendChild(toolbar);
 
   const scroll = document.createElement('div');
   scroll.className = 'setup-records-compare-table-scroll';
@@ -350,6 +358,7 @@ function renderTable() {
   table.appendChild(tbody);
   scroll.appendChild(table);
   mount.appendChild(scroll);
+  mount.appendChild(toolbar);
 
   const canOpenComparator = !!currentMetadataType;
 
@@ -532,7 +541,8 @@ async function runComparison() {
   selectedMemberKey = '';
   clearRetrieveCompareCache();
   setCompareChrome(true);
-  document.getElementById('metadataTypeCompareTableMount').innerHTML = '';
+  document.getElementById('metadataTypeCompareTableMount').replaceChildren();
+  document.getElementById('metadataTypeCompareTableMount').removeAttribute('data-state-surface');
 
   const gen = await beginMetadataTypeCompareUiSession();
   showToastWithSpinner(t('metadataTypeCompare.comparing'), {
@@ -776,9 +786,9 @@ export function invalidateMetadataTypeComparePanel() {
   compareInFlight = false;
   setCompareChrome(false);
   hideProgress();
-  document.getElementById('metadataTypeCompareTableMount').innerHTML = '';
+  showMetadataTypeEmptyCard();
   const status = document.getElementById('metadataTypeCompareStatus');
-  if (status) status.textContent = t('metadataTypeCompare.pickTypeAndCompare');
+  if (status) status.textContent = '';
 }
 
 export async function refreshMetadataTypeComparePanel() {
@@ -791,8 +801,11 @@ export async function refreshMetadataTypeComparePanel() {
   if (!compareInFlight) {
     const status = document.getElementById('metadataTypeCompareStatus');
     if (status && !mergedRows.length) {
-      status.textContent = t('metadataTypeCompare.pickTypeAndCompare');
+      status.textContent = '';
     }
+    const mount = document.getElementById('metadataTypeCompareTableMount');
+    // first open (nothing compared yet): guide the user with the shared card, never an empty box
+    if (mount && !mergedRows.length && !mount.children.length) showMetadataTypeEmptyCard();
   }
 }
 
