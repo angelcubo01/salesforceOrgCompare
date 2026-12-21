@@ -1,4 +1,4 @@
-import { sfInjectT } from '../../lib/strings.js';
+import { sfInjectCommonError, sfInjectT } from '../../lib/strings.js';
 import { isApexDebugLogsInjectPage } from '../matchers/debugLogPages.js';
 import { fetchDebugLogCatalog, openApexLogInViewer } from '../bridge.js';
 import { createSfocActionLink, findInjectedForLog } from './dom.js';
@@ -30,11 +30,12 @@ async function handleOpenLog(ctx, logId) {
     const res = await openApexLogInViewer(ctx.orgId, logId);
     if (!res?.ok) {
       const msg =
-        res?.reason === 'NO_SID'
+        sfInjectCommonError(res, ctx.lang) ||
+        (res?.reason === 'NO_SID'
           ? sfInjectT(ctx.lang, 'sfInject.debugLogOpenViewer.errorNoSession')
           : res?.reason === 'ORG_NOT_SAVED'
             ? sfInjectT(ctx.lang, 'sfInject.debugLogOpenViewer.errorOrgNotSaved')
-            : res?.error || sfInjectT(ctx.lang, 'sfInject.debugLogOpenViewer.errorOpen');
+            : res?.error || sfInjectT(ctx.lang, 'sfInject.debugLogOpenViewer.errorOpen'));
       ctx.onError?.(msg);
     }
   } finally {

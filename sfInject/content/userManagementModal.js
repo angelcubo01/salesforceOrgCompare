@@ -4,7 +4,7 @@ import { createUserPublicGroupsPanel } from './userPublicGroupsPanel.js';
 import { createUserManagementCache } from './userManagementCache.js';
 import { userManagementCopy } from './userManagementStrings.js';
 import { openUserLoginMenu } from './userLoginMenu.js';
-import { element as el, button, icon, loading, errorPanel, message, formatUserDate } from './userManagementUi.js';
+import { element as el, button, icon, loading, errorPanel, message, formatUserDate, applySfocTheme } from './userManagementUi.js';
 import { salesforcePermissionSetGroupPath, salesforcePermissionSetPath, salesforceSetupUserPath } from './userManagementUrls.js';
 import { buildSfocQuickLinkUrl } from '../lib/quickLinkNavigation.js';
 
@@ -33,6 +33,7 @@ async function savePermissionPresets(orgId, presets) {
 }
 export function openUserManagementModal(doc, options) {
   const { bridge, orgId, lang } = options;
+  const theme = options.theme;
   const copy = userManagementCopy(lang); const cache = options.cache || createUserManagementCache();
   const cachePrefix = orgId + ':' + options.user.id.slice(0, 15) + ':';
   let user = options.user; let activeTab = 'summary'; let closed = false; let menu = null;
@@ -41,7 +42,7 @@ export function openUserManagementModal(doc, options) {
   const palette = options.paletteRoot;
   const oldInert = palette?.inert; const oldHidden = palette?.getAttribute('aria-hidden');
   if (palette) { palette.inert = true; palette.setAttribute('aria-hidden', 'true'); }
-  const root = el(doc, 'section', 'sfoc-user-modal-layer');
+  const root = applySfocTheme(el(doc, 'section', 'sfoc-user-modal-layer'), theme);
   const backdrop = el(doc, 'div', 'sfoc-user-modal-backdrop');
   const dialog = el(doc, 'div', 'sfoc-user-modal'); dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true'); dialog.setAttribute('aria-labelledby', uid + '-title');
   const header = el(doc, 'header', 'sfoc-um-header'); const avatar = el(doc, 'span', 'sfoc-um-avatar'); avatar.setAttribute('aria-hidden', 'true');
@@ -57,7 +58,7 @@ export function openUserManagementModal(doc, options) {
   const openUser = button(doc, copy.open, 'open', () => { const path = salesforceSetupUserPath(user.id); if (path) doc.defaultView.open(path, '_blank', 'noopener,noreferrer'); }, { iconOnly: true });
   const login = button(doc, copy.loginAs, 'key', () => {
     if (menu && doc.querySelector('[data-sfoc-user-overlay="login"]')) { menu.close(); menu = null; return; }
-    menu = openUserLoginMenu(doc, { trigger: login, user, orgId, bridge, copy, onMessage: announce });
+    menu = openUserLoginMenu(doc, { trigger: login, user, orgId, bridge, copy, theme, onMessage: announce });
   });
   login.setAttribute('aria-haspopup', 'menu'); login.setAttribute('aria-expanded', 'false');
   const closeButton = button(doc, copy.close, 'close', () => close(), { iconOnly: true });
@@ -81,7 +82,7 @@ export function openUserManagementModal(doc, options) {
     logs: () => bridge.traces(orgId, user.id)
   };
   function openUserEditDialog() {
-    const dialog = el(doc, 'dialog', 'sfoc-um-edit-dialog');
+    const dialog = applySfocTheme(el(doc, 'dialog', 'sfoc-um-edit-dialog'), theme);
     const form = el(doc, 'form', 'sfoc-um-edit-form');
     const title = el(doc, 'h3', '', copy.editUser);
     const fields = [
@@ -91,12 +92,39 @@ export function openUserManagementModal(doc, options) {
       ['TimeZoneSidKey', copy.timeZone, user.timeZone]
     ];
     form.appendChild(title);
+    const PICKLIST_FIELDS = { LanguageLocaleKey: 'language', LocaleSidKey: 'locale', TimeZoneSidKey: 'timeZone' };
+    const pickers = new Map();
     for (const [name, label, value] of fields) {
       const field = el(doc, 'label', 'sfoc-um-field', label);
-      const input = el(doc, 'input', 'sfoc-um-input'); input.name = name; input.value = value || '';
-      input.maxLength = name === 'Alias' ? 8 : name === 'Email' ? 80 : 512;
+      const input = el(doc, PICKLIST_FIELDS[name] ? 'select' : 'input', 'sfoc-um-input'); input.name = name;
+      if (PICKLIST_FIELDS[name]) {
+        // Until the org's values arrive (or if they never do) the select holds just the current value, so editing is never blocked.
+        const current = el(doc, 'option', '', value || ''); current.value = value || ''; input.appendChild(current); input.value = value || '';
+        pickers.set(name, { input, value: value || '' });
+      } else {
+        input.value = value || '';
+        input.maxLength = name === 'Alias' ? 8 : name === 'Email' ? 80 : 512;
+      }
       field.appendChild(input); form.appendChild(field);
     }
+    // Real values from the org (read-only describe of User). A failure leaves the current values in place and says nothing is lost.
+    void (async () => {
+      let result = null;
+      try { result = await bridge.preferenceOptions(orgId); } catch { result = null; }
+      if (!result?.ok || !dialog.isConnected) return;
+      for (const [name, { input, value }] of pickers) {
+        const list = result.options?.[PICKLIST_FIELDS[name]];
+        if (!Array.isArray(list) || !list.length) continue;
+        input.replaceChildren();
+        const known = new Set();
+        for (const entry of list) {
+          const option = el(doc, 'option', '', entry.label || entry.value); option.value = entry.value; input.appendChild(option); known.add(entry.value);
+        }
+        // a value the user already has but the list does not offer must survive; otherwise saving would silently change it
+        if (value && !known.has(value)) { const keep = el(doc, 'option', '', value); keep.value = value; input.prepend(keep); }
+        input.value = value || (list[0]?.value ?? '');
+      }
+    })();
     const actions = el(doc, 'div', 'sfoc-um-toolbar');
     const cancel = button(doc, copy.cancel, 'close', () => dialog.close());
     const save = button(doc, copy.save, 'check', () => {}, { variant: 'primary' });
@@ -116,7 +144,7 @@ export function openUserManagementModal(doc, options) {
     form.querySelector('input')?.focus();
   }
   function openPasswordDialog() {
-    const dialog = el(doc, 'dialog', 'sfoc-um-edit-dialog');
+    const dialog = applySfocTheme(el(doc, 'dialog', 'sfoc-um-edit-dialog'), theme);
     const form = el(doc, 'form', 'sfoc-um-edit-form');
     const title = el(doc, 'h3', '', copy.setPassword);
     const hint = el(doc, 'p', 'sfoc-um-hint', copy.passwordHint);

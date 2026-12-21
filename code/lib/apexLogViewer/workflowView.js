@@ -6,7 +6,7 @@ import {
   renderSummaryChips,
   wireSearchFilter
 } from './analysisTableUtils.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 
 /**
  * @param {HTMLElement} mount
@@ -50,7 +50,7 @@ export function renderWorkflowView(mount, parsed, onJump, t) {
       { label: t('apexLogViewer.summary.workflowCount'), value: String(list.length) }
     ]);
     if (!list.length) {
-      wfBody.innerHTML = `<tr><td colspan="3" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.workflow'))}</td></tr>`;
+      wfBody.innerHTML = `<tr><td colspan="3" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.workflow'))}</td></tr>`;
       tableWrap?.querySelector('.apex-log-show-more-wrap')?.remove();
       return;
     }
@@ -61,7 +61,7 @@ export function renderWorkflowView(mount, parsed, onJump, t) {
             <td>${escapeHtml(w.event)}</td>
             <td>${escapeHtml(w.detail || '—')}</td>
           </tr>`,
-        emptyHtml: `<tr><td colspan="3" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.workflow'))}</td></tr>`,
+        emptyHtml: `<tr><td colspan="3" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.workflow'))}</td></tr>`,
         t,
         onJump
       });

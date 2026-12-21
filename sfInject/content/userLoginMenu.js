@@ -1,6 +1,6 @@
-import { element as el, button, loading } from './userManagementUi.js';
-export function openUserLoginMenu(doc, { trigger, user, orgId, bridge, copy, onMessage }) {
-  const menu = el(doc, 'div', 'sfoc-um-login-menu');
+import { element as el, button, loading, applySfocTheme } from './userManagementUi.js';
+export function openUserLoginMenu(doc, { trigger, user, orgId, bridge, copy, onMessage, theme }) {
+  const menu = applySfocTheme(el(doc, 'div', 'sfoc-um-login-menu'), theme);
   menu.dataset.sfocUserOverlay = 'login'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', copy.loginAs); menu.tabIndex = -1;
   let closed = false; let busy = false;
   trigger.setAttribute('aria-expanded', 'true');

@@ -2368,3 +2368,10 @@ html[data-sfoc-document='settings'] .settings-custom-logs-row .settings-field {
 html[data-sfoc-document='settings'] .settings-custom-logs-row .settings-label {
   margin-bottom: 4px;
 }
+
+/* Pie de Objetos de log personalizados: sin línea separadora (solo este pie). */
+html[data-sfoc-document='settings'] .settings-card-footer.settings-custom-logs-footer {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 8px;
+}

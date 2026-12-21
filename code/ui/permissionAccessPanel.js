@@ -29,6 +29,7 @@ const queue = new Map();
 let selectedObject = null;
 let selectedResource = null;
 let describedFields = [];
+let fieldAccessCheck = { ok: true, error: '' };
 let targets = [];
 let targetOrgId = '';
 let matrixRows = [];
@@ -183,7 +184,10 @@ function renderSuggestions(host, items, onSelect, labelFn, options = {}) {
     button.id = `${host.id}-option-${index}`;
     button.setAttribute('role', 'option');
     button.disabled = options.disabledFn?.(item) === true;
-    if (options.iconName) button.appendChild(createIcon(options.iconName));
+    const itemIcon = options.iconFn?.(item) || options.iconName;
+    if (itemIcon) button.appendChild(createIcon(itemIcon));
+    const itemClass = options.classFn?.(item);
+    if (itemClass) button.classList.add(itemClass);
     const copy = document.createElement('span');
     copy.className = 'permission-access-suggestion-copy';
     const label = document.createElement('span');
@@ -270,26 +274,44 @@ function fieldUnavailableReason(field) {
   return '';
 }
 
+/** A field nobody can read stays selectable (that is exactly what you want to grant), so it is a hint, not a block. */
+function fieldHint(field) {
+  if (fieldUnavailableReason(field)) return fieldUnavailableReason(field);
+  if (field.noAccess) return t(field.hiddenFromDescribe ? 'permissionAccess.hiddenFromYou' : 'permissionAccess.noAccessField');
+  return '';
+}
+
 function searchFields() {
   const input = byId('permissionAccessFieldSearch');
   const inputValue = String(input?.value || '').trim();
   const query = (inputValue === fieldDisplayValue() ? '' : inputValue).toLocaleLowerCase();
   const matches = describedFields
     .filter((field) => !query || `${field.label || ''} ${field.name || ''} ${selectedObject?.name || ''}.${field.name || ''}`.toLocaleLowerCase().includes(query))
-    .sort((left, right) => String(left.label || left.name).localeCompare(String(right.label || right.name)))
+    .sort((left, right) => Number(!!right.noAccess) - Number(!!left.noAccess)
+      || String(left.label || left.name).localeCompare(String(right.label || right.name)))
     .slice(0, 100);
+  const host = byId('permissionAccessFieldSuggestions');
   renderSuggestions(
-    byId('permissionAccessFieldSuggestions'),
+    host,
     matches,
     (field) => selectField(field.name),
     (field) => `${field.label} (${selectedObject?.name}.${field.name})`,
     {
       iconName: 'schema',
+      iconFn: (field) => (field.noAccess ? 'lock' : 'schema'),
+      classFn: (field) => (field.noAccess ? 'permission-access-suggestion--no-access' : ''),
       disabledFn: (field) => !!fieldUnavailableReason(field),
-      hintFn: fieldUnavailableReason,
+      hintFn: fieldHint,
       emptyLabel: t('permissionAccess.noFieldsMatch')
     }
   );
+  if (host && !fieldAccessCheck.ok && matches.length) {
+    const notice = document.createElement('div');
+    notice.className = 'permission-access-suggestion permission-access-suggestion-notice';
+    notice.setAttribute('role', 'note');
+    notice.textContent = t('permissionAccess.accessCheckFailed', { reason: String(fieldAccessCheck.error || '').slice(0, 160) });
+    host.prepend(notice);
+  }
 }
 
 function invalidateObjectSelectionForSearch(inputValue) {
@@ -340,6 +362,7 @@ async function selectObject(object) {
     return;
   }
   describedFields = response.object?.fields || [];
+  fieldAccessCheck = response.object?.accessCheck || { ok: true, error: '' };
   prepareFieldSearch();
   await loadMatrix();
 }

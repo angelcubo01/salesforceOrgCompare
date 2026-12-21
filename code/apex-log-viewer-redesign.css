@@ -783,3 +783,1019 @@ html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filter-count--filtered
   /* Con espacio de sobra no hace falta difuminar los bordes. */
   .apex-log-tabs-scroll { mask-image: none; -webkit-mask-image: none; }
 }
+
+/* ==========================================================================
+   Orden y alineación (todas las pestañas salvo Resumen)
+   Un único estilo de botón "Volver", un único estilo de buscador (con lupa) y una cabecera en una sola banda.
+   ========================================================================== */
+
+/* --- Cabecera: título e acciones en una fila, buscador debajo al mismo ancho que el contenido ---------- */
+.apex-log-viewer-toolbar { border-bottom: 1px solid var(--sfoc-color-border); }
+.apex-log-viewer-toolbar-row--primary { align-items: center; padding-bottom: 8px; }
+.apex-log-viewer-toolbar-row--secondary { padding-top: 0; padding-bottom: 12px; }
+.apex-log-viewer-toolbar-row--secondary .apex-log-find-mount { flex: 1 1 auto; min-width: 0; max-width: none; }
+
+/* --- Botón Volver: botón secundario con flecha, de la misma altura que los demás controles ---------------- */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-back {
+  min-height: var(--sfoc-control-height-sm, 32px);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--sfoc-control-height-sm, 32px);
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background: var(--sfoc-color-surface-subtle);
+  color: var(--sfoc-color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-back::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M5 12l6 6M5 12l6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M5 12l6 6M5 12l6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-back:hover { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); color: var(--sfoc-color-text); }
+.apex-log-viewer-back:focus-visible { outline: 2px solid var(--sfoc-color-focus); outline-offset: 2px; }
+
+/* --- Buscadores: el global y los de cada pestaña comparten aspecto, altura y lupa ------------------------- */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-find-input,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-filter {
+  --apex-search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b9bb0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--sfoc-control-height-sm, 32px);
+  min-height: var(--sfoc-control-height-sm, 32px);
+  padding: 0 12px 0 34px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background-color: var(--sfoc-color-surface);
+  background-image: var(--apex-search-icon);
+  background-repeat: no-repeat;
+  background-position: 11px center;
+  background-size: 15px 15px;
+  color: var(--sfoc-color-text);
+  font-size: 12.5px;
+  line-height: 1.2;
+  -webkit-appearance: none;
+  appearance: none;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-find-input::placeholder,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-filter::placeholder { color: var(--sfoc-color-text-disabled); opacity: 1; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-find-input:hover,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-filter:hover { border-color: var(--sfoc-color-border-strong); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-find-input:focus,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-filter:focus {
+  outline: none;
+  border-color: var(--sfoc-color-focus);
+  background-color: var(--sfoc-color-surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sfoc-color-focus) 22%, transparent);
+}
+/* La "x" nativa de los input search sobra: el texto se borra seleccionándolo. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-find-input::-webkit-search-cancel-button,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-filter::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+html[data-sfoc-document='apex-log-viewer'][data-ui-theme='light'] .apex-log-find-input,
+html[data-sfoc-document='apex-log-viewer'][data-ui-theme='light'] .apex-log-filter {
+  --apex-search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6b7a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  background-color: var(--sfoc-color-surface);
+}
+
+/* --- Cada sección: cabecera con icono, una barra de herramientas agrupada y su contenido -------------------
+ * Aplica a todas las pestañas salvo Resumen. La sección es una card; dentro, la cabecera (icono + título + ayuda), una
+ * única franja con buscador, chips y filtros, y debajo el contenido. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel:not([data-panel='summary']) .apex-log-panel-heading {
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--sfoc-color-border);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-heading-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background: color-mix(in srgb, var(--sfoc-color-info) 12%, var(--sfoc-color-surface));
+  color: var(--sfoc-color-info);
+}
+html[data-sfoc-document='apex-log-viewer'][data-ui-theme='light'] .apex-log-panel-heading-icon { color: var(--sfoc-color-primary); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-heading-icon svg { width: 15px; height: 15px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-heading-label { flex: 1 1 auto; font-size: 13.5px; font-weight: 700; color: var(--sfoc-color-text); }
+
+/* Barra de herramientas: buscador, chips y filtros en UNA franja (antes eran cajas sueltas con su propio fondo). */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel:not([data-panel='summary']) .apex-log-panel-toolbar {
+  gap: 10px;
+  padding: 12px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--sfoc-color-border);
+  border-radius: 0;
+  background: transparent;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel:not([data-panel='summary']) .apex-log-panel-toolbar--stack { gap: 10px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-toolbar-row > .apex-log-filter { flex: 1 1 280px; }
+
+/* Sub-pestañas (SOQL / DML / Limits, Tree / Profiling / Aggregated, Callouts / Debug, Validations / Workflow):
+ * un control segmentado compacto, alineado con el contenido. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-segment {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background: var(--sfoc-color-surface);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-segment-btn {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sfoc-color-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-segment-btn + .apex-log-segment-btn { border-left: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-segment-btn.is-active {
+  background: var(--sfoc-color-primary-soft);
+  color: var(--sfoc-color-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sfoc-color-focus) 45%, transparent);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-segment-btn:hover:not(.is-active) { background: var(--sfoc-color-hover); color: var(--sfoc-color-text); }
+
+/* --- Vacío: la card estándar (icono en círculo + texto) sobre fondo de puntitos, borde gris -------------------
+ * Todas las vistas pintan su vacío con .apex-log-empty (como párrafo o como celda de tabla). */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-empty:not(td) {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  margin: 12px;
+  padding: 24px 16px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background-color: var(--sfoc-color-canvas);
+  background-image: radial-gradient(var(--sfoc-color-border) 1px, transparent 1px);
+  background-size: 18px 18px;
+  color: var(--sfoc-color-text-secondary);
+  font-size: 12.5px;
+  text-align: center;
+}
+/* the text sits on a solid card that hugs it; the icon circle is drawn above it */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-empty:not(td)::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: 50%;
+  background: var(--sfoc-color-surface) var(--apex-empty-icon, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b9bb0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E")) center / 22px 22px no-repeat;
+}
+/* inside a table the empty row spans the table and shows the same dotted surface */
+html[data-sfoc-document='apex-log-viewer'] td.apex-log-empty {
+  padding: 40px 16px;
+  border: 0;
+  background-color: var(--sfoc-color-canvas);
+  background-image: radial-gradient(var(--sfoc-color-border) 1px, transparent 1px);
+  background-size: 18px 18px;
+  color: var(--sfoc-color-text-secondary);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* --- Pestaña vacía: nada que buscar ni filtrar, solo la card guía --------------------------------------------- */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll:has(> .apex-log-empty:not(td)) > .apex-log-panel-toolbar { display: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll:has(> .apex-log-empty:not(td)) > .apex-log-empty { flex: 1 1 auto; margin: 12px 14px 14px; }
+
+/* --- La sección es UNA card: cabecera, barra y contenido dentro de un mismo borde ---------------------------
+ * .apex-log-panel-scroll es el contenedor que hace scroll, así que NO se recorta (overflow:auto se mantiene) y el
+ * borde va en el propio contenedor. .apex-log-subview ya es una card en la hoja original y no se duplica. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel:not([data-panel='summary']) > .apex-log-panel-scroll {
+  box-sizing: border-box;
+  margin: 12px 14px 14px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface);
+  overflow: auto;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview { border-radius: var(--sfoc-radius-lg, 12px); box-shadow: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > .apex-log-panel-heading { background: transparent; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > .apex-log-panel-toolbar { margin: 0; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--sfoc-color-border); border-radius: 0; background: transparent; }
+
+/* --- Sin cards anidadas ---------------------------------------------------------------------------------------
+ * Si el panel contiene sub-vistas (Database, Network, Platform, Analysis) la card exterior es solo un contenedor
+ * (sin borde ni fondo) y la card visible es la de cada sub-vista, con el mismo margen en todas las pestañas. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel:not([data-panel='summary']) > .apex-log-panel-scroll:has(.apex-log-subview) {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 12px 14px 14px;
+  gap: 12px;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll > .apex-log-subview { margin: 0; }
+/* la fila de sub-pestañas (SOQL / DML / Limits...) queda alineada con el borde izquierdo de la card */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll > .apex-log-segment,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll > .apex-log-segment-row { align-self: flex-start; flex: 0 0 auto; margin: 0; }
+
+/* --- Pestañas con sub-pestañas (Database, Network, Platform, Analysis) ------------------------------------------
+ * El encabezado de la pestaña ("Database") repite lo que ya dice la pestaña de arriba: se oculta. Cada sub-vista conserva
+ * el suyo (SOQL, DML, ...), la fila de sub-pestañas se alinea con la card y las dos comparten el mismo margen. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll:has(> .apex-log-view-switcher) > .apex-log-panel-heading { display: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-view-switcher {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px 0;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-view-content { padding: 12px 14px 14px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-view-content > .apex-log-subview { margin: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll:has(.apex-log-subview) { padding: 0; }
+
+/* --- Network & Debug ---------------------------------------------------------------------------------------
+ * El tag de método puede traer el texto entero del mensaje: se queda en UNA línea con puntos suspensivos.
+ * Los selectores de filtro tienen un ancho razonable (antes medía el de todas las opciones juntas). */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-debug-item {
+  padding: 12px 14px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background: var(--sfoc-color-surface-subtle);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-debug-item:hover { background: var(--sfoc-color-surface-subtle); border-color: var(--sfoc-color-border); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-debug-item-head { flex-wrap: nowrap; min-width: 0; margin-bottom: 8px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-debug-item-head .apex-log-debug-meta { flex: 0 0 auto; font-weight: 600; font-family: var(--sfoc-font-mono); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-debug-item-head .apex-log-panel-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-debug-item-head .apex-log-copy-btn--inline { margin-left: auto; flex: 0 0 auto; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-debug-msg { overflow-wrap: anywhere; line-height: 1.5; color: var(--sfoc-color-text); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-filter-select {
+  box-sizing: border-box;
+  width: auto;
+  min-width: 160px;
+  max-width: 280px;
+  height: var(--sfoc-control-height-sm, 32px);
+  min-height: var(--sfoc-control-height-sm, 32px);
+  padding: 0 28px 0 12px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background-color: var(--sfoc-color-surface);
+  color: var(--sfoc-color-text);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-toolbar--stack > .apex-log-filter { width: 100%; }
+
+/* --- Text: filtros en una franja compacta, con iconos, dentro de la card ---------------------------------------
+ * Interruptor + contador arriba, categorías como chips seleccionables y los atajos a la derecha. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='text'] {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 14px 14px;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--sfoc-color-border);
+  border-bottom: 0;
+  border-radius: var(--sfoc-radius-lg, 12px) var(--sfoc-radius-lg, 12px) 0 0;
+  background: var(--sfoc-color-surface);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-config { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-config-toggle { display: inline-flex; align-items: center; gap: 8px; color: var(--sfoc-color-text); font-size: 12.5px; font-weight: 600; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-config-icon { display: inline-flex; color: var(--sfoc-color-info); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0; border: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filters-label { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; color: var(--sfoc-color-text-secondary); font-size: 12px; font-weight: 700; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filters-label-icon { display: inline-flex; color: var(--sfoc-color-info); }
+
+/* Cada categoría es un chip: el checkbox sigue ahí (accesible) pero se ve como una pastilla que se marca. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-pill, 999px);
+  background: var(--sfoc-color-surface-subtle);
+  color: var(--sfoc-color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filter-label:hover { border-color: var(--sfoc-color-border-strong); color: var(--sfoc-color-text); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filter-label:has(input:checked) {
+  border-color: color-mix(in srgb, var(--sfoc-color-focus) 55%, var(--sfoc-color-border));
+  background: color-mix(in srgb, var(--sfoc-color-focus) 14%, var(--sfoc-color-surface));
+  color: var(--sfoc-color-text);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filter-label input { width: 13px; height: 13px; margin: 0; accent-color: var(--sfoc-color-focus); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filter-label:has(input:focus-visible) { outline: 2px solid var(--sfoc-color-focus); outline-offset: 2px; }
+
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filters-actions { display: inline-flex; gap: 6px; margin-left: auto; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filters-actions .apex-log-gantt-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background: var(--sfoc-color-surface-subtle);
+  color: var(--sfoc-color-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filters-actions .apex-log-gantt-action > span { display: inline-flex; color: var(--sfoc-color-info); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filters-actions .apex-log-gantt-action:hover { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); }
+
+/* El contador va pegado a la franja y el editor cierra la card por debajo */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filter-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 14px;
+  border: 1px solid var(--sfoc-color-border);
+  border-top: 1px solid var(--sfoc-color-border);
+  border-bottom: 0;
+  background: var(--sfoc-color-surface-subtle);
+  font-size: 11.5px;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-editor { border: 1px solid var(--sfoc-color-border); border-radius: 0 0 var(--sfoc-radius-lg, 12px) var(--sfoc-radius-lg, 12px); overflow: hidden; }
+
+/* --- Barra de ejecución (test / método): a la derecha del buscador, en la cabecera --------------------------------
+ * Antes era una fila entera bajo las pestañas. Ahora comparte la fila del buscador: el buscador crece y el selector
+ * se queda a su ancho natural a la derecha. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-toolbar-row--primary { padding-bottom: 14px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-toolbar-row--secondary { align-items: center; gap: 20px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-toolbar-row--secondary .apex-log-find-mount { flex: 1 1 320px; min-width: 240px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-toolbar-row--secondary .apex-log-execution-mount {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-toolbar-row--secondary .apex-log-execution-mount[hidden] { display: none !important; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-execution-bar { flex-wrap: nowrap; justify-content: flex-end; gap: 10px; width: auto; max-width: none; margin: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-execution-selector { gap: 8px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-execution-selector-label { width: auto; height: auto; justify-content: flex-start; font-size: 11.5px; color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-execution-select {
+  min-width: 200px;
+  max-width: 320px;
+  height: var(--sfoc-control-height-sm, 32px);
+  min-height: var(--sfoc-control-height-sm, 32px);
+  line-height: 1.2;
+  border-radius: var(--sfoc-radius-md, 8px);
+  border-color: var(--sfoc-color-border);
+  background-color: var(--sfoc-color-surface);
+  color: var(--sfoc-color-text);
+  font-size: 12.5px;
+}
+
+/* --- Vacío: card sólida que abraza el mensaje, sobre la superficie de puntitos ----------------------------------
+ * El icono ya no es un pseudo-elemento suelto: va dentro de la card (círculo + texto), igual que en el resto de la app.
+ * Sin hover, borde siempre gris. Los vacíos sin card (Custom logs) conservan el icono del ::before. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-empty:has(.apex-log-empty-card)::before { content: none; display: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-empty-card {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  min-width: min(260px, 100%);
+  max-width: min(480px, 100%);
+  padding: 20px 26px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface-elevated);
+  box-shadow: var(--sfoc-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.22));
+  color: var(--sfoc-color-text-secondary);
+  text-align: center;
+  transition: none;
+}
+html[data-sfoc-document='apex-log-viewer'][data-ui-theme='light'] .apex-log-empty-card { box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: 50%;
+  background: var(--sfoc-color-surface);
+  color: var(--sfoc-color-text-secondary);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-empty-text { font-size: 12.5px; line-height: 1.55; color: var(--sfoc-color-text); overflow-wrap: anywhere; }
+html[data-sfoc-document='apex-log-viewer'] td.apex-log-empty:has(.apex-log-empty-card) { padding: 32px 16px; }
+
+/* --- Pestañas con secciones: menú al pasar el ratón --------------------------------------------------------------
+ * Analysis / Database / Network & Debug / Platform ya no enseñan una segunda fila de botones: las secciones salen en un
+ * menú bajo la pestaña (con icono) y la sección elegida se muestra directamente en su card. La fila sigue en el DOM,
+ * oculta, porque es la que guarda cuál está activa; el menú pulsa sus botones. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll > .apex-log-view-switcher { display: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-view-content { padding: 12px 14px 14px; }
+/* sin "Tree" bajo "Analysis": la card de la sección no repite el encabezado de la pestaña */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tab-caret { display: inline-grid; place-items: center; margin-left: -2px; opacity: 0.7; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tab[aria-expanded='true'] .apex-log-tab-caret { transform: rotate(180deg); }
+
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tab-menu {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface-elevated);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+html[data-sfoc-document='apex-log-viewer'][data-ui-theme='light'] .apex-log-tab-menu { box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tab-menu[hidden] { display: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tab-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--sfoc-radius-md, 8px);
+  background: transparent;
+  color: var(--sfoc-color-text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tab-menu-item:hover,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tab-menu-item:focus-visible { background: var(--sfoc-color-hover); outline: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tab-menu-item.is-active { font-weight: 600; box-shadow: inset 2px 0 0 var(--sfoc-color-focus); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tab-menu-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: 6px;
+  background: var(--sfoc-color-surface);
+  color: var(--sfoc-color-info);
+}
+html[data-sfoc-document='apex-log-viewer'][data-ui-theme='light'] .apex-log-tab-menu-icon { color: var(--sfoc-color-primary); }
+
+/* Ayuda de la pestaña abierta: al final de la barra de pestañas */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs-help {
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin: 0 var(--alb-page-pad-x) 0 8px;
+  border-radius: var(--sfoc-radius-md, 8px);
+}
+
+/* --- Sin título repetido, sin caja suelta en el filtro, ayuda sin cuadro ---------------------------------------
+ * Errors, Timeline y Text ya están marcadas en la barra de pestañas: su card no vuelve a poner el nombre. (Las pestañas con
+ * secciones sí conservan el de la sección, p. ej. "DML", porque ese no se ve en ningún otro sitio.)
+ * El filtro de la Timeline es una franja de la propia card, no otra card con borde y fondo. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='errors'] > .apex-log-panel-scroll > .apex-log-panel-heading,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='timeline'] #apexLogTimelineMount > .apex-log-panel-heading,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='text'] .apex-log-panel-heading { display: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='timeline'] #apexLogTimelineToolbar {
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--sfoc-color-border);
+  border-radius: 0;
+  background: transparent;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tabs-help,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tabs-help:hover:not(:disabled),
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tabs-help:focus-visible {
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  border-radius: var(--sfoc-radius-md, 8px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--sfoc-color-text-secondary);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tabs-help:hover:not(:disabled) { color: var(--sfoc-color-text); background: var(--sfoc-color-hover); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-tabs .apex-log-tabs-help:focus-visible { outline: 2px solid var(--sfoc-color-focus); outline-offset: -2px; }
+
+/* --- Todas las cards, iguales: mismo margen (8px) en los 4 lados y ocupan todo el espacio disponible -------------
+ * El panel pone el margen; la card (o la sección) lo rellena y hace scroll por dentro cuando hay más contenido. Resumen
+ * no se toca. */
+html[data-sfoc-document='apex-log-viewer'] {
+  --alb-card-gap: 8px;
+}
+html[data-sfoc-document='apex-log-viewer'] :is(.apex-log-panel[data-panel='errors'], .apex-log-panel[data-panel='timeline'], .apex-log-panel[data-panel='database'], .apex-log-panel[data-panel='analysis'], .apex-log-panel[data-panel='network'], .apex-log-panel[data-panel='platform']) {
+  box-sizing: border-box;
+  padding: var(--alb-card-gap);
+}
+html[data-sfoc-document='apex-log-viewer'] :is(.apex-log-panel[data-panel='errors'], .apex-log-panel[data-panel='timeline'], .apex-log-panel[data-panel='database'], .apex-log-panel[data-panel='analysis'], .apex-log-panel[data-panel='network'], .apex-log-panel[data-panel='platform']) > .apex-log-panel-scroll,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='timeline'] > #apexLogTimelineMount {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+/* Pestañas con secciones: el contenedor no scrollea ni se ve; la card de la sección rellena el alto y scrollea por dentro. */
+html[data-sfoc-document='apex-log-viewer'] :is(.apex-log-panel[data-panel='database'], .apex-log-panel[data-panel='analysis'], .apex-log-panel[data-panel='network'], .apex-log-panel[data-panel='platform']) > .apex-log-panel-scroll {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll > .apex-log-view-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-view-content > .apex-log-subview {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Text: el propio panel es la card (barra de filtros + editor) con el mismo margen */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='text'] {
+  box-sizing: border-box;
+  margin: var(--alb-card-gap);
+  padding: 0;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='text'] > .apex-log-text-toolbar { margin: 0; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--sfoc-color-border); border-radius: 0; background: transparent; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='text'] > .apex-log-viewer-editor { border: 0; border-radius: 0; flex: 1 1 auto; min-height: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel:not([data-panel='summary']) > .apex-log-panel-scroll:has(.apex-log-subview) { padding: 0; gap: 0; }
+
+/* --- Sin título en las cards; contenido con aire; vacío a todo el ancho; barra de Text en una línea ----------------
+ * La pestaña elegida ya dice dónde estás, así que ninguna card repite su nombre (Resumen no se toca). Dentro de la card
+ * de sección todo respira igual: 12px alrededor y 12px entre bloques. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel:not([data-panel='summary']) .apex-log-panel-heading { display: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  box-sizing: border-box;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > :not(.apex-log-panel-heading) { margin: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > .apex-log-summary-section,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview .apex-log-summary-section { margin-bottom: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel:not([data-panel='summary']) .apex-log-subview > .apex-log-panel-toolbar {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > .apex-log-viewer-editor { flex: 1 1 auto; min-height: 260px; }
+
+/* Vacío: toda la card con un margen pequeño; si la tabla solo tiene la fila vacía, no se pinta su cabecera */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll:has(> .apex-log-empty:not(td)) > .apex-log-empty,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > .apex-log-empty:not(td) { flex: 1 1 auto; align-self: stretch; margin: 0; width: auto; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-scroll:has(> .apex-log-empty:not(td)) > .apex-log-empty { margin: 8px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-table-wrap:has(td.apex-log-empty):not(:has(tbody td:not(.apex-log-empty))) {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 200px;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-table-wrap:has(td.apex-log-empty):not(:has(tbody td:not(.apex-log-empty))) table { display: flex; flex: 1 1 auto; width: 100%; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-table-wrap:has(td.apex-log-empty):not(:has(tbody td:not(.apex-log-empty))) thead { display: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-table-wrap:has(td.apex-log-empty):not(:has(tbody td:not(.apex-log-empty))) tbody,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-table-wrap:has(td.apex-log-empty):not(:has(tbody td:not(.apex-log-empty))) tr { display: flex; flex: 1 1 auto; width: 100%; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-table-wrap:has(td.apex-log-empty):not(:has(tbody td:not(.apex-log-empty))) td.apex-log-empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+}
+
+/* Text: toda la barra de filtros en una sola línea (se parte solo si la ventana es estrecha) */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='text'] > .apex-log-text-toolbar {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar > .apex-log-text-config { flex: 0 0 auto; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar > .apex-log-text-filters { flex: 1 1 0; min-width: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-filters .apex-log-text-filters-actions { margin-left: auto; }
+
+/* --- Resumen de la sección (chips): junto al buscador, no debajo ---------------------------------------------------
+ * El buscador se queda con el ancho que sobra y los contadores van a su derecha, en la misma línea. Ya no son pastillas con
+ * borde: número destacado + etiqueta apagada, separados por una línea fina. Si no caben (ventana estrecha) bajan solos. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-toolbar--stack {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-toolbar--stack > .apex-log-filter { width: auto; flex: 1 1 280px; min-width: 200px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel-toolbar--stack > .apex-log-summary-chips {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 0;
+  padding: 0;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-chips .apex-log-panel-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 0 12px;
+  border: 0;
+  border-left: 1px solid var(--sfoc-color-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--sfoc-color-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: default;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-chips .apex-log-panel-chip:first-child { border-left: 0; padding-left: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-chips .apex-log-panel-chip strong { order: -1; font-size: 15px; font-weight: 700; color: var(--sfoc-color-text); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-chips .apex-log-panel-chip--warn strong { color: var(--sfoc-color-warning); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-chips .apex-log-panel-chip--danger strong { color: var(--sfoc-color-danger); }
+
+/* --- Text: una sola fila alineada -----------------------------------------------------------------------------------
+ * Interruptor · embudo + chips de categoría · atajos. Sin el texto "Show:" (queda el embudo), chips más compactos y, en una
+ * ventana estrecha, los atajos pasan a solo icono (el texto queda en el tooltip). Todo centrado en vertical. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='text'] > .apex-log-text-toolbar {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px 14px;
+  container-type: inline-size;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-filters { align-items: center; gap: 6px; flex-wrap: wrap; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-filters-label { margin: 0 2px 0 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-filter-label { height: 24px; padding: 0 8px; gap: 5px; font-size: 11.5px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-filter-label input { width: 12px; height: 12px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-filters-actions { flex: 0 0 auto; align-items: center; margin-left: auto; padding-left: 4px; gap: 6px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-filters-actions .apex-log-gantt-action { height: 26px; padding: 0 9px; white-space: nowrap; }
+@media (max-width: 1500px) {
+  html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-action-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-filters-actions .apex-log-gantt-action { width: 28px; padding: 0; justify-content: center; }
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-filters-actions .apex-log-gantt-action { box-sizing: border-box; height: 28px; min-height: 28px; line-height: 1; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-filters { align-items: center; align-content: center; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-config-toggle { align-self: center; min-height: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-config { display: flex; align-items: center; align-self: center; height: 28px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-config-toggle { display: inline-flex; align-items: center; height: 28px; line-height: 1; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-text-toolbar .apex-log-text-filters-label { display: inline-flex; align-items: center; height: 28px; }
+/* Contadores sin dos puntos: "161 Validations" */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-chips .apex-log-panel-chip strong { margin-right: 0; }
+/* Text: los dos bloques de la barra comparten caja (misma altura, sin márgenes heredados) para quedar centrados entre sí */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='text'] > .apex-log-text-toolbar { align-items: center; padding-top: 10px; padding-bottom: 10px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='text'] > .apex-log-text-toolbar > .apex-log-text-config,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='text'] > .apex-log-text-toolbar > .apex-log-text-filters {
+  box-sizing: border-box;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  align-self: center;
+}
+
+/* --- Cabecera: datos del log como contadores (número destacado + texto apagado), sin pastillas con borde --------------
+ * Estado (✓ No errors / ✕ N errors) conserva su color; duración, tamaño y tests van separados por una línea fina. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta { display: inline-flex; align-items: center; gap: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta .apex-log-chip--plain,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta.apex-log-chip--execution,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-chip--execution {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-left: 1px solid var(--sfoc-color-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--sfoc-color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta .apex-log-chip--ok,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta .apex-log-chip--error,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta .apex-log-chip--warning { margin-right: 4px; }
+
+/* "No errors": sin pastilla, solo el texto en verde */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta .apex-log-chip--ok {
+  padding: 0 12px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sfoc-color-success);
+  font-weight: 600;
+}
+
+/* Errores: texto rojo, sin borde, fondo ni forma de botón. Sigue siendo clicable (abre el primer error). */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta button.apex-log-chip--error,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta .apex-log-chip--error {
+  min-height: 0;
+  padding: 0 12px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sfoc-color-danger);
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+  transform: none;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta button.apex-log-chip--error:hover,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta button.apex-log-chip--error:focus-visible {
+  background: transparent;
+  color: color-mix(in srgb, var(--sfoc-color-danger) 80%, #fff);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-viewer-meta .apex-log-chip--warning {
+  padding: 0 12px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sfoc-color-warning);
+  font-weight: 600;
+}
+
+/* --- Botones con icono: Download, Compare, Copy, Show more / Show less -------------------------------------------
+ * El icono se dibuja con una máscara CSS (hereda el color del texto) para no tocar los textos traducidos ni los manejadores. */
+html[data-sfoc-document='apex-log-viewer'] {
+  --apex-ico-download: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M12 15V3'/%3E%3C/svg%3E");
+  --apex-ico-compare: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='7' height='16' rx='1'/%3E%3Crect x='14' y='4' width='7' height='16' rx='1'/%3E%3C/svg%3E");
+  --apex-ico-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='11' height='11' rx='2'/%3E%3Cpath d='M5 15V6a2 2 0 0 1 2-2h9'/%3E%3C/svg%3E");
+  --apex-ico-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --apex-ico-less: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m18 15-6-6-6 6'/%3E%3C/svg%3E");
+}
+html[data-sfoc-document='apex-log-viewer'] #apexLogViewerDownload,
+html[data-sfoc-document='apex-log-viewer'] #apexLogCompareBtn,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-copy-btn,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-show-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+html[data-sfoc-document='apex-log-viewer'] #apexLogViewerDownload::before,
+html[data-sfoc-document='apex-log-viewer'] #apexLogCompareBtn::before,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-copy-btn::before,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-show-more::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  -webkit-mask: var(--apex-ico) center / contain no-repeat;
+  mask: var(--apex-ico) center / contain no-repeat;
+}
+html[data-sfoc-document='apex-log-viewer'] #apexLogViewerDownload { --apex-ico: var(--apex-ico-download); }
+html[data-sfoc-document='apex-log-viewer'] #apexLogCompareBtn { --apex-ico: var(--apex-ico-compare); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-copy-btn { --apex-ico: var(--apex-ico-copy); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-show-more { --apex-ico: var(--apex-ico-more); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-show-more[data-expanded='true'] { --apex-ico: var(--apex-ico-less); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-copy-btn::before { width: 13px; height: 13px; }
+
+/* Más cuidados: tamaño compacto, color de texto secundario y realce suave al pasar el ratón */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-show-more {
+  min-height: 32px;
+  padding: 0 16px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-pill, 999px);
+  background: var(--sfoc-color-surface-subtle);
+  color: var(--sfoc-color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-show-more:hover { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); color: var(--sfoc-color-info); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-copy-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background: var(--sfoc-color-surface-subtle);
+  color: var(--sfoc-color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-copy-btn:hover { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); color: var(--sfoc-color-info); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-show-more-wrap { display: flex; justify-content: center; padding: 12px 0 4px; }
+
+/* Aire entre el título/ID del log y los datos de la cabecera (No errors · duración · tamaño · tests) */
+html[data-sfoc-document='apex-log-viewer'] #apexLogViewerMeta { margin-left: 18px; }
+
+/* --- Resumen: mismas reglas que el resto de pestañas ------------------------------------------------------------
+ * Mismo margen (8px) en los 4 lados y el mismo espacio entre cards; mismo fondo sólido y radio; borde SIEMPRE gris (el
+ * color queda en el icono, el número o la barra, nunca en el borde); sin franja ni tinte de color en el veredicto. */
+html[data-sfoc-document='apex-log-viewer'] #apexLogSummaryMount { padding: var(--alb-card-gap, 8px); box-sizing: border-box; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-panel[data-panel='summary'] > .apex-log-panel-scroll { margin: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-layout { gap: 8px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-grid { gap: 8px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-panels { gap: 8px; }
+
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-hero,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-hero--ok,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-hero--error,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-hero--warn,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-card,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-card--error,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-card--warn,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-card--danger,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-panel,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-lead,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-quicknav {
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface);
+  box-shadow: none;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-hero { padding: 14px 52px 14px 16px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-card { padding: 12px 14px; }
+html[data-sfoc-document='apex-log-viewer'] button.apex-log-summary-card:hover { border-color: var(--sfoc-color-border); background: var(--sfoc-color-hover); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-panel { padding: 14px 16px; }
+
+/* El aviso de "queries duplicadas" y el estado vacío del panel Status tampoco llevan borde de color */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-tip,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-status,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-status--ok,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-status--warn,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-status--error {
+  border: 1px solid var(--sfoc-color-border);
+  background: var(--sfoc-color-surface-subtle);
+}
+
+/* Navegación rápida (Go to ...): botones con el estilo de acciones del visor, no pastillas sueltas */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-quicknav { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+
+/* Resumen: Context y "Go to" no llevan una card extra por dentro / por fuera */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-lead,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-lead-rows,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-lead-row {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-lead { padding: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-quicknav {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 2px 0;
+}
+
+/* --- Vacío que rellena el alto libre de su card ---------------------------------------------------------------------
+ * Cuando una sección no tiene datos, la superficie de puntitos crece para ocupar todo el espacio que queda (la card nunca
+ * deja una banda vacía debajo). La cadena de contenedores entre la card y el vacío pasa a ser flexible. */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview:has(.apex-log-empty) { min-height: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > .apex-log-summary-section:has(.apex-log-empty),
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > .apex-log-debug-list:has(> .apex-log-empty),
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > .apex-log-table-wrap:has(td.apex-log-empty) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-summary-section:has(.apex-log-empty) > .apex-log-table-wrap { flex: 1 1 auto; min-height: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-debug-list > .apex-log-empty:not(td) { flex: 1 1 auto; align-self: stretch; margin: 0; min-height: 200px; }
+/* si hay varios bloques y solo uno está vacío, el vacío sigue sin estirarse más allá de su sitio */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > .apex-log-summary-section:has(.apex-log-empty) h3,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-subview > .apex-log-summary-section:has(.apex-log-empty) > p { flex: 0 0 auto; }
+
+/* --- Errors: contenido con aire, secciones con cabecera e icono, cada error en una card de borde gris --------------
+ * El color de estado vive solo en el tipo del error (Excepción / Error fatal) y en el icono de la sección; el borde y el fondo
+ * son los de cualquier otra card de la app. */
+html[data-sfoc-document='apex-log-viewer'] #apexLogErrorsContent {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px;
+  box-sizing: border-box;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-errors-section { margin: 0; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-errors-section[hidden] { display: none; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-errors-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sfoc-color-text);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-errors-section h3::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background:
+    color-mix(in srgb, var(--sfoc-color-danger) 12%, var(--sfoc-color-surface));
+  -webkit-mask: none;
+  mask: none;
+}
+/* icono dentro del cuadrado (máscara sobre un pseudo-elemento propio del h3 para no tocar el marcado) */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-errors-section h3 {
+  --err-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fe5c5c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 8v5'/%3E%3Cpath d='M12 16.5h.01'/%3E%3C/svg%3E");
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-errors-section h3::before {
+  background:
+    var(--err-ico) center / 15px 15px no-repeat,
+    color-mix(in srgb, var(--sfoc-color-danger) 12%, var(--sfoc-color-surface));
+}
+html[data-sfoc-document='apex-log-viewer'] #apexLogErrorsHttpSection h3 {
+  --err-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fe5c5c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7'/%3E%3Cpath d='M8 7h9v9'/%3E%3C/svg%3E");
+}
+html[data-sfoc-document='apex-log-viewer'] #apexLogErrorsValidationSection h3 {
+  --err-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fe5c5c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z'/%3E%3Cpath d='m10 10 4 4M14 10l-4 4'/%3E%3C/svg%3E");
+}
+
+html[data-sfoc-document='apex-log-viewer'] #apexLogErrorsExecutionList { display: flex; flex-direction: column; gap: 8px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-error-card,
+html[data-sfoc-document='apex-log-viewer'] .apex-log-error-card:hover {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface-subtle);
+  box-shadow: none;
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-error-card { cursor: pointer; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-error-card:hover { background: var(--sfoc-color-hover); }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-error-card-head { gap: 10px; margin-bottom: 8px; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-error-card-title { font-size: 12.5px; font-weight: 700; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-error-card-line {
+  padding: 1px 8px;
+  border-radius: var(--sfoc-radius-pill, 999px);
+  background: var(--sfoc-color-surface);
+  font-family: var(--sfoc-font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  color: var(--sfoc-color-text-secondary);
+}
+html[data-sfoc-document='apex-log-viewer'] .apex-log-error-card-head .apex-log-summary-link-btn { margin-left: auto; }
+html[data-sfoc-document='apex-log-viewer'] .apex-log-error-card-desc { color: var(--sfoc-color-text); }
+/* las tablas de HTTP y validaciones van sin marco propio dentro de la sección */
+html[data-sfoc-document='apex-log-viewer'] .apex-log-errors-section .apex-log-table-wrap { border-radius: var(--sfoc-radius-lg, 12px); overflow: auto; }
+
+/* --- [hidden] siempre manda -------------------------------------------------------------------------------------
+ * Los botones con icono forzaban display:inline-flex y reaparecían aunque el script los hubiera ocultado. */
+html[data-sfoc-document='apex-log-viewer'] :is(#apexLogViewerDownload, #apexLogCompareBtn, .apex-log-copy-btn, .apex-log-show-more, #apexLogViewerUser)[hidden] { display: none !important; }
+
+/* --- Sin contenido de log: solo Back y la card ---------------------------------------------------------------------
+ * Sin buscador, pestañas, acciones ni usuario: no hay nada sobre lo que buscar, ni descargar, ni comparar. La superficie de
+ * puntitos ocupa todo el cuerpo y la card queda centrada. */
+html[data-sfoc-document='apex-log-viewer'].apex-log-no-content :is(.apex-log-viewer-actions, .apex-log-viewer-toolbar-row--secondary, #apexLogTabs, .apex-log-viewer-identity, .sfoc-viewer-brand-logo, .apex-log-viewer-meta, .apex-log-viewer-parsing, .apex-log-viewer-toolbar-spacer) { display: none !important; }
+html[data-sfoc-document='apex-log-viewer'].apex-log-no-content .apex-log-viewer-toolbar-row--primary { padding-bottom: 10px; border-bottom: 0; }
+html[data-sfoc-document='apex-log-viewer'].apex-log-no-content .apex-log-panel:not(.is-active) { display: none; }
+html[data-sfoc-document='apex-log-viewer'].apex-log-no-content #apexLogPanel-summary { padding: 8px; box-sizing: border-box; }
+html[data-sfoc-document='apex-log-viewer'].apex-log-no-content #apexLogSummaryMount { height: 100%; padding: 0; }
+html[data-sfoc-document='apex-log-viewer'].apex-log-no-content #apexLogSummaryMount > .sfoc-standalone-state {
+  height: 100%;
+  min-height: 0;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+}

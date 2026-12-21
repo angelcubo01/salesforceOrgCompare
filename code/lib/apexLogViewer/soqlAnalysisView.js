@@ -10,7 +10,7 @@ import {
   renderSummaryChips,
   wireSearchFilter
 } from './analysisTableUtils.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 import { showToast } from '../../ui/toast.js';
 
 function truncateQuery(query, max = 72) {
@@ -176,7 +176,7 @@ export function renderSoqlView(mount, parsed, onJump, t) {
   function paintCountedTable(list) {
     if (!tbody) return;
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.soql'))}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.soql'))}</td></tr>`;
       countedWrap?.querySelector('.apex-log-show-more-wrap')?.remove();
       return;
     }
@@ -193,7 +193,7 @@ export function renderSoqlView(mount, parsed, onJump, t) {
           <td class="apex-log-cell-query">${escapeHtml(r.query)}</td>
           <td><button type="button" class="apex-log-copy-btn" data-query="${escapeHtml(r.query)}">${escapeHtml(t('apexLogViewer.soql.copy'))}</button></td>
         </tr>`,
-        emptyHtml: `<tr><td colspan="7" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.soql'))}</td></tr>`,
+        emptyHtml: `<tr><td colspan="7" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.soql'))}</td></tr>`,
         t,
         onJump
       });
@@ -206,7 +206,7 @@ export function renderSoqlView(mount, parsed, onJump, t) {
   function paintExemptTable(list) {
     if (!exemptTbody) return;
     if (!list.length) {
-      exemptTbody.innerHTML = `<tr><td colspan="7" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.soqlExempt'))}</td></tr>`;
+      exemptTbody.innerHTML = `<tr><td colspan="7" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.soqlExempt'))}</td></tr>`;
       exemptWrap?.querySelector('.apex-log-show-more-wrap')?.remove();
       return;
     }
@@ -224,7 +224,7 @@ export function renderSoqlView(mount, parsed, onJump, t) {
           <td><button type="button" class="apex-log-copy-btn" data-query="${escapeHtml(r.query)}">${escapeHtml(t('apexLogViewer.soql.copy'))}</button></td>
         </tr>`;
         },
-        emptyHtml: `<tr><td colspan="7" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.soqlExempt'))}</td></tr>`,
+        emptyHtml: `<tr><td colspan="7" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.soqlExempt'))}</td></tr>`,
         t,
         onJump
       });

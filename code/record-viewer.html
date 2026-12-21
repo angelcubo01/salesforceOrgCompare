@@ -12,9 +12,10 @@
   </head>
   <body class="record-viewer-page">
     <div id="recordViewerLoading" class="record-viewer-loading" role="status" aria-live="polite" aria-busy="true">
-      <img class="record-viewer-loading-logo" src="../icons/logo-horizontal.png" width="112" height="74" alt="" aria-hidden="true" />
-      <span class="record-viewer-loading-spinner" aria-hidden="true"></span>
-      <p id="recordViewerLoadingText" class="record-viewer-loading-text">Cargando registro…</p>
+      <div class="record-viewer-loading-card">
+        <span class="record-viewer-loading-spinner" aria-hidden="true"></span>
+        <p id="recordViewerLoadingText" class="record-viewer-loading-text">Cargando registro…</p>
+      </div>
     </div>
     <main class="record-viewer-shell" aria-labelledby="recordViewerTitle">
       <header class="record-viewer-header">
@@ -56,6 +57,7 @@
         </div>
       </header>
       <p id="recordViewerStatus" class="record-viewer-status" role="status"></p>
+      <div class="record-viewer-card" id="recordViewerCard">
       <section class="record-viewer-toolbar" aria-label="Herramientas de campos">
         <input id="recordViewerSearch" type="search" placeholder="Buscar campo, tipo o valor..." aria-label="Buscar campos" />
         <div id="recordViewerFilters" class="record-viewer-filters" role="group" aria-label="Filtrar por permisos">
@@ -63,6 +65,8 @@
         </div>
       </section>
       <div id="recordViewerTable" class="record-viewer-table" aria-label="Campos del registro"></div>
+      <div id="recordViewerState" class="record-viewer-state" hidden></div>
+      </div>
       <footer id="recordViewerPending" class="record-viewer-pending hidden" aria-live="polite"><div><span id="recordViewerPendingText">Sin cambios pendientes</span><div id="recordViewerRelatedPending" class="record-viewer-related-pending"></div></div><span><button id="recordViewerDiscard" type="button">Descartar cambios</button><button id="recordViewerSave" type="button" class="record-viewer-save">Guardar cambios</button></span></footer>
     </main>
     <div id="recordViewerQuickActionModal" class="record-viewer-modal hidden" role="presentation">

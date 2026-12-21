@@ -1,4 +1,4 @@
-import { APEX_LOG_TAB_ICONS } from './tabIcons.js';
+import { APEX_LOG_TAB_ICONS, APEX_LOG_SUBTAB_ICONS } from './tabIcons.js';
 import { pairValidationResults } from './validationsView.js';
 
 /** @typedef {'summary'|'errors'|'timeline'|'text'|'database'|'analysis'|'network'|'platform'|'comparison'} ApexLogTabId */
@@ -50,6 +50,109 @@ export const APEX_LOG_TAB_GROUPS = [
 
 const DEFAULT_TAB = 'summary';
 
+/** Sections that live inside a tab. They are chosen from a hover menu instead of a second row of buttons. */
+export const APEX_LOG_SUBTABS = {
+  analysis: ['tree', 'profiling', 'aggregated'],
+  database: ['soql', 'dml', 'limits'],
+  network: ['callouts', 'debug', 'customLogs'],
+  platform: ['validations', 'workflow']
+};
+
+const SUBTAB_LABEL_KEYS = {
+  tree: 'apexLogViewer.analysis.tree',
+  aggregated: 'apexLogViewer.analysis.aggregated'
+};
+
+const CARET_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const HELP_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
+
+let menuEl = null;
+let menuOwner = null;
+let closeTimer = 0;
+
+function closeSubTabMenu() {
+  window.clearTimeout(closeTimer);
+  if (menuEl) menuEl.hidden = true;
+  if (menuOwner) menuOwner.setAttribute('aria-expanded', 'false');
+  menuOwner = null;
+}
+
+function scheduleCloseSubTabMenu() {
+  window.clearTimeout(closeTimer);
+  closeTimer = window.setTimeout(closeSubTabMenu, 140);
+}
+
+/** Sub-section currently shown in a tab (read from its hidden segment row; the first one before the tab is rendered). */
+function activeSubTab(tabId, ids) {
+  const active = document.querySelector(`#apexLogPanel-${tabId} .apex-log-segment-btn.is-active`);
+  return active?.dataset?.mode || ids[0];
+}
+
+function ensureSubTabMenu() {
+  if (menuEl) return menuEl;
+  menuEl = document.createElement('div');
+  menuEl.className = 'apex-log-tab-menu';
+  menuEl.setAttribute('role', 'menu');
+  menuEl.hidden = true;
+  menuEl.addEventListener('mouseenter', () => window.clearTimeout(closeTimer));
+  menuEl.addEventListener('mouseleave', scheduleCloseSubTabMenu);
+  menuEl.addEventListener('keydown', (event) => {
+    const items = [...menuEl.querySelectorAll('.apex-log-tab-menu-item')];
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown') { event.preventDefault(); items[(index + 1) % items.length]?.focus(); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); items[(index - 1 + items.length) % items.length]?.focus(); }
+    else if (event.key === 'Escape' || event.key === 'Tab') { const owner = menuOwner; closeSubTabMenu(); if (event.key === 'Escape') owner?.focus(); }
+  });
+  document.body.appendChild(menuEl);
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeSubTabMenu(); });
+  window.addEventListener('resize', closeSubTabMenu);
+  return menuEl;
+}
+
+/**
+ * Opens the menu under a tab button. Choosing an entry opens the tab and then its section.
+ * @param {HTMLElement} btn
+ * @param {string} tabId
+ * @param {{ t: (key: string) => string, onSelect: (id: ApexLogTabId) => void, isAvailable: (tabId: string, subId: string) => boolean, focusFirst?: boolean }} ctx
+ */
+function openSubTabMenu(btn, tabId, ctx) {
+  const ids = (APEX_LOG_SUBTABS[tabId] || []).filter((id) => ctx.isAvailable(tabId, id));
+  if (!ids.length) return;
+  window.clearTimeout(closeTimer);
+  if (menuOwner && menuOwner !== btn) menuOwner.setAttribute('aria-expanded', 'false');
+  const menu = ensureSubTabMenu();
+  const current = tabId === document.querySelector('.apex-log-tab.is-active')?.dataset.tab ? activeSubTab(tabId, ids) : '';
+  menu.replaceChildren(
+    ...ids.map((id) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'apex-log-tab-menu-item' + (id === current ? ' is-active' : '');
+      item.setAttribute('role', 'menuitem');
+      item.dataset.sub = id;
+      const icon = document.createElement('span');
+      icon.className = 'apex-log-tab-menu-icon';
+      icon.innerHTML = APEX_LOG_SUBTAB_ICONS[id] || '';
+      const label = document.createElement('span');
+      label.textContent = ctx.t(SUBTAB_LABEL_KEYS[id] || `apexLogViewer.tab.${id}`);
+      item.append(icon, label);
+      item.addEventListener('click', () => {
+        closeSubTabMenu();
+        ctx.onSelect(tabId);
+        document.querySelector(`#apexLogPanel-${tabId} .apex-log-segment-btn[data-mode="${id}"]`)?.click();
+      });
+      return item;
+    })
+  );
+  menu.hidden = false;
+  const rect = btn.getBoundingClientRect();
+  menu.style.top = `${Math.round(rect.bottom + 2)}px`;
+  menu.style.left = `${Math.round(Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.minWidth = `${Math.round(Math.max(rect.width, 180))}px`;
+  menuOwner = btn;
+  btn.setAttribute('aria-expanded', 'true');
+  if (ctx.focusFirst) menu.querySelector('.apex-log-tab-menu-item')?.focus();
+}
+
 
 
 /**
@@ -64,7 +167,8 @@ const DEFAULT_TAB = 'summary';
 
  */
 
-export function mountApexLogTabs(navEl, labelFn, onSelect, t) {
+export function mountApexLogTabs(navEl, labelFn, onSelect, t, opts = {}) {
+  const menuCtx = { t, onSelect, isAvailable: opts.isSubTabAvailable || (() => true) };
 
   if (!navEl) return;
 
@@ -77,6 +181,9 @@ export function mountApexLogTabs(navEl, labelFn, onSelect, t) {
   const inner = document.createElement('div');
 
   inner.className = 'apex-log-tabs-scroll';
+  inner.setAttribute('role', 'tablist');
+  const listLabel = navEl.getAttribute('aria-label');
+  if (listLabel) inner.setAttribute('aria-label', listLabel);
 
 
 
@@ -154,6 +261,19 @@ export function mountApexLogTabs(navEl, labelFn, onSelect, t) {
 
 
       btn.append(icon, label);
+      if (APEX_LOG_SUBTABS[tab.id]) {
+        const caret = document.createElement('span');
+        caret.className = 'apex-log-tab-caret';
+        caret.setAttribute('aria-hidden', 'true');
+        caret.innerHTML = CARET_SVG;
+        btn.append(caret);
+        btn.setAttribute('aria-haspopup', 'menu');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.addEventListener('mouseenter', () => openSubTabMenu(btn, tab.id, menuCtx));
+        btn.addEventListener('mouseleave', scheduleCloseSubTabMenu);
+      } else {
+        btn.addEventListener('mouseenter', closeSubTabMenu);
+      }
 
       btn.addEventListener('click', () => onSelect(tab.id));
 
@@ -161,6 +281,11 @@ export function mountApexLogTabs(navEl, labelFn, onSelect, t) {
         const tabs = [...navEl.querySelectorAll('.apex-log-tab')];
         const index = tabs.indexOf(btn);
         if (index < 0) return;
+        if (event.key === 'ArrowDown' && APEX_LOG_SUBTABS[tab.id]) {
+          event.preventDefault();
+          openSubTabMenu(btn, tab.id, { ...menuCtx, focusFirst: true });
+          return;
+        }
         let nextIndex = -1;
         if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
         else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
@@ -183,6 +308,22 @@ export function mountApexLogTabs(navEl, labelFn, onSelect, t) {
 
 
   navEl.appendChild(inner);
+
+  // Help for the open tab: it lives at the end of the tab bar, not repeated in every section header.
+  if (typeof opts.onHelp === 'function') {
+    const help = document.createElement('button');
+    help.type = 'button';
+    help.className = 'apex-log-tabs-help';
+    const helpLabel = t('apexLogViewer.help.panelButton');
+    help.title = helpLabel;
+    help.setAttribute('aria-label', helpLabel);
+    help.innerHTML = HELP_SVG;
+    help.addEventListener('click', () => {
+      const active = document.querySelector('.apex-log-tab.is-active')?.dataset.tab || DEFAULT_TAB;
+      opts.onHelp(active);
+    });
+    navEl.appendChild(help);
+  }
 
 }
 

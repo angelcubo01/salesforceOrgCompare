@@ -8,6 +8,7 @@ import { renderConnectedUserBadge, applyConnectedUserTitle } from './lib/renderC
 import { setupStandaloneCommandPalette } from '../shared/commandPaletteBridge.js';
 import { bg } from './core/bridge.js';
 import { buildApexCoverageViewerPath } from './lib/apexCoverageViewerUrl.js';
+import { summarizeCoverage } from './lib/apexCoverageSummary.js';
 
 function getQueryState() {
   const q = new URLSearchParams(window.location.search || '');
@@ -25,29 +26,98 @@ function getQueryState() {
   };
 }
 
+/**
+ * Why a remote load failed, so the viewer can say so instead of one generic error.
+ * @typedef {{ code: 'NO_SESSION'|'ORG_NOT_SAVED'|'NO_DATA'|'INCOMPLETE'|'ERROR', side?: 'left'|'right' }} LoadFailure
+ */
+
+/** @param {any} response @returns {LoadFailure['code']} */
+function failureCode(response) {
+  if (response?.reason === 'NO_SID') return 'NO_SESSION';
+  if (/org not saved/i.test(String(response?.error || ''))) return 'ORG_NOT_SAVED';
+  if (response && response.ok === false) return 'NO_DATA';
+  return 'ERROR';
+}
+
+/**
+ * @returns {Promise<{ payload: object | null, failure: LoadFailure | null }>}
+ */
 async function loadRemoteCoverage(query) {
   if (query.mode === 'split') {
-    if (!query.leftOrgId || !query.leftApexId || !query.rightOrgId || !query.rightApexId) return null;
+    if (!query.leftOrgId || !query.leftApexId || !query.rightOrgId || !query.rightApexId) return { payload: null, failure: { code: 'INCOMPLETE' } };
     const [left, right] = await Promise.all([
       bg({ type: 'apexCoverageCompare:getLineView', orgId: query.leftOrgId, apexClassOrTriggerId: query.leftApexId, className: query.className }),
       bg({ type: 'apexCoverageCompare:getLineView', orgId: query.rightOrgId, apexClassOrTriggerId: query.rightApexId, className: query.className })
     ]);
-    if (!left?.ok || !right?.ok) return null;
+    if (!left?.ok) return { payload: null, failure: { code: failureCode(left), side: 'left' } };
+    if (!right?.ok) return { payload: null, failure: { code: failureCode(right), side: 'right' } };
     const className = query.className || left.name || right.name || '';
     return {
-      mode: 'split', className, title: `${className} · ${t('coverageCompare.viewSplit')}`,
-      left: { orgId: left.org?.id || query.leftOrgId, orgLabel: left.org?.label || query.leftOrgId, apexId: query.leftApexId, body: String(left.body || ''), coveredLines: left.coveredLines || [], uncoveredLines: left.uncoveredLines || [] },
-      right: { orgId: right.org?.id || query.rightOrgId, orgLabel: right.org?.label || query.rightOrgId, apexId: query.rightApexId, body: String(right.body || ''), coveredLines: right.coveredLines || [], uncoveredLines: right.uncoveredLines || [] }
+      failure: null,
+      payload: {
+        mode: 'split', className, title: `${className} · ${t('coverageCompare.viewSplit')}`,
+        left: { orgId: left.org?.id || query.leftOrgId, orgLabel: left.org?.label || query.leftOrgId, apexId: query.leftApexId, body: String(left.body || ''), coveredLines: left.coveredLines || [], uncoveredLines: left.uncoveredLines || [] },
+        right: { orgId: right.org?.id || query.rightOrgId, orgLabel: right.org?.label || query.rightOrgId, apexId: query.rightApexId, body: String(right.body || ''), coveredLines: right.coveredLines || [], uncoveredLines: right.uncoveredLines || [] }
+      }
     };
   }
-  if (!query.orgId || !query.apexId) return null;
+  if (!query.orgId || !query.apexId) return { payload: null, failure: { code: 'INCOMPLETE' } };
   const request = query.jobId
     ? { type: 'apexTests:getCoverageLineView', orgId: query.orgId, jobId: query.jobId, classOrTriggerId: query.apexId, className: query.className }
     : { type: 'apexCoverageCompare:getLineView', orgId: query.orgId, apexClassOrTriggerId: query.apexId, className: query.className };
   const response = await bg(request);
-  if (!response?.ok) return null;
+  if (!response?.ok) return { payload: null, failure: { code: failureCode(response) } };
   const className = query.className || response.name || query.apexId;
-  return { title: `${className} · ${t('docTitle.apexCoverage')}`, className, body: String(response.body || ''), coveredLines: response.coveredLines || [], uncoveredLines: response.uncoveredLines || [], orgId: query.orgId, apexId: query.apexId, jobId: query.jobId };
+  return { failure: null, payload: { title: `${className} · ${t('docTitle.apexCoverage')}`, className, body: String(response.body || ''), coveredLines: response.coveredLines || [], uncoveredLines: response.uncoveredLines || [], orgId: query.orgId, apexId: query.apexId, jobId: query.jobId } };
+}
+
+/** Header text: the class name only; the tool name already lives in the tab title. */
+function headerTitle(text) {
+  let out = String(text || '');
+  for (const suffix of [' · Salesforce Org Compare', ' · ' + String(t('docTitle.apexCoverage')).split(' · ')[0]]) {
+    if (out.endsWith(suffix)) out = out.slice(0, out.length - suffix.length);
+  }
+  return out;
+}
+
+/** Card for a failed load: a missing session is the standard yellow "org not authorized" card; the rest are red errors. */
+function failureState(failure, query) {
+  const side = failure.side === 'left' ? t('coverageCompare.viewLeft') : failure.side === 'right' ? t('coverageCompare.viewRight') : '';
+  const reasonKey = {
+    NO_SESSION: 'apexCoverageViewer.errorNoSession',
+    ORG_NOT_SAVED: 'apexCoverageViewer.errorOrgNotSaved',
+    NO_DATA: 'apexCoverageViewer.errorNoData',
+    INCOMPLETE: 'apexCoverageViewer.errorIncompleteLink',
+    ERROR: 'state.error.description'
+  }[failure.code] || 'state.error.description';
+  const reason = t(reasonKey);
+  const description = side && failure.code !== 'INCOMPLETE' ? t('apexCoverageViewer.errorSide', { side, reason }) : reason;
+  const title = failure.code === 'NO_SESSION' ? t('state.unauthorizedTitle') : (query.orgId || query.leftOrgId ? t('coverageCompare.lineViewError') : t('apexLogViewer.missingPayload'));
+  const recoverable = failure.code === 'NO_SESSION' || failure.code === 'ERROR' || failure.code === 'NO_DATA';
+  return {
+    kind: failure.code === 'NO_SESSION' ? 'unauthorized' : failure.code === 'NO_DATA' || failure.code === 'ORG_NOT_SAVED' ? 'warning' : 'error',
+    title,
+    description,
+    action: recoverable ? { label: t('apexCoverageViewer.retry'), onClick: () => window.location.reload() } : undefined
+  };
+}
+
+/** @param {HTMLElement | null} el @param {ReturnType<typeof summarizeCoverage>} sum */
+function renderCoverageSummary(el, sum) {
+  if (!el) return;
+  if (!sum.total) {
+    el.textContent = t('apexCoverageViewer.summaryNoLines');
+    el.title = t('apexCoverageViewer.noExecutableLines');
+    el.hidden = false;
+    return;
+  }
+  const part = (n, label, cls) => `<span class="apex-cov-summary-item ${cls}"><strong>${n}</strong> ${label}</span>`;
+  el.innerHTML =
+    `<span class="apex-cov-summary-item apex-cov-summary-item--percent"><strong>${sum.percent}%</strong> ${t('apexCoverageViewer.summaryPercent')}</span>` +
+    part(sum.covered, t('apexCoverageViewer.summaryCovered'), 'apex-cov-summary-item--covered') +
+    part(sum.uncovered, t('apexCoverageViewer.summaryUncovered'), 'apex-cov-summary-item--uncovered');
+  el.title = `${sum.covered} / ${sum.total}`;
+  el.hidden = false;
 }
 
 /**
@@ -179,9 +249,31 @@ async function main() {
     const key = el.getAttribute('data-i18n');
     if (key && key !== 'apexLogViewer.back') el.textContent = t(key);
   });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-aria-label');
+    if (key) el.setAttribute('aria-label', t(key));
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-title');
+    if (key) el.title = t(key);
+  });
+
+  const goBack = () => {
+    if (window.opener && !window.opener.closed) {
+      window.close();
+      return;
+    }
+    if (window.history.length > 1) {
+      window.history.back();
+      return;
+    }
+    window.close();
+  };
 
   const query = getQueryState();
   let payload = null;
+  /** @type {LoadFailure | null} */
+  let loadFailure = null;
   if (query.key && chrome?.storage?.local) {
     try {
       const bag = await chrome.storage.local.get(query.key);
@@ -192,17 +284,29 @@ async function main() {
     }
   }
   if (!payload) {
-    try { payload = await loadRemoteCoverage(query); } catch { payload = null; }
+    try {
+      const loaded = await loadRemoteCoverage(query);
+      payload = loaded.payload;
+      loadFailure = loaded.failure;
+    } catch {
+      payload = null;
+      loadFailure = { code: 'ERROR' };
+    }
   }
 
   if (!payload) {
-    const errorTitle = query.orgId || query.leftOrgId ? t('coverageCompare.lineViewError') : t('apexLogViewer.missingPayload');
-    if (titleEl) titleEl.textContent = errorTitle;
-    renderStandaloneViewerState(singleMount, {
-      kind: 'error',
-      title: errorTitle,
-      description: t('state.error.description')
-    });
+    const state = failureState(loadFailure || { code: 'INCOMPLETE' }, query);
+    if (titleEl) titleEl.textContent = query.className || '';
+    // the legend only makes sense next to code; and in split mode the error replaces the whole body
+    document.body.classList.add('apex-cov-no-code');
+    if (query.mode === 'split' && splitRoot) {
+      if (singleWrap) singleWrap.hidden = true;
+      splitRoot.hidden = false;
+      renderStandaloneViewerState(splitRoot, state);
+    } else {
+      renderStandaloneViewerState(singleMount, state);
+    }
+    backBtn?.addEventListener('click', goBack);
     return;
   }
 
@@ -226,6 +330,12 @@ async function main() {
       })));
     };
     syncSplitShareUrl();
+
+    const refreshSplitSummaries = () => {
+      renderCoverageSummary(document.getElementById('apexCovSplitLeftSummary'), summarizeCoverage(splitSides.left?.coveredLines, splitSides.left?.uncoveredLines));
+      renderCoverageSummary(document.getElementById('apexCovSplitRightSummary'), summarizeCoverage(splitSides.right?.coveredLines, splitSides.right?.uncoveredLines));
+    };
+    refreshSplitSummaries();
 
     const refreshSplitBadges = () => {
       if (splitLeftBadge) {
@@ -255,6 +365,7 @@ async function main() {
         splitSides.right = tmp;
         syncSplitShareUrl();
         refreshSplitBadges();
+        refreshSplitSummaries();
         applySplitPane(monaco, editorL, splitSides.left);
         applySplitPane(monaco, editorR, splitSides.right);
       });
@@ -267,17 +378,7 @@ async function main() {
       });
     }
 
-    backBtn?.addEventListener('click', () => {
-      if (window.opener && !window.opener.closed) {
-        window.close();
-        return;
-      }
-      if (window.history.length > 1) {
-        window.history.back();
-        return;
-      }
-      window.close();
-    });
+    backBtn?.addEventListener('click', goBack);
     return;
   }
 
@@ -293,7 +394,7 @@ async function main() {
   const content = (payload && payload.body) != null ? String(payload.body) : '';
   const coveredLines = payload?.coveredLines;
   const uncoveredLines = payload?.uncoveredLines;
-  if (titleEl) titleEl.textContent = title;
+  if (titleEl) titleEl.textContent = headerTitle(title);
   if (sourceNoticeEl && payload?.sourceNotice) {
     sourceNoticeEl.textContent = String(payload.sourceNotice);
     sourceNoticeEl.hidden = false;
@@ -302,8 +403,17 @@ async function main() {
     document.getElementById('apexCovViewerUser'),
     payload?.orgId
   );
+  if (content.trim()) renderCoverageSummary(document.getElementById('apexCovViewerSummary'), summarizeCoverage(coveredLines, uncoveredLines));
 
   if (!singleMount) return;
+  backBtn?.addEventListener('click', goBack);
+
+  // a class that comes back without a body is a state of its own, not an editor that shows a lone dash
+  if (!content.trim()) {
+    document.body.classList.add('apex-cov-no-code');
+    renderStandaloneViewerState(singleMount, { kind: 'empty', title: t('apexCoverageViewer.emptyBodyTitle'), description: t('apexCoverageViewer.emptyBodyText') });
+    return;
+  }
 
   try {
     const monaco = await loadMonaco();
@@ -323,21 +433,10 @@ async function main() {
     renderStandaloneViewerState(singleMount, {
       kind: 'error',
       title: t('apexLogViewer.monacoError'),
-      description: t('state.error.description')
+      description: t('state.error.description'),
+      action: { label: t('apexCoverageViewer.retry'), onClick: () => window.location.reload() }
     });
   }
-
-  backBtn?.addEventListener('click', () => {
-    if (window.opener && !window.opener.closed) {
-      window.close();
-      return;
-    }
-    if (window.history.length > 1) {
-      window.history.back();
-      return;
-    }
-    window.close();
-  });
 }
 
 setupStandaloneCommandPalette();

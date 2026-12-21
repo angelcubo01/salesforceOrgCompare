@@ -111,18 +111,96 @@ export function filterPermissionAccessObjects(sobjects, queryText = '') {
     .map((item) => ({ name: item.name, label: item.label || item.name, custom: !!item.custom }));
 }
 
-export async function describePermissionAccessObject(instanceUrl, sid, apiVersion, objectApiName) {
-  const describe = await restDescribeSobject(instanceUrl, sid, apiVersion, objectApiName);
+/**
+ * How many profiles / permission sets can READ each field of an object.
+ *
+ * Plain rows counted here, not a GROUP BY: FieldPermissions is one of the setup objects where Salesforce restricts what a query
+ * may do, and every other query on it in this app returns plain rows. A field with no row is readable by nobody.
+ * Never throws: it returns { readers, error }. When it could not be measured (no access to FieldPermissions, API error) readers
+ * is null and the error says why, so the caller can tell the user instead of silently showing nothing as "no permission".
+ */
+export async function countFieldReaders(instanceUrl, sid, apiVersion, objectApiName, queryAll = restQueryAll) {
+  try {
+    const rows = await queryAll(instanceUrl, sid, apiVersion,
+      `SELECT Field FROM FieldPermissions WHERE SobjectType = ${soqlLiteral(objectApiName)} AND PermissionsRead = true`);
+    const readers = new Map();
+    for (const row of rows || []) {
+      const key = String(row.Field || '');
+      readers.set(key, (readers.get(key) || 0) + 1);
+    }
+    return { readers, error: '' };
+  } catch (error) {
+    return { readers: null, error: safeError(error) };
+  }
+}
+
+/**
+ * Every field of the object, whoever can see it. The REST describe only returns the fields the CONNECTED USER can read, so a field
+ * nobody has access to (the very one you want to find) never appears in it. FieldDefinition lists them all. Never throws:
+ * returns { fields, error }; fields is null when it could not be read (the caller then keeps what the describe gave).
+ */
+export async function listAllFieldDefinitions(instanceUrl, sid, apiVersion, objectApiName, queryAll = restQueryAll) {
+  const attempts = [
+    'QualifiedApiName, Label, DataType, IsCalculated, IsNillable',
+    'QualifiedApiName, Label, DataType' // fallback if this org does not expose the optional columns
+  ];
+  let lastError = '';
+  for (const columns of attempts) {
+    try {
+      const rows = await queryAll(instanceUrl, sid, apiVersion,
+        `SELECT ${columns} FROM FieldDefinition WHERE EntityDefinition.QualifiedApiName = ${soqlLiteral(objectApiName)}`);
+      return { fields: rows || [], error: '' };
+    } catch (error) {
+      lastError = safeError(error);
+    }
+  }
+  return { fields: null, error: lastError };
+}
+
+export async function describePermissionAccessObject(instanceUrl, sid, apiVersion, objectApiName, deps = {}) {
+  const describeFn = deps.describe || restDescribeSobject;
+  const [describe, access, definitions] = await Promise.all([
+    describeFn(instanceUrl, sid, apiVersion, objectApiName),
+    countFieldReaders(instanceUrl, sid, apiVersion, objectApiName, deps.queryAll),
+    listAllFieldDefinitions(instanceUrl, sid, apiVersion, objectApiName, deps.queryAll)
+  ]);
+  const readers = access.readers;
+  const objectName = describe.name || objectApiName;
+  const known = new Set((describe.fields || []).map((field) => field.name));
+
+  const visible = (describe.fields || []).map((field) => {
+    const permissionable = field.permissionable !== false;
+    const required = field.nillable === false && field.defaultedOnCreate !== true && field.calculated !== true;
+    // Only a field whose access can be configured can be "without permission". A non-permissionable field has no
+    // FieldPermissions row by design, and a required one is always readable, so neither counts as unreadable.
+    const measurable = readers && permissionable && !required;
+    const readerCount = measurable ? (readers.get(`${objectName}.${field.name}`) ?? 0) : null;
+    return {
+      name: field.name, label: field.label || field.name, type: field.type, permissionable, required,
+      readerCount, noAccess: readerCount === 0, hiddenFromDescribe: false
+    };
+  });
+
+  // Fields the describe did not return: the connected user cannot read them. With no FieldPermissions row either, nobody can.
+  const hidden = [];
+  for (const row of definitions.fields || []) {
+    const apiName = String(row.QualifiedApiName || '').replace(`${objectName}.`, '');
+    if (!apiName || known.has(apiName)) continue;
+    if (row.IsCalculated === true) continue; // formulas have no FieldPermissions row by design
+    const readerCount = readers ? (readers.get(`${objectName}.${apiName}`) ?? 0) : null;
+    hidden.push({
+      name: apiName, label: row.Label || apiName, type: String(row.DataType || ''), permissionable: true,
+      required: false, readerCount, noAccess: readerCount === 0, hiddenFromDescribe: true
+    });
+  }
+
+  const errors = [access.error && `FieldPermissions: ${access.error}`, definitions.error && `FieldDefinition: ${definitions.error}`].filter(Boolean);
   return {
-    name: describe.name,
-    label: describe.label || describe.name,
-    fields: (describe.fields || []).map((field) => ({
-      name: field.name,
-      label: field.label || field.name,
-      type: field.type,
-      permissionable: field.permissionable !== false,
-      required: field.nillable === false && field.defaultedOnCreate !== true && field.calculated !== true
-    }))
+    name: objectName,
+    label: describe.label || objectName,
+    // "no permission" can only be trusted when both sources worked; the panel shows the reason otherwise
+    accessCheck: { ok: errors.length === 0, error: errors.join(' · ') },
+    fields: [...visible, ...hidden]
   };
 }
 

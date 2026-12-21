@@ -17,6 +17,7 @@ import {
 } from './ui/orgs.js';
 import { initOrgUserDropdowns } from './ui/orgUserDropdown.js';
 import { setupKeyboardPicklists } from './ui/keyboardPicklists.js';
+import { setupSfocSelects } from './ui/sfocSelect.js';
 import { renderSavedItems, setupCompareListToolbar } from './ui/listUi.js';
 import { updateDocumentTitle } from './ui/documentMeta.js';
 import { renderEditor } from './editor/editorRender.js';
@@ -321,6 +322,7 @@ async function init() {
   setupOrgSelectorAutoSync();
   initOrgUserDropdowns();
   setupKeyboardPicklists();
+  setupSfocSelects();
   setupSearch();
   setupQuickOpen();
   setupCommandPaletteRequestConsumer(openQuickOpen);

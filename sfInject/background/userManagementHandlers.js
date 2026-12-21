@@ -24,7 +24,7 @@ export const USER_MANAGEMENT_MESSAGES = new Set([
   'searchUserAvailablePermissions', 'getUserPublicGroups', 'assignUserPermissionSets', 'assignUserPermissionSetGroups',
   'removeUserPermissionSets', 'removeUserPermissionSetGroups', 'getUserTraceConfiguration', 'createUserTraceFlag',
   'updateUserTraceFlag', 'extendUserTraceFlag', 'deleteUserTraceFlag', 'getUserLoginAsAvailability', 'openUserLoginAs',
-  'setUserPassword', 'updateSetupUser', 'openUserPermissionAnalysis'
+  'setUserPassword', 'updateSetupUser', 'openUserPermissionAnalysis', 'getUserPreferenceOptions'
 ].map((name) => 'sfInject:' + name));
 
 function setupUserLoginBase(instance) {
@@ -174,6 +174,25 @@ function userFieldsForUpdate(value) {
   return fields;
 }
 
+/**
+ * The values the org accepts for a user's language, locale and time zone (picklists of the User object). Read-only: one describe
+ * call, and only { value, label } of the three fields leave the background, never the whole describe.
+ */
+const USER_PREFERENCE_FIELDS = Object.freeze({ language: 'LanguageLocaleKey', locale: 'LocaleSidKey', timeZone: 'TimeZoneSidKey' });
+export async function getUserPreferenceOptions(ctx) {
+  const response = await restRequestWithSid(ctx.instance, ctx.sid, 'GET', `/services/data/v${ctx.version}/sobjects/User/describe`);
+  if (!response.ok) throw Object.assign(new Error('API_ERROR'), { status: response.status });
+  const byName = new Map((response.json?.fields || []).map((field) => [field.name, field]));
+  const options = {};
+  for (const [key, apiName] of Object.entries(USER_PREFERENCE_FIELDS)) {
+    options[key] = (byName.get(apiName)?.picklistValues || [])
+      .filter((entry) => entry && entry.active !== false && typeof entry.value === 'string' && entry.value && entry.value.length <= 64)
+      .slice(0, 600)
+      .map((entry) => ({ value: entry.value, label: String(entry.label || entry.value).slice(0, 120) }));
+  }
+  return options;
+}
+
 async function setUserPassword(ctx, userId, password) {
   const result = await executeAnonymous(
     ctx.instance,
@@ -223,6 +242,7 @@ export async function handleUserManagementMessage(message, sender) {
       if (typeof message.query !== 'string' || message.query.length > 100 || /[\u0000-\u001f\u007f]/.test(message.query)) throw new Error('INVALID_REQUEST');
       return { ok: true, users: await searchSetupPaletteUsers(ctx.instance, ctx.sid, ctx.version, message.query) };
     }
+    if (type === 'getUserPreferenceOptions') return { ok: true, options: await getUserPreferenceOptions(ctx) };
     const userId = requireSetupId(message.userId, '005');
     if (type === 'getSetupUserDetails') return { ok: true, user: await getSetupPaletteUser(ctx.instance, ctx.sid, ctx.version, userId) };
     if (type === 'getUserPermissionAssignments') return { ok: true, ...await getSetupPalettePermissionSets(ctx.instance, ctx.sid, ctx.version, userId) };

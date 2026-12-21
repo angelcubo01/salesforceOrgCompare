@@ -8,31 +8,31 @@ import {
 } from '../shared/salesforceApi.js';
 
 const SECTION_IDS = [
-  'overview', 'limits', 'securityHealth', 'async', 'scheduled', 'tests', 'apiVersions',
-  'licenses', 'packages', 'automation', 'objects', 'sharing', 'audit', 'security', 'hygiene'
+  'overview', 'limits', 'securityHealth', 'users', 'permissions', 'integrations', 'security', 'async', 'scheduled', 'tests', 'apiVersions',
+  'licenses', 'packages', 'automation', 'automationDebt', 'objects', 'sharing', 'audit', 'hygiene'
 ];
 
 export const HEALTH_MONITOR_SECTIONS = [
   ['overview', 'Infraestructura', 'Estado de instancia'], ['limits', 'Infraestructura', 'Límites y almacenamiento'],
-  ['securityHealth', 'Seguridad', 'Security Health Check'], ['async', 'Operaciones', 'Trabajos asíncronos'],
+  ['securityHealth', 'Seguridad', 'Security Health Check'], ['users', 'Seguridad', 'Usuarios y accesos'], ['permissions', 'Seguridad', 'Permisos de alto riesgo'],
+  ['integrations', 'Seguridad', 'Integraciones y endpoints'], ['security', 'Seguridad', 'Actividad de acceso'], ['async', 'Operaciones', 'Trabajos asíncronos'],
   ['scheduled', 'Operaciones', 'Apex programado'], ['tests', 'Calidad de código', 'Cobertura Apex'],
   ['apiVersions', 'Calidad de código', 'Versiones API'], ['licenses', 'Licencias', 'Uso de licencias'],
   ['packages', 'Licencias', 'Paquetes instalados'], ['automation', 'Automatización', 'Automatizaciones'],
-  ['objects', 'Metadatos', 'Objetos y límites'], ['sharing', 'Metadatos', 'Configuración de compartición'],
-  ['audit', 'Operaciones', 'Setup Audit Trail'], ['security', 'Seguridad', 'Señales de seguridad'],
-  ['hygiene', 'Metadatos', 'Higiene de la organización']
+  ['automationDebt', 'Automatización', 'Deuda de automatización'], ['objects', 'Metadatos', 'Resumen de objetos'], ['sharing', 'Metadatos', 'Configuración de compartición'],
+  ['audit', 'Operaciones', 'Setup Audit Trail'], ['hygiene', 'Metadatos', 'Higiene de la organización']
 ].map(([id, group, title]) => ({ id, group, title }));
 
 function number(value) { return Number(value || 0); }
 function percent(value, max) { return max > 0 ? Math.round((value / max) * 100) : 0; }
-function asError(error) { return String(error?.message || error || 'Consulta no disponible'); }
+function asError(error) { return String(error?.message || error || ''); }
 function table(columns, rows, metrics = [], chart = null, note = '') { return { columns, rows, metrics, chart, note }; }
 async function safe(task) { try { return { value: await task(), error: '' }; } catch (error) { return { value: null, error: asError(error) }; } }
 const EN = {
   'Dato':'Data', 'Valor':'Value', 'Organización':'Organization', 'Instancia':'Instance', 'Tipo':'Type', 'Límite':'Limit', 'Usado':'Used', 'Restante':'Remaining', 'Máximo':'Maximum', '% uso':'% used', 'Métrica':'Metric', 'Inicio':'Start', 'Fin':'End', 'Grupo':'Group', 'Ajuste':'Setting', 'Nivel':'Level', 'Valor org.':'Org value', 'Estándar':'Standard', 'Estado':'Status', 'Cantidad':'Count', 'Clase / trigger':'Class / trigger', 'Cubiertas':'Covered', 'No cubiertas':'Uncovered', 'Cobertura':'Coverage', 'Versión API':'API version', 'Componentes':'Components', 'Licencia':'License', 'Usadas':'Used', 'Total':'Total', 'Paquete':'Package', 'Namespace':'Namespace', 'Versión':'Version', 'Beta':'Beta', 'Automatización':'Automation', 'API name':'API name', 'Etiqueta':'Label', 'Personalizable':'Customizable', 'Modelo de compartición':'Sharing model', 'Fecha':'Date', 'Usuario':'User', 'Acción':'Action', 'Sección':'Section', 'Detalle':'Detail', 'Señal':'Signal', 'Indicador':'Indicator',
   'Sí':'Yes', 'No':'No', 'Activo':'Active', 'Inactivo':'Inactive', 'Válidas':'Valid', 'No válidas':'Invalid', 'Configuradas':'Configured', 'No disponible':'Not available', 'Consultas correctas':'Successful queries', 'Límites medidos':'Limits measured', 'Críticos ≥ 90%':'Critical ≥ 90%', 'Avisos ≥ 75%':'Warnings ≥ 75%', 'Métricas disponibles':'Available metrics', 'Puntuación':'Score', 'Riesgos':'Risks', 'Estados':'Statuses', 'Fallidos / abortados':'Failed / aborted', 'Fallidos / abortados (7 días)':'Failed / aborted (7 days)', 'Jobs':'Jobs', 'Con error':'With errors', 'Cobertura global':'Overall coverage', 'Último run':'Latest run', 'Fallos último run':'Latest run failures', 'API más reciente usada':'Latest API version used', 'Tipos':'Types', 'Licencias usadas':'Licenses used', 'Paquetes':'Packages', 'Licencias de paquete/PSL':'Package / PSL licenses', 'Licencias ≥ 90%':'Licenses ≥ 90%', 'Flows':'Flows', 'Triggers':'Triggers', 'Workflow rules':'Workflow rules', 'Objetos':'Objects', 'Custom objects':'Custom objects', 'Eventos mostrados':'Events shown', 'Estados de login':'Login statuses', 'Connected apps':'Connected apps', 'Clases no válidas':'Invalid classes', 'Trace flags activos':'Active trace flags', 'Líneas':'Lines'
 };
-function toEnglish(value) { if (typeof value !== 'string') return value; const raw = value; return EN[raw] || raw.replace(/^Trace flags activos$/, 'Active trace flags'); }
+function toEnglish(value) { if (typeof value !== 'string') return value; return EN[value] || externalGroup('en', 'healthResult')[value] || value; }
 function localizeResult(result, locale) {
   if (locale !== 'en' && locale !== 'fr') return result;
   const translate = locale === 'fr' ? (value) => externalGroup('fr', 'healthResult')[value] || value : toEnglish;
@@ -42,7 +42,7 @@ function localizeResult(result, locale) {
     rows: (result.rows || []).map((row) => row.map(translate)),
     metrics: (result.metrics || []).map((metric) => ({ ...metric, label: translate(metric.label), ...(locale === 'fr' ? { sourceLabel: metric.label } : {}) })),
     chart: result.chart ? { ...result.chart, labels: (result.chart.labels || []).map(translate), suffix: translate(result.chart.suffix) } : result.chart,
-    note: result.note === 'Salesforce solo expone esta información cuando la funcionalidad está disponible en la organización.' ? 'Salesforce exposes this information only when the feature is available in the organization.' : result.note
+    note: result.note === 'Salesforce solo expone esta información cuando la funcionalidad está disponible en la organización.' ? 'Salesforce exposes this information only when the feature is available in the organization.' : typeof result.note === 'string' ? result.note.split(' · ').map(translate).join(' · ') : result.note
   };
 }
 function limitRows(limits) {
@@ -128,14 +128,35 @@ async function automation(ctx) {
   ], [{ label: 'Flows', value: flowRows.length }, { label: 'Triggers', value: triggerRows.reduce((s, r) => s + number(r.total), 0) }, { label: 'Workflow rules', value: (workflows.value || []).length }], null, [flows.error, workflows.error, triggers.error].filter(Boolean).join(' · '));
 }
 async function objects(ctx) {
-  const result = await safe(() => toolingQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, "SELECT QualifiedApiName, Label, IsCustomizable, IsCustomSetting FROM EntityDefinition WHERE IsCustomSetting = false ORDER BY QualifiedApiName LIMIT 2000"));
-  const rows = result.value || []; const custom = rows.filter((r) => String(r.QualifiedApiName || '').endsWith('__c')).length;
-  return table(['API name', 'Etiqueta', 'Personalizable'], rows.slice(0, 250).map((r) => [r.QualifiedApiName, r.Label, r.IsCustomizable ? 'Sí' : 'No']), [{ label: 'Objetos', value: rows.length }, { label: 'Custom objects', value: custom }], { labels: ['Estándar', 'Custom'], values: [Math.max(0, rows.length - custom), custom] }, result.error);
+  const [entities, fields] = await Promise.all([
+    safe(() => toolingQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT QualifiedApiName FROM EntityDefinition WHERE IsCustomSetting = false ORDER BY QualifiedApiName LIMIT 2000')),
+    safe(() => toolingQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT EntityDefinition.QualifiedApiName FROM CustomField LIMIT 2000'))
+  ]);
+  const names = (entities.value || []).map((r) => String(r.QualifiedApiName || ''));
+  if (!names.length) return table(['Indicador', 'Detalle', 'Cantidad'], [], [], null, entities.error || 'No disponible');
+  const kind = (name) => (name.endsWith('__mdt') ? 'Metadatos personalizados' : name.endsWith('__e') ? 'Eventos de plataforma' : name.endsWith('__x') ? 'Objetos externos' : name.endsWith('__b') ? 'Big objects' : name.endsWith('__c') ? 'Personalizados' : 'Estándar');
+  const byKind = new Map(); for (const name of names) byKind.set(kind(name), (byKind.get(kind(name)) || 0) + 1);
+  const perObject = new Map(); for (const row of fields.value || []) { const owner = row.EntityDefinition?.QualifiedApiName; if (owner) perObject.set(owner, (perObject.get(owner) || 0) + 1); }
+  const top = [...perObject.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10);
+  const heavy = [...perObject.values()].filter((count) => count >= 400).length;
+  const partial = (fields.value || []).length >= 2000;
+  const note = [entities.error, fields.error, partial ? 'Recuento de campos sobre una muestra de 2000 campos personalizados.' : ''].filter(Boolean).join(' · ');
+  return table(['Indicador', 'Detalle', 'Cantidad'], [
+    ...[...byKind.entries()].map(([label, count]) => ['Objetos', label, count]),
+    ...top.map(([name, count]) => ['Campos personalizados', name, count])
+  ], [
+    { label: 'Objetos', value: names.length }, { label: 'Custom objects', value: byKind.get('Personalizados') || 0 },
+    { label: 'Objetos con ≥ 400 campos', value: fields.value ? heavy : 'No disponible', tone: heavy ? 'warn' : 'good' }
+  ], top.length ? { labels: top.map(([name]) => name), values: top.map(([, count]) => count) } : null, note);
 }
+const OPEN_ACCESS = new Set(['Edit', 'ReadEditTransfer', 'ReadEditTransferAll']);
 async function sharing(ctx) {
   const result = await safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT DefaultAccountAccess, DefaultContactAccess, DefaultOpportunityAccess, DefaultCaseAccess, DefaultLeadAccess FROM Organization LIMIT 1'));
-  const row = result.value?.[0] || {};
-  return table(['Modelo de compartición', 'Valor'], [['Account', row.DefaultAccountAccess], ['Contact', row.DefaultContactAccess], ['Opportunity', row.DefaultOpportunityAccess], ['Case', row.DefaultCaseAccess], ['Lead', row.DefaultLeadAccess]].map((r) => [r[0], r[1] || 'No disponible']), [], null, result.error);
+  const row = result.value?.[0];
+  if (!row) return table(['Modelo de compartición', 'Valor', 'Apertura'], [], [], null, result.error || 'No disponible');
+  const items = [['Account', row.DefaultAccountAccess], ['Contact', row.DefaultContactAccess], ['Opportunity', row.DefaultOpportunityAccess], ['Case', row.DefaultCaseAccess], ['Lead', row.DefaultLeadAccess]];
+  const open = items.filter(([, value]) => OPEN_ACCESS.has(value)).length;
+  return table(['Modelo de compartición', 'Valor', 'Apertura'], items.map(([name, value]) => [name, value || 'No disponible', OPEN_ACCESS.has(value) ? 'Abierto' : value ? 'Restringido' : '—']), [{ label: 'Modelos abiertos', value: open, tone: open ? 'warn' : 'good' }], null, result.error);
 }
 async function audit(ctx) {
   const result = await safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT CreatedDate, CreatedBy.Name, Action, Section, Display FROM SetupAuditTrail ORDER BY CreatedDate DESC LIMIT 100'));
@@ -143,15 +164,16 @@ async function audit(ctx) {
   return table(['Fecha', 'Usuario', 'Acción', 'Sección', 'Detalle'], rows.map((r) => [r.CreatedDate, r.CreatedBy?.Name || '—', r.Action, r.Section, r.Display]), [{ label: 'Eventos mostrados', value: rows.length }], null, result.error);
 }
 async function security(ctx) {
-  const [logins, permSets, apps] = await Promise.all([
-    safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT Status, COUNT(Id) total FROM LoginHistory GROUP BY Status')),
-    safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT PermissionSetId, COUNT(Id) total FROM PermissionSetAssignment GROUP BY PermissionSetId LIMIT 100')),
+  const [logins, apps] = await Promise.all([
+    safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT Status, COUNT(Id) total FROM LoginHistory WHERE LoginTime = LAST_N_DAYS:30 GROUP BY Status')),
     safe(() => toolingQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT Id, Name FROM ConnectedApplication ORDER BY Name LIMIT 200'))
   ]);
-  const loginRows = logins.value || [];
+  const loginRows = (logins.value || []).slice().sort((a, b) => number(b.total) - number(a.total));
+  if (!loginRows.length && !(apps.value || []).length) return table(['Señal', 'Valor'], [], [], null, [logins.error, apps.error].filter(Boolean).join(' · ') || 'No disponible');
+  const total = loginRows.reduce((sum, r) => sum + number(r.total), 0); const failed = loginRows.filter((r) => r.Status !== 'Success').reduce((sum, r) => sum + number(r.total), 0);
   return table(['Señal', 'Valor'], [
-    ...loginRows.map((r) => [`Login · ${r.Status}`, r.total]), ['Permission sets asignados (muestra)', (permSets.value || []).length], ['Connected apps', (apps.value || []).length]
-  ], [{ label: 'Estados de login', value: loginRows.length }, { label: 'Connected apps', value: (apps.value || []).length }], { labels: loginRows.map((r) => r.Status), values: loginRows.map((r) => number(r.total)) }, [logins.error, permSets.error, apps.error].filter(Boolean).join(' · '));
+    ...loginRows.map((r) => [`Login · ${r.Status}`, r.total]), ['Connected apps', (apps.value || []).length]
+  ], [{ label: 'Logins (30 días)', value: total }, { label: 'Logins fallidos (30 días)', value: failed }, { label: 'Connected apps', value: (apps.value || []).length }], loginRows.length ? { labels: loginRows.slice(0, 8).map((r) => r.Status), values: loginRows.slice(0, 8).map((r) => number(r.total)) } : null, [logins.error, apps.error].filter(Boolean).join(' · '));
 }
 async function hygiene(ctx) {
   const [classes, flags, deploys] = await Promise.all([
@@ -163,14 +185,88 @@ async function hygiene(ctx) {
   return table(['Indicador', 'Estado', 'Cantidad'], [...rows.map((r) => ['Apex classes', `${r.IsValid ? 'Válidas' : 'No válidas'} · ${r.Status}`, r.total]), ...(deploys.value || []).map((r) => ['Deploys', r.Status, r.total]), ['Trace flags activos', 'Activos', (flags.value || []).length]], [{ label: 'Clases no válidas', value: invalid, tone: invalid ? 'bad' : 'good' }, { label: 'Trace flags activos', value: (flags.value || []).length }], null, [classes.error, flags.error, deploys.error].filter(Boolean).join(' · '));
 }
 
-const RUNNERS = { overview, limits, securityHealth, async: asyncJobs, scheduled, tests, apiVersions, licenses, packages, automation, objects, sharing, audit, security, hygiene };
+const STALE_USERS = "IsActive = true AND UserType = 'Standard' AND (LastLoginDate < LAST_N_DAYS:90 OR LastLoginDate = null)";
+async function users(ctx) {
+  const [byState, stale, byLicense] = await Promise.all([
+    safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, "SELECT IsActive, COUNT(Id) total FROM User WHERE UserType = 'Standard' GROUP BY IsActive")),
+    safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, `SELECT COUNT(Id) total FROM User WHERE ${STALE_USERS}`)),
+    safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, `SELECT Profile.UserLicense.Name, COUNT(Id) total FROM User WHERE ${STALE_USERS} GROUP BY Profile.UserLicense.Name`))
+  ]);
+  const states = byState.value || [];
+  if (!states.length) return table(['Indicador', 'Detalle', 'Cantidad'], [], [], null, byState.error || 'No disponible');
+  const count = (active) => states.filter((r) => Boolean(r.IsActive) === active).reduce((sum, r) => sum + number(r.total), 0);
+  const staleTotal = number(stale.value?.[0]?.total);
+  const licenseRows = (byLicense.value || []).map((r) => [r.Profile?.UserLicense?.Name || '—', number(r.total)]).sort((a, b) => b[1] - a[1]);
+  return table(['Indicador', 'Detalle', 'Cantidad'], [
+    ['Usuarios', 'Activos', count(true)], ['Usuarios', 'Inactivos', count(false)], ['Sin acceso en 90 días', 'Usuarios activos', staleTotal],
+    ...licenseRows.slice(0, 15).map(([name, total]) => ['Licencia recuperable', name, total])
+  ], [
+    { label: 'Usuarios activos', value: count(true) }, { label: 'Usuarios inactivos', value: count(false) },
+    { label: 'Sin acceso en 90 días', value: stale.value ? staleTotal : 'No disponible', tone: staleTotal ? 'warn' : 'good' }
+  ], licenseRows.length ? { labels: licenseRows.slice(0, 8).map(([name]) => name), values: licenseRows.slice(0, 8).map(([, total]) => total) } : null, [byState.error, stale.error, byLicense.error].filter(Boolean).join(' · '));
+}
+async function permissions(ctx) {
+  const [sets, assignments] = await Promise.all([
+    safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT Id, Label, IsOwnedByProfile, Profile.Name, PermissionsModifyAllData, PermissionsViewAllData FROM PermissionSet WHERE PermissionsModifyAllData = true OR PermissionsViewAllData = true')),
+    safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT PermissionSetId, COUNT(Id) total FROM PermissionSetAssignment WHERE Assignee.IsActive = true AND (PermissionSet.PermissionsModifyAllData = true OR PermissionSet.PermissionsViewAllData = true) GROUP BY PermissionSetId'))
+  ]);
+  if (!sets.value) return table(['Nombre', 'Tipo', 'Permiso', 'Asignaciones'], [], [], null, sets.error || 'No disponible');
+  const assigned = new Map((assignments.value || []).map((r) => [r.PermissionSetId, number(r.total)]));
+  const rows = sets.value.map((r) => ({
+    name: r.IsOwnedByProfile ? (r.Profile?.Name || r.Label) : r.Label, type: r.IsOwnedByProfile ? 'Perfil' : 'Permission set',
+    modify: Boolean(r.PermissionsModifyAllData), total: assigned.get(r.Id) || 0
+  })).sort((a, b) => Number(b.modify) - Number(a.modify) || b.total - a.total || a.name.localeCompare(b.name));
+  const modify = rows.filter((r) => r.modify);
+  return table(['Nombre', 'Tipo', 'Permiso', 'Asignaciones'], rows.slice(0, 100).map((r) => [r.name, r.type, r.modify ? 'Modify All Data' : 'View All Data', r.total]), [
+    { label: 'Con Modify All Data', value: modify.length }, { label: 'Con View All Data', value: rows.length - modify.length },
+    { label: 'Asignaciones activas', value: assignments.value ? rows.reduce((sum, r) => sum + r.total, 0) : 'No disponible' }
+  ], null, [sets.error, assignments.error].filter(Boolean).join(' · '));
+}
+const hostOnly = (url) => String(url || '').split('?')[0].split('#')[0];
+const isInsecure = (url) => /^http:\/\//i.test(String(url || '').trim());
+async function integrations(ctx) {
+  const [named, remote] = await Promise.all([
+    safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT DeveloperName, Endpoint FROM NamedCredential ORDER BY DeveloperName')),
+    safe(() => toolingQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT SiteName, EndpointUrl, IsActive, DisableProtocolSecurity FROM RemoteProxy ORDER BY SiteName'))
+  ]);
+  if (!named.value && !remote.value) return table(['Tipo', 'Nombre', 'Endpoint', 'Estado'], [], [], null, [named.error, remote.error].filter(Boolean).join(' · ') || 'No disponible');
+  const items = [
+    ...(named.value || []).map((r) => ({ type: 'Named Credential', name: r.DeveloperName, endpoint: hostOnly(r.Endpoint), insecure: isInsecure(r.Endpoint), inactive: false })),
+    ...(remote.value || []).map((r) => ({ type: 'Remote Site', name: r.SiteName, endpoint: hostOnly(r.EndpointUrl), insecure: isInsecure(r.EndpointUrl) || Boolean(r.DisableProtocolSecurity), inactive: r.IsActive === false }))
+  ];
+  const insecure = items.filter((item) => item.insecure).length;
+  return table(['Tipo', 'Nombre', 'Endpoint', 'Estado'], items.sort((a, b) => Number(b.insecure) - Number(a.insecure) || a.name.localeCompare(b.name)).slice(0, 200).map((item) => [item.type, item.name, item.endpoint || '—', item.insecure ? 'Inseguro' : item.inactive ? 'Inactivo' : 'HTTPS']), [
+    { label: 'Named Credentials', value: (named.value || []).length }, { label: 'Remote Sites', value: (remote.value || []).length },
+    { label: 'Endpoints sin HTTPS', value: insecure, tone: insecure ? 'bad' : 'good' }
+  ], null, [named.error, remote.error].filter(Boolean).join(' · '));
+}
+async function automationDebt(ctx) {
+  const [flows, workflows] = await Promise.all([
+    safe(() => restQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT ProcessType, IsActive FROM FlowDefinitionView')),
+    safe(() => toolingQuery(ctx.instanceUrl, ctx.sid, ctx.apiVersion, 'SELECT Id FROM WorkflowRule LIMIT 2000'))
+  ]);
+  if (!flows.value && !workflows.value) return table(['Automatización', 'Estado', 'Cantidad'], [], [], null, [flows.error, workflows.error].filter(Boolean).join(' · ') || 'No disponible');
+  const processes = (flows.value || []).filter((r) => r.ProcessType === 'Workflow');
+  const activeProcesses = processes.filter((r) => r.IsActive).length;
+  const inactiveFlows = (flows.value || []).filter((r) => r.ProcessType !== 'Workflow' && !r.IsActive).length;
+  const workflowRules = (workflows.value || []).length;
+  const pending = activeProcesses + workflowRules;
+  return table(['Automatización', 'Estado', 'Cantidad'], [
+    ['Process Builder', 'Activo', activeProcesses], ['Process Builder', 'Inactivo', processes.length - activeProcesses],
+    ['Workflow Rules', 'Configuradas', workflowRules], ['Flows', 'Inactivo', inactiveFlows]
+  ], [
+    { label: 'Pendiente de migrar a Flow', value: pending, tone: pending ? 'warn' : 'good' }, { label: 'Process Builder activos', value: activeProcesses }, { label: 'Workflow rules', value: workflowRules }, { label: 'Flows inactivos', value: inactiveFlows }
+  ], null, [flows.error, workflows.error].filter(Boolean).join(' · '));
+}
+
+const RUNNERS = { overview, limits, securityHealth, users, permissions, integrations, security, async: asyncJobs, scheduled, tests, apiVersions, licenses, packages, automation, automationDebt, objects, sharing, audit, hygiene };
 
 export async function fetchHealthMonitorContext(org) {
   return { ok: true, org: { id: org.id, name: org.displayName || org.label || org.username || '', instanceUrl: org.instanceUrl, apiVersion: org.apiVersion || '63.0', instanceName: '' }, contextError: '' };
 }
 
 export async function runHealthMonitorSection(org, sid, sectionId, locale = 'es') {
-  if (!SECTION_IDS.includes(sectionId)) throw new Error('Sección de análisis no válida');
+  if (!SECTION_IDS.includes(sectionId)) throw new Error(`Unknown health section: ${sectionId}`);
   const definition = HEALTH_MONITOR_SECTIONS.find((item) => item.id === sectionId);
   const result = await RUNNERS[sectionId]({ instanceUrl: org.instanceUrl, sid, apiVersion: org.apiVersion || '63.0' });
   return { ok: true, section: { ...definition, ...localizeResult(result, locale) } };

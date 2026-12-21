@@ -1,5 +1,5 @@
 import { escapeHtml } from '../../../shared/htmlEscape.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 import {
   APEX_LOG_PREVIEW,
   createPreviewController,
@@ -52,7 +52,7 @@ export function renderLimitsView(mount, parsed, onJump, t) {
     ${panelSectionHeading('limits', t('apexLogViewer.tab.limits'), t)}
     <div class="apex-log-summary-section">
       <h3>${escapeHtml(t('apexLogViewer.limits.peak'))}</h3>
-      <div class="apex-log-limit-peaks">${peakChips || `<p class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.limits'))}</p>`}</div>
+      <div class="apex-log-limit-peaks">${peakChips || `<p class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.limits'))}</p>`}</div>
     </div>
     <div class="apex-log-summary-section" id="apexLogLimitsChartsSection">
       <h3>${escapeHtml(t('apexLogViewer.limits.progression'))}</h3>
@@ -117,7 +117,7 @@ export function renderLimitsView(mount, parsed, onJump, t) {
   let tablePreview = null;
   if (tbody) {
     if (!display.length) {
-      tbody.innerHTML = `<tr><td colspan="5" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.limits'))}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.limits'))}</td></tr>`;
     } else {
       tablePreview = mountPreviewTable(tbody, tableWrap, display, APEX_LOG_PREVIEW.limitsTableRows, {
         rowHtmlFn: (r) => `<tr data-line="${r.line}" tabindex="0" role="button">
@@ -127,7 +127,7 @@ export function renderLimitsView(mount, parsed, onJump, t) {
           <td>${r.used}</td>
           <td>${r.max}</td>
         </tr>`,
-        emptyHtml: `<tr><td colspan="5" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.limits'))}</td></tr>`,
+        emptyHtml: `<tr><td colspan="5" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.limits'))}</td></tr>`,
         t,
         onJump
       });

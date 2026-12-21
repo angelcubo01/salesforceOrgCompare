@@ -7,6 +7,7 @@ import {
   getAvailableLanguages
 } from '../shared/i18n.js';
 import { UPDATE_PAGE_URL, PRIVACY_POLICY_URL } from '../code/core/constants.js';
+import { setupSfocSelects } from '../code/ui/sfocSelect.js';
 import {
   loadExtensionSettings,
   saveExtensionSettings,
@@ -1038,6 +1039,7 @@ async function main() {
   await loadExtensionSettings();
   await initPosthogClient();
   applyUiThemeToDocument(document);
+  setupSfocSelects();
   document.documentElement.lang = getCurrentLang();
   document.title = t('settings.pageTitle');
   applyStaticTranslations();

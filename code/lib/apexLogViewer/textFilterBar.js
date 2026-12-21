@@ -15,6 +15,10 @@ const FILTER_KEYS = [
 
 const RELEVANT_KEYS = DEFAULT_RELEVANT_CATEGORIES;
 
+const ICON_FILTER = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>';
+const ICON_ALL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const ICON_STRIP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h16"/></svg>';
+
 /** @type {{ getEditorToFileLine: (editorLine: number) => number, getFileToEditorLine: (fileLine: number) => number, isStripMode: () => boolean } | null} */
 let textFilterApi = null;
 
@@ -60,11 +64,12 @@ export function mountTextFilterBar(monaco, editor, lineEvents, t) {
       <label class="apex-log-text-config-toggle" title="${escapeHtml(t('apexLogViewer.textFilter.stripModeHint'))}">
         <input type="checkbox" id="apexLogTextStripMode" />
         <span class="apex-log-text-config-switch" aria-hidden="true"></span>
+        <span class="apex-log-text-config-icon" aria-hidden="true">${ICON_STRIP}</span>
         <span class="apex-log-text-config-label">${escapeHtml(t('apexLogViewer.textFilter.stripMode'))}</span>
       </label>
     </div>
     <div class="apex-log-text-filters">
-      <span class="apex-log-text-filters-label">${escapeHtml(t('apexLogViewer.textFilter.showLabel'))}</span>
+      <span class="apex-log-text-filters-label"><span class="apex-log-text-filters-label-icon" aria-hidden="true">${ICON_FILTER}</span><span class="apex-log-visually-hidden">${escapeHtml(t('apexLogViewer.textFilter.showLabel'))}</span></span>
       ${FILTER_KEYS.map(
         (key) => `<label class="apex-log-text-filter-label" title="${escapeHtml(t(`apexLogViewer.textFilter.hint.${key}`))}">
         <input type="checkbox" data-filter="${key}" ${enabled.has(key) ? 'checked' : ''} />
@@ -72,8 +77,8 @@ export function mountTextFilterBar(monaco, editor, lineEvents, t) {
       </label>`
       ).join('')}
       <span class="apex-log-text-filters-actions">
-        <button type="button" class="apex-log-gantt-action" id="apexLogTextRelevant">${escapeHtml(t('apexLogViewer.textFilter.relevantOnly'))}</button>
-        <button type="button" class="apex-log-gantt-action" id="apexLogTextShowAll">${escapeHtml(t('apexLogViewer.textFilter.showAll'))}</button>
+        <button type="button" class="apex-log-gantt-action" id="apexLogTextRelevant" title="${escapeHtml(t('apexLogViewer.textFilter.relevantOnly'))}"><span aria-hidden="true">${ICON_FILTER}</span><span class="apex-log-text-action-label">${escapeHtml(t('apexLogViewer.textFilter.relevantOnly'))}</span></button>
+        <button type="button" class="apex-log-gantt-action" id="apexLogTextShowAll" title="${escapeHtml(t('apexLogViewer.textFilter.showAll'))}"><span aria-hidden="true">${ICON_ALL}</span><span class="apex-log-text-action-label">${escapeHtml(t('apexLogViewer.textFilter.showAll'))}</span></button>
       </span>
     </div>`;
 

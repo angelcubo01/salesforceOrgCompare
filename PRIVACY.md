@@ -108,7 +108,7 @@ Session replay may be enabled remotely via PostHog feature flags for a subset of
 |------|-----|
 | Salesforce domains (`*.salesforce.com`, `*.force.com`, `*.salesforce-setup.com`, `*.visualforce.com`, `*.cloudforce.com`) | Call the Salesforce APIs with your own session and show the optional Salesforce UI integration |
 | `api.status.salesforce.com` | Read the public Salesforce Trust status |
-| `salesforceorgcompare.com` | Project website and Logi access requests |
+| `salesforceorgcompare.com` | Project website, Logi access requests, and the demo video on the Workbench home: the poster image is fetched when the home opens, and the video file is downloaded only when you press play |
 | `eu.i.posthog.com`, `eu.posthog.com` | Usage telemetry, error reports and user-submitted support requests (EU) |
 | `sfoc-logi-proxy.angelpicadocuadrado.workers.dev` | Logi free mode proxy |
 | `openrouter.ai` | Logi with an OpenRouter key and model catalogue |

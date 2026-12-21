@@ -1,3 +1,6 @@
+/* Visor de cobertura Apex. Mismo sistema que el resto de la app: cabecera con el nombre de la clase, el código dentro de una card
+ * con 8px de margen en los cuatro lados (con scroll interno) y estados (error, sin sesión, clase vacía) con la card estándar.
+ * Todos los selectores llevan el prefijo del documento para ganar al design system, que se carga después. */
 html,
 body {
   margin: 0;
@@ -7,263 +10,241 @@ body {
   color: var(--acv-text);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Helvetica Neue', Arial, sans-serif;
 }
+html[data-sfoc-document='apex-coverage-viewer'] body { display: flex; flex-direction: column; }
 
-.apex-cov-viewer-toolbar {
+/* --- Cabecera ------------------------------------------------------------------------------------------------- */
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 16px;
+  flex: 0 0 auto;
+  gap: 8px 14px;
+  min-height: 52px;
   padding: 8px 12px;
+  box-sizing: border-box;
   border-bottom: 1px solid var(--acv-border);
-  flex-shrink: 0;
 }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-toolbar-spacer { flex: 1 1 auto; }
 
-.apex-cov-viewer-back {
-  cursor: pointer;
-  padding: 6px 12px;
-  border-radius: 6px;
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--acv-border);
-  background: #1e293b;
+  border-radius: var(--sfoc-radius-md, 8px);
+  background: var(--sfoc-color-surface);
   color: var(--acv-text);
   font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
-
-.apex-cov-viewer-back:hover {
-  border-color: #38bdf8;
-  color: #38bdf8;
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-back::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5'/%3E%3Cpath d='m12 19-7-7 7-7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5'/%3E%3Cpath d='m12 19-7-7 7-7'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-back:hover:not(:disabled) { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); color: var(--sfoc-color-info); }
 
-.apex-cov-viewer-title {
-  font-size: 13px;
-  opacity: 0.95;
-  flex: 1;
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-title {
+  flex: 0 1 auto;
   min-width: 120px;
+  max-width: 48%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.apex-cov-viewer-source-notice {
-  flex: 1 1 100%;
-  order: 4;
-  color: #fbbf24;
-  font-size: 11px;
-}
-
-.apex-cov-viewer-user {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1px solid currentColor;
-  color: #94a3b8;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 10px;
-  font-style: italic;
+  font-size: 13.5px;
   font-weight: 700;
-  line-height: 1;
-  cursor: default;
+  color: var(--acv-text);
 }
 
-.apex-cov-viewer-help {
-  flex-shrink: 0;
-  cursor: pointer;
+/* Resumen de cobertura: número destacado + etiqueta apagada, sin pastillas */
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-summary,
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-summary { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 0; font-size: 12px; color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-summary[hidden],
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-summary[hidden] { display: none; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-summary-item { display: inline-flex; align-items: baseline; gap: 5px; padding: 0 12px; border-left: 1px solid var(--acv-border); white-space: nowrap; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-summary-item:first-child { padding-left: 0; border-left: 0; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-summary-item strong { font-size: 15px; font-weight: 700; color: var(--acv-text); }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-summary-item--covered strong { color: var(--sfoc-color-success); }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-summary-item--uncovered strong { color: var(--sfoc-color-danger); }
+
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-source-notice {
+  flex: 1 1 100%;
+  order: 9;
+  margin: 0;
+  color: var(--sfoc-color-warning);
+  font-size: 11.5px;
+}
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-source-notice[hidden] { display: none; }
+
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-user {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
   width: 32px;
   height: 32px;
-  margin-left: auto;
-  border-radius: 6px;
-  border: 1px solid var(--acv-border);
+  border: 0;
+  border-radius: var(--sfoc-radius-md, 8px);
   background: transparent;
-  color: #94a3b8;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1;
+  color: var(--sfoc-color-text-secondary);
+  font-style: normal;
+  cursor: default;
 }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-user[hidden] { display: none; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-user:hover { background: var(--sfoc-color-hover); color: var(--sfoc-color-text); }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-user svg { width: 16px; height: 16px; }
 
-.apex-cov-viewer-help:hover {
-  color: #38bdf8;
-  border-color: #38bdf8;
-}
-
-.apex-cov-viewer-legend {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: #94a3b8;
-}
-
-body.apex-cov-split-active .apex-cov-viewer-legend {
-  display: none;
-}
-
-.apex-cov-legend-covered {
+/* Leyenda con iconos (nunca una caja con borde) */
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-legend,
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-mini-legend { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+html[data-sfoc-document='apex-coverage-viewer'] body.apex-cov-split-active .apex-cov-viewer-legend,
+html[data-sfoc-document='apex-coverage-viewer'] body.apex-cov-no-code .apex-cov-viewer-legend,
+html[data-sfoc-document='apex-coverage-viewer'] body.apex-cov-no-code .apex-cov-viewer-summary { display: none; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-legend-covered,
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-legend-uncovered {
   display: inline-block;
-  width: 14px;
-  height: 10px;
-  border-radius: 2px;
-  background: rgba(34, 197, 94, 0.45);
-  border: 1px solid rgba(34, 197, 94, 0.7);
-}
-
-.apex-cov-legend-uncovered {
-  display: inline-block;
-  width: 14px;
-  height: 10px;
-  border-radius: 2px;
-  background: rgba(239, 68, 68, 0.4);
-  border: 1px solid rgba(239, 68, 68, 0.65);
-}
-
-.apex-cov-single-wrap {
-  height: calc(100% - 49px);
-  width: 100%;
-  min-height: 0;
-}
-
-.apex-cov-viewer-editor {
-  height: 100%;
-  width: 100%;
-}
-
-.apex-cov-split-root {
-  display: flex;
-  flex-direction: row;
-  height: calc(100% - 49px);
-  width: 100%;
-  min-height: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
   box-sizing: border-box;
 }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-legend-covered { background: color-mix(in srgb, var(--sfoc-color-success) 45%, transparent); border: 1px solid var(--sfoc-color-success); }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-legend-uncovered { background: color-mix(in srgb, var(--sfoc-color-danger) 40%, transparent); border: 1px solid var(--sfoc-color-danger); }
 
-.apex-cov-split-pane {
+/* Ayuda: icono suelto, sin cuadro con borde */
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-help {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sfoc-radius-md, 8px);
+  background: transparent;
+  color: var(--sfoc-color-text-secondary);
+  box-shadow: none;
+  cursor: pointer;
+}
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-help:hover:not(:disabled) { border: 0; background: var(--sfoc-color-hover); color: var(--acv-text); }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-help:focus-visible { outline: 2px solid var(--sfoc-color-focus); outline-offset: -2px; }
+
+/* --- Cuerpo: la card del código ocupa todo el alto libre, con el mismo margen en los 4 lados -------------------- */
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px;
+  box-sizing: border-box;
+}
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-single-wrap,
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-root {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  width: 100%;
+}
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-single-wrap[hidden],
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-root[hidden] { display: none; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-editor,
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-editor {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--acv-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface);
+}
+/* Cuando el visor dibuja un estado en vez de código, la superficie de puntitos ocupa la card entera */
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-editor:has(> .sfoc-standalone-state) { background: transparent; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-editor > .sfoc-standalone-state,
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-root > .sfoc-standalone-state {
+  border: 1px solid var(--acv-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+}
+
+/* --- Vista dividida: dos cards con el mismo margen, el botón de intercambio entre ellas ------------------------- */
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-root { display: flex; flex-direction: row; align-items: stretch; gap: 8px; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-root[hidden] { display: none; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-pane {
   flex: 1 1 50%;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--acv-border);
+  border: 0;
+  gap: 8px;
 }
-
-.apex-cov-split-pane:last-of-type {
-  border-right: none;
-}
-
-.apex-cov-split-swap-col {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-  border-right: 1px solid var(--acv-border);
-  background: #1e293b;
-}
-
-.apex-cov-split-swap-btn {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  border: 1px solid var(--acv-border);
-  border-radius: 4px;
-  background: linear-gradient(135deg, #334155 0%, #1e293b 100%);
-  color: var(--acv-text);
-  transition: all 0.2s ease;
-}
-
-.apex-cov-split-swap-btn:hover {
-  border-color: #38bdf8;
-  color: #38bdf8;
-}
-
-.apex-cov-split-swap-btn svg {
-  display: block;
-}
-
-.apex-cov-split-pane-head {
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-pane-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
-  padding: 6px 10px;
-  background: rgba(15, 23, 42, 0.65);
-  flex-shrink: 0;
-  border-bottom: 1px solid var(--acv-border);
+  gap: 4px 12px;
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--acv-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface);
 }
-
-.apex-cov-split-org-badge {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--acv-text);
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-org-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   max-width: 55%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--acv-text);
 }
-
-.apex-cov-split-mini-legend {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  font-size: 10px;
-  color: #94a3b8;
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-editor { flex: 1 1 auto; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-swap-col { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-swap-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--acv-border);
+  border-radius: 50%;
+  background: var(--sfoc-color-surface);
+  color: var(--sfoc-color-text-secondary);
+  cursor: pointer;
+  transition: none;
 }
-
-.apex-cov-split-mini-legend .apex-cov-legend-covered,
-.apex-cov-split-mini-legend .apex-cov-legend-uncovered {
-  width: 12px;
-  height: 9px;
-}
-
-.apex-cov-split-editor {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-}
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-swap-btn:hover:not(:disabled) { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); color: var(--sfoc-color-info); }
+html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-swap-btn svg { display: block; }
 
 /* Decoraciones de línea (Monaco aplica className en la capa de overlays) */
 .monaco-editor .sfoc-cov-line-covered {
-  background-color: rgba(34, 197, 94, 0.28) !important;
+  background-color: color-mix(in srgb, var(--sfoc-color-success) 26%, transparent) !important;
 }
-
 .monaco-editor .sfoc-cov-line-uncovered {
-  background-color: rgba(239, 68, 68, 0.26) !important;
+  background-color: color-mix(in srgb, var(--sfoc-color-danger) 24%, transparent) !important;
 }
 
-html[data-ui-theme='light'] .apex-cov-viewer-toolbar {
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(8px);
-}
-
-html[data-ui-theme='light'] .apex-cov-viewer-back {
-  background: #f4f7fb;
-  border-color: var(--acv-border);
-}
-
-html[data-ui-theme='light'] .apex-cov-viewer-back:hover {
-  background: #dce5ef;
-  border-color: #2f5f9f;
-  color: #1f3f61;
-}
-
-html[data-ui-theme='light'] .apex-cov-viewer-legend {
-  color: #475569;
-}
-
-html[data-ui-theme='light'] .apex-cov-split-pane-head {
-  background: rgba(242, 245, 249, 0.95);
-  border-color: var(--acv-border);
-}
-
-html[data-ui-theme='light'] .apex-cov-split-mini-legend {
-  color: #475569;
+/* Ventana estrecha: la leyenda y el resumen bajan solos; la vista dividida pasa a apilarse */
+@media (max-width: 900px) {
+  html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-viewer-title { max-width: 100%; flex: 1 1 100%; order: 3; }
+  html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-root { flex-direction: column; }
+  html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-swap-col { flex-direction: row; }
+  html[data-sfoc-document='apex-coverage-viewer'] .apex-cov-split-swap-btn { transform: rotate(90deg); }
 }
 
 /* Help modal (standaloneToolHelpModal) */

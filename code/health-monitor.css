@@ -25,3 +25,112 @@ button { font:inherit; }
 .hm-exec-summary { display:grid; grid-template-columns:minmax(220px,.9fr) minmax(0,1.6fr); gap:12px; margin:0 0 22px; padding:15px; border:1px solid var(--hm-border); border-radius:13px; background:linear-gradient(120deg,#069dc51c,var(--hm-panel)); }.hm-summary-title { display:flex; align-items:center; gap:11px; }.hm-summary-title>span { width:37px; height:37px; display:grid; place-items:center; border-radius:9px; color:#58c9e9; background:#079dcc20; }.hm-summary-title svg { width:21px; height:21px; }.hm-summary-title h2 { margin:0; font-size:16px; }.hm-summary-title p { margin:2px 0 0; color:var(--hm-muted); font-size:12px; }.hm-summary-title b { letter-spacing:.65px; text-transform:uppercase; }.hm-summary-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0; }.hm-summary-metric { padding:8px 10px; border:0; border-left:3px solid var(--hm-accent); border-radius:7px; background:var(--hm-panel-2); color:var(--hm-text); text-align:left; cursor:pointer; transition:transform .12s,border-color .12s,background .12s; }.hm-summary-metric:hover { transform:translateY(-1px); background:color-mix(in srgb,var(--hm-panel-2) 82%,var(--hm-accent)); }.hm-summary-metric:focus-visible { outline:2px solid var(--hm-accent); outline-offset:2px; }.hm-summary-metric.good { border-left-color:var(--hm-good); }.hm-summary-metric.warn { border-left-color:var(--hm-warn); }.hm-summary-metric.bad { border-left-color:var(--hm-bad); }.hm-summary-metric b { display:block; font-size:19px; line-height:1.1; }.hm-summary-metric span { display:block; margin-top:4px; color:var(--hm-muted); font-size:9px; font-weight:800; letter-spacing:.55px; line-height:1.25; text-transform:uppercase; }
 .hm-results { display:grid; gap:15px; }.hm-section { border:1px solid var(--hm-border); border-radius:13px; background:var(--hm-panel); overflow:hidden; }.hm-section-head { display:flex; align-items:center; gap:9px; padding:13px 15px; border-bottom:1px solid var(--hm-border); background:color-mix(in srgb,var(--hm-panel-2) 66%,var(--hm-panel)); }.hm-section-head h2 { margin:0; font-size:15px; }.hm-section-group { color:var(--hm-muted); font-size:11px; }.hm-section-icon { width:32px; height:32px; display:grid; place-items:center; flex:none; border-radius:8px; color:#59c7e8; background:#0d9dcc21; }.hm-section-icon svg { width:18px; height:18px; }.hm-section-icon-security { color:#f3aa37; background:#f3aa371d; }.hm-section-icon-operations { color:#7bd9a0; background:#30d1581d; }.hm-section-icon-quality { color:#a98cff; background:#8b5cf61f; }.hm-section-icon-licensing { color:#f090aa; background:#ff61741c; }.hm-section-icon-automation { color:#51d5c8; background:#14b8a61f; }.hm-section-icon-metadata { color:#7faeff; background:#4f8cff1d; }.hm-section-head .hm-retry { margin-left:auto; width:29px; height:29px; padding:0; font-size:16px; line-height:1; }.hm-section-body { padding:14px 15px 16px; }.hm-section.loading .hm-section-body { min-height:100px; display:grid; place-items:center; color:var(--hm-muted); }.hm-metrics { display:flex; flex-wrap:wrap; gap:9px; margin-bottom:12px; }.hm-metric { min-width:120px; padding:8px 10px; border-radius:8px; background:var(--hm-panel-2); border-left:3px solid var(--hm-accent); }.hm-metric.good { border-color:var(--hm-good); }.hm-metric.warn { border-color:var(--hm-warn); }.hm-metric.bad { border-color:var(--hm-bad); }.hm-metric strong { display:block; font-size:18px; }.hm-metric span { color:var(--hm-muted); font-size:11px; }.hm-chart { padding:13px 0 7px; border-bottom:1px solid var(--hm-border); margin:5px 0 15px; overflow:auto hidden; }.hm-chart svg { display:block; width:100%; min-width:610px; font-family:inherit; }.hm-chart-note { margin:3px 0 0; color:var(--hm-muted); font-size:11px; text-align:right; }.hm-table-filter { display:flex; align-items:center; gap:7px; width:min(390px,100%); margin:0 0 10px auto; padding:7px 9px; border:1px solid var(--hm-border); border-radius:7px; background:var(--hm-panel-2); color:var(--hm-muted); }.hm-table-filter input { min-width:0; flex:1; border:0; outline:0; background:transparent; color:var(--hm-text); font:inherit; font-size:12px; }.hm-table-filter input::placeholder { color:var(--hm-muted); }.hm-table-wrap { max-height:360px; overflow:auto; border:1px solid var(--hm-border); border-radius:8px; }.hm-table { width:100%; border-collapse:collapse; min-width:570px; font-size:12px; }.hm-table th { position:sticky; top:0; background:var(--hm-panel-2); color:var(--hm-muted); text-align:left; font-size:11px; z-index:1; }.hm-table th,.hm-table td { padding:8px 10px; border-bottom:1px solid var(--hm-border); vertical-align:top; }.hm-table tr:last-child td { border-bottom:0; }.hm-table td { word-break:break-word; }.hm-note { color:var(--hm-warn); font-size:12px; margin:11px 0 0; }.hm-empty,.hm-error { color:var(--hm-muted); margin:8px 0; }.hm-error { color:var(--hm-bad); }
 @media (max-width:700px) { .hm-page { width:min(100% - 20px,1380px); padding-top:14px; }.hm-start-card { margin:0; padding:25px 18px; }.hm-start-card h1 { font-size:25px; }.hm-estimates,.hm-scope-grid { grid-template-columns:1fr; }.hm-briefing { display:block; margin:0; }.hm-briefing-main,.hm-briefing .hm-scope { padding:25px 18px; }.hm-briefing h1 { font-size:26px; }.hm-assurances { border-left:0; border-top:1px solid var(--hm-border); }.hm-briefing .hm-scope-grid { grid-template-columns:repeat(2,1fr); }.hm-exec-summary { display:block; }.hm-summary-title { margin-bottom:10px; }.hm-summary-metrics { grid-template-columns:repeat(2,1fr); }.hm-dashboard-head { align-items:flex-start; }.hm-dashboard-layout { display:block; }.hm-side-nav { position:static; display:flex; overflow:auto; margin-bottom:12px; }.hm-side-nav>span { display:none; }.hm-filter { width:auto; white-space:nowrap; }.hm-score { padding:8px 10px; min-width:80px; }.hm-toolbar { padding:9px 10px; }.hm-run-again { font-size:12px; padding:7px; } }
+
+/* =====================================================================================================================
+ * Rediseño: mismo sistema que el resto de visores. Los colores salen de los tokens del tema (antes eran #07111f/#0d1b2d fijos),
+ * las áreas sin datos son cards de estado y una nota "sin calcular" nunca se pinta como un 100 % verde.
+ * ===================================================================================================================== */
+html[data-sfoc-document='health-monitor'] body { background: var(--sfoc-color-canvas); color: var(--sfoc-color-text); }
+html[data-sfoc-document='health-monitor'] .hm-toolbar { background: var(--sfoc-color-surface); border-bottom: 1px solid var(--sfoc-color-border); min-height: 56px; }
+html[data-sfoc-document='health-monitor'] .hm-back,
+html[data-sfoc-document='health-monitor'] .hm-retry,
+html[data-sfoc-document='health-monitor'] .hm-export-pdf { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-md, 8px); background: var(--sfoc-color-surface-subtle); color: var(--sfoc-color-text); font-size: 12.5px; font-weight: 600; box-shadow: none; }
+html[data-sfoc-document='health-monitor'] .hm-back:hover, html[data-sfoc-document='health-monitor'] .hm-retry:hover, html[data-sfoc-document='health-monitor'] .hm-export-pdf:hover:not([disabled]) { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); color: var(--sfoc-color-info); }
+html[data-sfoc-document='health-monitor'] .hm-run-again, html[data-sfoc-document='health-monitor'] .hm-start { border-color: var(--sfoc-color-primary); background: var(--sfoc-color-primary); color: #fff; box-shadow: none; border-radius: var(--sfoc-radius-md, 8px); min-height: 32px; font-weight: 700; }
+html[data-sfoc-document='health-monitor'] .hm-run-again:hover:not([disabled]), html[data-sfoc-document='health-monitor'] .hm-start:hover:not([disabled]) { background: var(--sfoc-color-primary-hover, var(--sfoc-color-primary)); border-color: var(--sfoc-color-primary-hover, var(--sfoc-color-primary)); }
+html[data-sfoc-document='health-monitor'] .hm-section-head .hm-retry { width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; justify-content: center; font-size: 15px; }
+html[data-sfoc-document='health-monitor'] .hm-start { min-height: 40px; }
+
+/* El botón de PDF y Reejecutar solo se ven con resultados; se colocan a la derecha, juntos */
+html[data-sfoc-document='health-monitor'] .hm-title-wrap { flex: 1 1 auto; }
+html[data-sfoc-document='health-monitor'] .hm-export-pdf[hidden], html[data-sfoc-document='health-monitor'] .hm-run-again[hidden] { display: none !important; }
+
+/* Cards: borde gris, fondo del tema, mismo radio que el resto */
+html[data-sfoc-document='health-monitor'] .hm-section, html[data-sfoc-document='health-monitor'] .hm-exec-summary, html[data-sfoc-document='health-monitor'] .hm-side-nav, html[data-sfoc-document='health-monitor'] .hm-briefing, html[data-sfoc-document='health-monitor'] .hm-start-card { border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-lg, 12px); background: var(--sfoc-color-surface); box-shadow: none; }
+html[data-sfoc-document='health-monitor'] .hm-section-head { background: var(--sfoc-color-surface); border-bottom: 1px solid var(--sfoc-color-border); }
+html[data-sfoc-document='health-monitor'] .hm-exec-summary { background: var(--sfoc-color-surface); }
+html[data-sfoc-document='health-monitor'] .hm-exec-summary--unmeasured .hm-summary-title > span:first-child { color: var(--sfoc-color-warning); background: color-mix(in srgb, var(--sfoc-color-warning) 14%, transparent); }
+html[data-sfoc-document='health-monitor'] .hm-metric, html[data-sfoc-document='health-monitor'] .hm-summary-metric, html[data-sfoc-document='health-monitor'] .hm-summary-detail, html[data-sfoc-document='health-monitor'] .hm-estimate { border-top: 0; border-right: 0; border-bottom: 0; background: var(--sfoc-color-surface-subtle); }
+html[data-sfoc-document='health-monitor'] .hm-summary-metric { border-left: 3px solid var(--sfoc-color-info); }
+html[data-sfoc-document='health-monitor'] .hm-summary-metric.good, html[data-sfoc-document='health-monitor'] .hm-metric.good { border-left-color: var(--sfoc-color-success); }
+html[data-sfoc-document='health-monitor'] .hm-summary-metric.warn, html[data-sfoc-document='health-monitor'] .hm-metric.warn { border-left-color: var(--sfoc-color-warning); }
+html[data-sfoc-document='health-monitor'] .hm-summary-metric.bad, html[data-sfoc-document='health-monitor'] .hm-metric.bad { border-left-color: var(--sfoc-color-danger); }
+html[data-sfoc-document='health-monitor'] .hm-summary-metric.none { border-left-color: var(--sfoc-color-border); }
+html[data-sfoc-document='health-monitor'] .hm-summary-metric.none b { color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='health-monitor'] .hm-table-wrap, html[data-sfoc-document='health-monitor'] .hm-table-filter { border: 1px solid var(--sfoc-color-border); }
+html[data-sfoc-document='health-monitor'] .hm-table th { background: var(--sfoc-color-surface-subtle); color: var(--sfoc-color-text-secondary); font-weight: 700; }
+html[data-sfoc-document='health-monitor'] .hm-table th, html[data-sfoc-document='health-monitor'] .hm-table td { padding: 9px 14px; border-bottom: 1px solid var(--sfoc-color-border); }
+html[data-sfoc-document='health-monitor'] .hm-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--sfoc-color-surface-subtle) 55%, transparent); }
+html[data-sfoc-document='health-monitor'] .hm-filter.is-active { background: color-mix(in srgb, var(--sfoc-color-focus) 16%, var(--sfoc-color-surface)); border-color: color-mix(in srgb, var(--sfoc-color-focus) 55%, var(--sfoc-color-border)); color: var(--sfoc-color-text); }
+html[data-sfoc-document='health-monitor'] .hm-filter.is-active i { color: var(--sfoc-color-info); }
+html[data-sfoc-document='health-monitor'] .hm-note { color: var(--sfoc-color-warning); }
+
+/* Estado dentro de un área: la card estándar en pequeño, borde SIEMPRE gris y el color solo en el icono */
+html[data-sfoc-document='health-monitor'] .hm-state { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-md, 8px); background-color: var(--sfoc-color-canvas); background-image: radial-gradient(var(--sfoc-color-border) 1px, transparent 1px); background-size: 18px 18px; }
+html[data-sfoc-document='health-monitor'] .hm-state > div { min-width: 0; padding: 10px 14px; border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-md, 8px); background: var(--sfoc-color-surface-elevated); }
+html[data-sfoc-document='health-monitor'] .hm-state b { display: block; color: var(--sfoc-color-text); font-size: 13px; }
+html[data-sfoc-document='health-monitor'] .hm-state p { margin: 3px 0 0; color: var(--sfoc-color-text-secondary); font-size: 12px; line-height: 1.5; }
+html[data-sfoc-document='health-monitor'] .hm-state-icon { display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; border: 1px solid var(--sfoc-color-border); border-radius: 50%; background: var(--sfoc-color-surface); color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='health-monitor'] .hm-state-icon svg { width: 20px; height: 20px; }
+html[data-sfoc-document='health-monitor'] .hm-state--warning .hm-state-icon, html[data-sfoc-document='health-monitor'] .hm-state--unauthorized .hm-state-icon { color: var(--sfoc-color-warning); }
+html[data-sfoc-document='health-monitor'] .hm-state--error .hm-state-icon { color: var(--sfoc-color-danger); }
+
+/* Cargando un área: spinner estándar en lugar de solo texto */
+html[data-sfoc-document='health-monitor'] .hm-section.loading .hm-section-body { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 84px; color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='health-monitor'] .hm-spinner { width: 18px; height: 18px; border: 2px solid var(--sfoc-color-border); border-top-color: var(--sfoc-color-info); border-radius: 50%; animation: hm-spin .8s linear infinite; }
+@keyframes hm-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { html[data-sfoc-document='health-monitor'] .hm-spinner { animation-duration: 2.4s; } }
+
+/* Página sin contenido (sin org, org no guardada, sin sesión en ningún área): solo Volver y la card, a todo el ancho */
+html[data-sfoc-document='health-monitor'] body.hm-no-content .hm-page { width: auto; max-width: none; margin: 0; padding: 8px; height: calc(100vh - 57px); box-sizing: border-box; }
+html[data-sfoc-document='health-monitor'] body.hm-no-content .hm-page > .sfoc-standalone-state { height: 100%; min-height: 0; border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-lg, 12px); }
+html[data-sfoc-document='health-monitor'] body.hm-no-content :is(.hm-run-again, .hm-export-pdf, .hm-logi-host, .hm-beta-badge) { display: none !important; }
+
+/* --- Iconos: SVG con el color del texto (antes eran caracteres ← ▶ ○ ◫ ⌕ de tamaños distintos) ---------------------- */
+html[data-sfoc-document='health-monitor'] .hm-ico { display: block; flex: 0 0 auto; }
+html[data-sfoc-document='health-monitor'] .hm-back { gap: 7px; }
+html[data-sfoc-document='health-monitor'] .hm-start { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+html[data-sfoc-document='health-monitor'] .hm-org-note { display: inline-flex; align-items: center; gap: 7px; }
+html[data-sfoc-document='health-monitor'] .hm-org-note .hm-ico { color: var(--sfoc-color-info); }
+/* Las tres garantías de la pantalla de inicio: icono en círculo + título + texto, alineados */
+html[data-sfoc-document='health-monitor'] .hm-assurances { background: var(--sfoc-color-surface-subtle); border-left: 1px solid var(--sfoc-color-border); gap: 0; }
+html[data-sfoc-document='health-monitor'] .hm-assurances div { padding: 14px 8px; }
+html[data-sfoc-document='health-monitor'] .hm-assurances b { display: flex; align-items: center; gap: 10px; color: var(--sfoc-color-text); font-size: 13px; }
+html[data-sfoc-document='health-monitor'] .hm-assurances b .hm-ico { box-sizing: content-box; width: 15px; height: 15px; padding: 7px; border: 1px solid var(--sfoc-color-border); border-radius: 50%; background: var(--sfoc-color-surface); color: var(--sfoc-color-info); }
+html[data-sfoc-document='health-monitor'] .hm-assurances span { margin: 3px 0 0 52px; }
+/* Filtros laterales: cada grupo con su propio icono */
+html[data-sfoc-document='health-monitor'] .hm-filter { gap: 10px; min-height: 34px; border-radius: var(--sfoc-radius-md, 8px); }
+html[data-sfoc-document='health-monitor'] .hm-filter i { display: inline-grid; place-items: center; flex: 0 0 auto; color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='health-monitor'] .hm-filter:hover i, html[data-sfoc-document='health-monitor'] .hm-filter.is-active i { color: var(--sfoc-color-info); }
+/* Icono de cada área: cuadrado con borde gris y el color solo en el trazo */
+html[data-sfoc-document='health-monitor'] .hm-section-icon { width: 34px; height: 34px; border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-md, 8px); background: var(--sfoc-color-surface-subtle); }
+html[data-sfoc-document='health-monitor'] .hm-section-icon .hm-ico { width: 18px; height: 18px; }
+html[data-sfoc-document='health-monitor'] .hm-summary-title > span:first-child { border: 1px solid var(--sfoc-color-border); background: var(--sfoc-color-surface-subtle); }
+html[data-sfoc-document='health-monitor'] .hm-summary-title .hm-ico { width: 20px; height: 20px; }
+html[data-sfoc-document='health-monitor'] .hm-summary-toggle-label { display: inline-flex; align-items: center; gap: 6px; }
+html[data-sfoc-document='health-monitor'] .hm-summary-detail button { display: inline-flex; align-items: center; gap: 6px; }
+html[data-sfoc-document='health-monitor'] .hm-table-filter .hm-ico { color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='health-monitor'] .hm-retry .hm-ico { margin: auto; }
+html[data-sfoc-document='health-monitor'] .hm-export-pdf { display: inline-flex; align-items: center; gap: 7px; }
+
+/* Garantías del inicio: icono + título en una fila, el texto debajo alineado con el título */
+html[data-sfoc-document='health-monitor'] .hm-assurances b { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; column-gap: 12px; }
+html[data-sfoc-document='health-monitor'] .hm-assurances b .hm-ico { grid-row: 1; grid-column: 1; width: 16px; height: 16px; padding: 8px; }
+html[data-sfoc-document='health-monitor'] .hm-assurances b > span { grid-row: 1; grid-column: 2; margin: 0; text-align: left; color: var(--sfoc-color-text); font-size: 13px; font-weight: 700; }
+html[data-sfoc-document='health-monitor'] .hm-assurances div > span { margin: 3px 0 0 44px; text-align: left; }
+/* El botón principal conserva su texto blanco (la regla general de botones lo dejaba gris) */
+html[data-sfoc-document='health-monitor'] .hm-start, html[data-sfoc-document='health-monitor'] .hm-start span, html[data-sfoc-document='health-monitor'] .hm-run-again { color: #fff; }
+html[data-sfoc-document='health-monitor'] .hm-start { font-size: 14px; padding: 0 22px; min-height: 42px; }
+html[data-sfoc-document='health-monitor'] .hm-briefing-actions span { color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='health-monitor'] .hm-briefing-actions .hm-start span { color: #fff; }
+
+/* The executive summary line may take two lines instead of cutting the findings with an ellipsis. */
+html[data-sfoc-document='health-monitor'] .hm-summary-toggle .hm-summary-title small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow: hidden;
+  line-height: 1.35;
+}

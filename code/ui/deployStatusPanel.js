@@ -1458,6 +1458,18 @@ function updateDeployCoverageButton(row, soap) {
   btn.disabled = !show;
 }
 
+/** Errores de componentes (los de la tabla «Errores de componentes»). */
+function collectComponentErrorRows(soap) {
+  return (soap?.componentFailures || []).map((f) => {
+    const line = f.lineNumber || f.columnNumber
+      ? ` (${t('deployStatus.line')} ${f.lineNumber || '?'}${f.columnNumber ? `, ${t('deployStatus.col')}: ${f.columnNumber}` : ''})`
+      : '';
+    const file = decodeDeployText(f.fileName);
+    const problem = `${decodeDeployText(f.problem)}${line}${file ? `\n${file}` : ''}`;
+    return [decodeDeployText(f.componentType), decodeDeployText(f.fullName), problem, decodeDeployText(f.problemType)];
+  });
+}
+
 function collectDeployErrorRows(row, soap) {
   const failures = soap?.runTestResult?.failures || [];
   const codeCoverageWarnings = soap?.runTestResult?.codeCoverageWarnings || [];
@@ -1477,8 +1489,29 @@ function collectDeployErrorRows(row, soap) {
   return [...testRows, ...coverageRows];
 }
 
-function formatDeployErrorsMarkdown(rows) {
-  const header = ['colClass', 'colMethod', 'colMessage', 'colStackTrace'].map((key) => t(`deployStatus.${key}`));
+function hasAnyDeployErrors(row, soap) {
+  return collectComponentErrorRows(soap).length > 0 || collectDeployErrorRows(row, soap).length > 0;
+}
+
+/** Markdown con una sección por tipo de error: componentes y tests/cobertura. */
+function formatDeployErrorsReport(row, soap) {
+  const components = collectComponentErrorRows(soap);
+  const tests = collectDeployErrorRows(row, soap);
+  const sections = [];
+  if (components.length) {
+    const table = formatDeployErrorsMarkdown(components, ['colType', 'colName', 'colProblem', 'colProblemType']);
+    sections.push(`### ${t('deployStatus.sectionFailures')}\n\n${table}`);
+  }
+  if (tests.length) {
+    const table = formatDeployErrorsMarkdown(tests);
+    const title = soap?.runTestResult?.failures?.length ? t('deployStatus.sectionTestFailures') : t('deployStatus.coverageFailure');
+    sections.push(components.length ? `### ${title}\n\n${table}` : table);
+  }
+  return sections.join('\n\n');
+}
+
+function formatDeployErrorsMarkdown(rows, headerKeys = ['colClass', 'colMethod', 'colMessage', 'colStackTrace']) {
+  const header = headerKeys.map((key) => t(`deployStatus.${key}`));
   const formatRow = (cells) => `| ${cells.join(' | ')} |`;
   const formatCell = (value) => escapeHtml(value)
     .replace(/([\\`*_\[\]~])/g, '\\$1')
@@ -1489,16 +1522,15 @@ function formatDeployErrorsMarkdown(rows) {
 
 function updateDeployCopyErrorsButton(row, soap) {
   const btn = document.getElementById('deployStatusCopyErrorsBtn');
-  btn?.classList.toggle('hidden', !collectDeployErrorRows(row, soap).length);
+  btn?.classList.toggle('hidden', !hasAnyDeployErrors(row, soap));
 }
 
 async function copyDeployErrors() {
   const detail = lastPollData?.detail;
   if (viewMode !== 'detail' || lastPollData?.orgId !== state.leftOrgId || detail?.row?.asyncId !== selectedAsyncId) return;
 
-  const rows = collectDeployErrorRows(detail.row, detail.soap);
-  if (!rows.length) return;
-  const copied = await copyTextToClipboard(formatDeployErrorsMarkdown(rows));
+  if (!hasAnyDeployErrors(detail.row, detail.soap)) return;
+  const copied = await copyTextToClipboard(formatDeployErrorsReport(detail.row, detail.soap));
   showToast(t(copied ? 'deployStatus.errorsCopied' : 'deployStatus.copyErrorsFailed'), copied ? 'success' : 'error');
 }
 

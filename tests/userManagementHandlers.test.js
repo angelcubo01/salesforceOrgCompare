@@ -114,6 +114,74 @@ describe('Login As', () => {
     });
   });
 });
+describe('user preference options (language, locale, time zone)', () => {
+  const describeUser = (extra = {}) => ({
+    ok: true, status: 200,
+    json: {
+      name: 'User', label: 'User', secret: 'must-not-leave-the-background',
+      fields: [
+        { name: 'LanguageLocaleKey', picklistValues: [{ value: 'en_US', label: 'English', active: true }, { value: 'es', label: 'Spanish', active: true }, { value: 'xx', label: 'Retired', active: false }] },
+        { name: 'LocaleSidKey', picklistValues: [{ value: 'es_ES', label: 'Spanish (Spain)', active: true }] },
+        { name: 'TimeZoneSidKey', picklistValues: [{ value: 'Europe/Madrid', label: '(GMT+01:00) Madrid', active: true }] },
+        { name: 'Email', picklistValues: [] }
+      ],
+      ...extra
+    }
+  });
+
+  it('devuelve solo las tres listas, con los valores activos, y nada más del describe', async () => {
+    sf.restRequestWithSid.mockResolvedValue(describeUser());
+    const result = await handleUserManagementMessage({ type: 'sfInject:getUserPreferenceOptions', orgId: 'internal-org' }, sender);
+    expect(result.ok).toBe(true);
+    expect(result.options.language).toEqual([{ value: 'en_US', label: 'English' }, { value: 'es', label: 'Spanish' }]);
+    expect(result.options.locale).toEqual([{ value: 'es_ES', label: 'Spanish (Spain)' }]);
+    expect(result.options.timeZone).toEqual([{ value: 'Europe/Madrid', label: '(GMT+01:00) Madrid' }]);
+    expect(Object.keys(result)).toEqual(['ok', 'options']);
+    expect(JSON.stringify(result)).not.toContain('must-not-leave-the-background');
+    expect(JSON.stringify(result)).not.toContain('sensitive-test-credential');
+  });
+
+  it('es una lectura: un GET al describe de User, sin guard de escritura ni auditoría', async () => {
+    sf.restRequestWithSid.mockResolvedValue(describeUser());
+    await handleUserManagementMessage({ type: 'sfInject:getUserPreferenceOptions', orgId: 'internal-org' }, sender);
+    expect(sf.restRequestWithSid).toHaveBeenCalledTimes(1);
+    expect(sf.restRequestWithSid.mock.calls[0].slice(2)).toEqual(['GET', '/services/data/v63.0/sobjects/User/describe']);
+    expect(guard.assertOrgWriteAllowed).not.toHaveBeenCalled();
+    expect(guard.recordLocalAudit).not.toHaveBeenCalled();
+  });
+
+  it('exige la misma pestaña, la org guardada y la integración activa que el resto de mensajes', async () => {
+    sf.restRequestWithSid.mockResolvedValue(describeUser());
+    const wrongTab = { ...sender, tab: { ...tab, id: 9 }, frameId: 3 };
+    const notTheSender = await handleUserManagementMessage({ type: 'sfInject:getUserPreferenceOptions', orgId: 'internal-org' }, wrongTab);
+    expect(notTheSender.ok).toBe(false);
+    const unknownOrg = await handleUserManagementMessage({ type: 'sfInject:getUserPreferenceOptions', orgId: 'not-saved' }, sender);
+    expect(unknownOrg).toEqual({ ok: false, reason: expect.any(String) });
+    settings.isSfInjectIntegrationEnabled.mockReturnValue(false);
+    const disabled = await handleUserManagementMessage({ type: 'sfInject:getUserPreferenceOptions', orgId: 'internal-org' }, sender);
+    expect(disabled.ok).toBe(false);
+    expect(sf.restRequestWithSid).not.toHaveBeenCalled();
+  });
+
+  it('si Salesforce responde con error devuelve un fallo y no listas vacías', async () => {
+    sf.restRequestWithSid.mockResolvedValue({ ok: false, status: 403, json: [{ errorCode: 'INSUFFICIENT_ACCESS' }] });
+    const result = await handleUserManagementMessage({ type: 'sfInject:getUserPreferenceOptions', orgId: 'internal-org' }, sender);
+    expect(result.ok).toBe(false);
+    expect(result.options).toBeUndefined();
+  });
+
+  it('descarta valores demasiado largos y limita el tamaño de cada lista', async () => {
+    const many = Array.from({ length: 900 }, (_, index) => ({ value: 'tz' + index, label: 'Zone ' + index, active: true }));
+    sf.restRequestWithSid.mockResolvedValue(describeUser({ fields: [
+      { name: 'TimeZoneSidKey', picklistValues: [...many, { value: 'x'.repeat(200), label: 'too long', active: true }] },
+      { name: 'LanguageLocaleKey', picklistValues: [] }, { name: 'LocaleSidKey', picklistValues: [] }
+    ] }));
+    const result = await handleUserManagementMessage({ type: 'sfInject:getUserPreferenceOptions', orgId: 'internal-org' }, sender);
+    expect(result.options.timeZone).toHaveLength(600);
+    expect(result.options.timeZone.some((entry) => entry.value.length > 64)).toBe(false);
+  });
+});
+
 describe('guarded operations and logs', () => {
   it('cambia la contraseña sin guardarla ni incluirla en la auditoría', async () => {
     const result = await handleUserManagementMessage(msg('setUserPassword', { password: 'S3gura!Pass' }), sender);

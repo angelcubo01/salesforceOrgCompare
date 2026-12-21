@@ -1,4 +1,4 @@
-import { sfInjectT } from '../../lib/strings.js';
+import { sfInjectCommonError, sfInjectT } from '../../lib/strings.js';
 import { isDeployStatusInjectPage } from '../matchers/deployStatusPages.js';
 import { fetchActiveSavedOrgsForDeployDetail, fetchDeployStatusInlineDetail, openDeployStatusApexSource } from '../bridge.js';
 import { mountDebouncedDomObserver } from './observer.js';
@@ -49,6 +49,8 @@ function errorText(res, lang) {
 }
 
 function sourceError(res, lang) {
+  const common = sfInjectCommonError(res, lang);
+  if (common) return common;
   if (res?.reason === 'NO_SID') return sfInjectT(lang, 'sfInject.deployDetailSource.noSession');
   if (res?.reason === 'ORG_NOT_SAVED') return sfInjectT(lang, 'sfInject.deployDetailSource.orgNotSaved');
   if (res?.reason === 'NOT_FOUND') return sfInjectT(lang, 'sfInject.deployDetailSource.classNotFound');

@@ -28,13 +28,13 @@ let activeRecordViewerShortcut = '';
 /** Última URL observada (SPA / hash). */
 let lastHref = location.href;
 
-function syncRecordViewerShortcut(settings) {
+function syncRecordViewerShortcut(settings, lang) {
   const enabled = isSfInjectIntegrationEnabled(settings, 'recordViewer');
   const shortcut = String(settings?.prefs?.recordViewerShortcut || '');
-  if (enabled && (!teardownRecordViewerShortcut || activeRecordViewerShortcut !== shortcut)) {
+  if (enabled && (!teardownRecordViewerShortcut || activeRecordViewerShortcut !== `${lang}:${shortcut}`)) {
     teardownRecordViewerShortcut?.();
-    teardownRecordViewerShortcut = installRecordViewerShortcut(shortcut);
-    activeRecordViewerShortcut = shortcut;
+    teardownRecordViewerShortcut = installRecordViewerShortcut(shortcut, lang);
+    activeRecordViewerShortcut = `${lang}:${shortcut}`;
   } else if (!enabled && teardownRecordViewerShortcut) {
     teardownRecordViewerShortcut();
     teardownRecordViewerShortcut = null;
@@ -132,7 +132,7 @@ async function bootstrap() {
   }
 
   const settings = bootstrapRes.settings;
-  syncRecordViewerShortcut(settings);
+  syncRecordViewerShortcut(settings, ['en', 'es', 'fr'].includes(bootstrapRes.lang) ? bootstrapRes.lang : 'es');
   if (!settings.enabled) {
     setInjectStatus('disabled');
     teardownAll();
@@ -152,11 +152,13 @@ async function bootstrap() {
   }
 
   const lang = ['en', 'es', 'fr'].includes(bootstrapRes.lang) ? bootstrapRes.lang : 'es';
+  const uiTheme = bootstrapRes.uiTheme === 'light' ? 'light' : 'dark';
   const ctx = {
     orgId: orgRes?.ok && orgRes.orgId ? orgRes.orgId : '',
     orgMatchesSenderTab: orgRes?.matchesSenderTab === true,
     orgLabel: String(orgRes?.org?.label || orgRes?.org?.displayName || orgRes?.org?.instanceUrl || ''),
     lang,
+    uiTheme,
     prefs: settings.prefs || {},
     quickLinks: Array.isArray(settings.quickLinks?.[orgRes?.orgId])
       ? settings.quickLinks[orgRes.orgId]

@@ -32,6 +32,14 @@ test.beforeEach(async ({ page }) => {
       if (type === 'searchSetupCommandPaletteFiles') return { ok: true, files: [] };
       if (type === 'searchSetupUsers') return { ok: true, users: [user] };
       if (type === 'getSetupUserDetails') return { ok: true, user };
+      if (type === 'getUserPreferenceOptions') {
+        if (state.failPreferences) return { ok: false, reason: 'API_ERROR' };
+        return { ok: true, options: {
+          language: [{ value: 'en_US', label: 'English' }, { value: 'es', label: 'Spanish' }, { value: 'fr', label: 'French' }],
+          locale: [{ value: 'en_US', label: 'English (United States)' }, { value: 'es_ES', label: 'Spanish (Spain)' }, { value: 'fr_FR', label: 'French (France)' }],
+          timeZone: [{ value: 'Europe/Madrid', label: '(GMT+01:00) Central European Time (Europe/Madrid)' }, { value: 'Europe/London', label: '(GMT+00:00) Greenwich Mean Time (Europe/London)' }]
+        } };
+      }
       if (type === 'openUserPermissionAnalysis') return { ok: true, opened: true };
       if (type === 'setUserPassword') { state.password = msg.password; return { ok: true }; }
       if (type === 'updateSetupUser') {
@@ -135,6 +143,66 @@ test('administración: edita usuario, cambia contraseña, abre análisis y aplic
   page.once('dialog', (dialog) => dialog.accept());
   await modal(page).getByRole('button', { name: 'Aplicar plantilla' }).click();
   await expect(modal(page).getByRole('status')).toContainText('Plantilla de permisos aplicada');
+});
+
+test('edición: idioma, regional y zona horaria son desplegables con los valores de la org y solo se envía lo que cambia', async ({ page }) => {
+  await open(page);
+  await modal(page).getByRole('button', { name: 'Editar usuario' }).click();
+  const edit = page.locator('.sfoc-um-edit-dialog');
+  for (const label of ['Idioma', 'Configuración regional', 'Zona horaria']) {
+    await expect(edit.getByRole('combobox', { name: label })).toBeVisible();
+  }
+  // the select holds the values the org accepts (not free text), with the user's current one selected
+  const language = edit.getByRole('combobox', { name: 'Idioma' });
+  await expect.poll(() => language.locator('option').allTextContents()).toEqual(['English', 'Spanish', 'French']);
+  await expect(language).toHaveValue('es');
+  await language.selectOption('fr');
+  await edit.getByRole('combobox', { name: 'Zona horaria' }).selectOption('Europe/London');
+  await edit.getByRole('button', { name: 'Guardar' }).click();
+  await expect.poll(() => page.evaluate(() => window.userTest.calls.find((call) => call.type === 'sfInject:updateSetupUser')?.fields)).toEqual({ LanguageLocaleKey: 'fr', TimeZoneSidKey: 'Europe/London' });
+});
+
+test('edición: si no se pueden leer los valores de la org el diálogo sigue funcionando y no cambia el valor actual', async ({ page }) => {
+  await page.evaluate(() => { window.userTest.failPreferences = true; });
+  await open(page);
+  await modal(page).getByRole('button', { name: 'Editar usuario' }).click();
+  const edit = page.locator('.sfoc-um-edit-dialog');
+  const language = edit.getByRole('combobox', { name: 'Idioma' });
+  await expect(language).toHaveValue('es');
+  await expect(language.locator('option')).toHaveCount(1);
+  await edit.getByRole('textbox', { name: 'Alias' }).fill('solo');
+  await edit.getByRole('button', { name: 'Guardar' }).click();
+  // nothing but the alias changed: the current language, locale and time zone are not sent back
+  await expect.poll(() => page.evaluate(() => window.userTest.calls.find((call) => call.type === 'sfInject:updateSetupUser')?.fields)).toEqual({ Alias: 'solo' });
+});
+
+test('edición: un valor actual que la lista de la org no ofrece se conserva y no se sobrescribe', async ({ page }) => {
+  await page.evaluate(() => { window.userTest.user.locale = 'xx_LEGACY'; });
+  await open(page);
+  await modal(page).getByRole('button', { name: 'Editar usuario' }).click();
+  const edit = page.locator('.sfoc-um-edit-dialog');
+  const locale = edit.getByRole('combobox', { name: 'Configuración regional' });
+  await expect.poll(() => locale.locator('option').count()).toBeGreaterThan(1);
+  await expect(locale).toHaveValue('xx_LEGACY');
+  await edit.getByRole('textbox', { name: 'Alias' }).fill('otro');
+  await edit.getByRole('button', { name: 'Guardar' }).click();
+  await expect.poll(() => page.evaluate(() => window.userTest.calls.find((call) => call.type === 'sfInject:updateSetupUser')?.fields)).toEqual({ Alias: 'otro' });
+});
+
+test('el diálogo de edición hereda tipografía, caja y tema del modal en claro y oscuro', async ({ page }) => {
+  await open(page);
+  await modal(page).getByRole('button', { name: 'Editar usuario' }).click();
+  const edit = page.locator('.sfoc-um-edit-dialog');
+  const look = await edit.evaluate((dialog) => {
+    const title = getComputedStyle(dialog.querySelector('h3')); const input = dialog.querySelector('input');
+    const box = dialog.getBoundingClientRect(); const inputBox = input.getBoundingClientRect();
+    return { family: title.fontFamily, theme: dialog.getAttribute('data-sfoc-theme'), fitsInside: inputBox.left >= box.left && inputBox.right <= box.right, background: getComputedStyle(dialog).backgroundColor };
+  });
+  expect(look.family).toMatch(/sans-serif/i);        // it used to fall back to the page's bare serif font (Times)
+  expect(look.family).not.toMatch(/Times/i);
+  expect(look.fitsInside).toBe(true);                 // the fields used to overflow the dialog on the right
+  expect(['dark', 'light']).toContain(look.theme);
+  expect(look.background).not.toBe('rgba(0, 0, 0, 0)');
 });
 
 test('permisos: carga inicial, búsqueda, paginación, resultado parcial y retirada', async ({ page }, info) => {

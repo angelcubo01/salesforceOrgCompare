@@ -89,7 +89,7 @@ export function mountExecutionSelector(mount, parsedFull, selectedId, onSelect, 
           )
           .join('')}
       </select>
-      <span class="apex-log-execution-status apex-log-execution-status--${tone}" title="${escapeHtml(statusTitle)}">${statusIcon(tone)} ${escapeHtml(current === 'all' ? t('apexLogViewer.execution.summary', { total, failed: failedCount }) : statusTitle)}</span>
+      ${current === 'all' ? '' : `<span class="apex-log-execution-status apex-log-execution-status--${tone}" title="${escapeHtml(statusTitle)}">${statusIcon(tone)} ${escapeHtml(statusTitle)}</span>`}
       ${current !== 'all' ? `<button type="button" class="apex-log-execution-reset" data-execution-reset>${escapeHtml(t('apexLogViewer.execution.showAll'))}</button>` : ''}
     </div>
     ${failedCount ? `<div class="apex-log-execution-failed">

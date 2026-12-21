@@ -1,5 +1,6 @@
 import { loadLang, t } from '../shared/i18n.js';
 import { loadExtensionSettings, applyUiThemeToDocument } from '../shared/extensionSettings.js';
+import { setupSfocSelects } from './ui/sfocSelect.js';
 import { setupStandaloneCommandPalette } from '../shared/commandPaletteBridge.js';
 import {
   canEditRecordField,
@@ -10,6 +11,7 @@ import {
 } from '../shared/recordViewerCore.js';
 import { applyTabulatorTheme, disposeTabulatorTheme, styleTabulatorRow } from './ui/tabulatorTheme.js';
 import { createRecordViewerQuickActionsController } from './recordViewerQuickActions.js';
+import { renderStandaloneViewerState } from '../shared/standaloneViewerState.js';
 
 let table = null;
 let payload = null;
@@ -31,6 +33,34 @@ function setStatus(message, error = false) {
   const el = $('recordViewerStatus');
   el.textContent = message || '';
   el.classList.toggle('is-error', error);
+}
+
+/** Replaces the (empty) table and its tools with a card that says why the record could not be shown. */
+function showLoadState(reason) {
+  const host = $('recordViewerState');
+  const kind = reason === 'NO_SID' ? 'unauthorized' : reason === 'ORG_NOT_SAVED' ? 'warning' : 'error';
+  const title = reason === 'NO_SID' ? t('state.unauthorizedTitle')
+    : reason === 'ORG_NOT_SAVED' ? rv('orgNotSavedTitle')
+    : reason === 'INVALID_REQUEST' ? rv('invalidRequestTitle')
+    : rv('loadFailedTitle');
+  const description = reason === 'NO_SID' ? rv('noSessionDetail')
+    : reason === 'ORG_NOT_SAVED' ? rv('orgNotSavedDetail')
+    : reason === 'INVALID_REQUEST' ? rv('invalidRequestDetail')
+    : rv('loadFailedDetail');
+  renderStandaloneViewerState(host, {
+    kind, title, description,
+    action: reason === 'INVALID_REQUEST' || reason === 'ORG_NOT_SAVED' ? undefined : { label: rv('retry'), onClick: () => void load({ busy: 'fullscreen' }) }
+  });
+  host.hidden = false;
+  document.body.classList.add('record-viewer-no-record');
+  document.body.classList.remove('record-viewer-loaded');
+}
+
+function clearLoadState() {
+  const host = $('recordViewerState');
+  host.hidden = true;
+  host.replaceChildren();
+  document.body.classList.remove('record-viewer-no-record');
 }
 
 function setLoading(active, message = '') {
@@ -611,15 +641,12 @@ function viewerUrlContext() {
 }
 
 async function loadSupplementaryPermissions(sequence, context) {
-  const loadingMessage = rv('loadExtraPermissions');
-  setStatus(loadingMessage);
   const result = await bg({ type: 'recordViewer:loadPermissions', ...context });
   if (sequence !== loadSequence || !payload) return;
   if (result?.ok && result.objectApiName === payload.objectApiName) {
     payload.objectPermissions = { ...payload.objectPermissions, ...result.objectPermissions };
     renderPermissions();
   }
-  if ($('recordViewerStatus').textContent === loadingMessage) setStatus('');
 }
 
 async function load(options = {}) {
@@ -629,10 +656,12 @@ async function load(options = {}) {
   if (!context.requestId && !context.recordId) {
     if (busy === 'fullscreen') setLoading(false);
     if (busy === 'inline') setInlineLoading(false);
-    setStatus(rv('invalidRequest'), true);
+    setStatus('');
+    showLoadState('INVALID_REQUEST');
     return false;
   }
 
+  clearLoadState();
   if (busy === 'fullscreen') setLoading(true, rv('loadFields'));
   if (busy === 'inline') setInlineLoading(true, rv('loadFields'));
   setStatus('');
@@ -640,7 +669,9 @@ async function load(options = {}) {
     const result = await bg({ type: 'recordViewer:load', ...context });
     if (sequence !== loadSequence) return false;
     if (!result?.ok) {
-      setStatus(result?.reason === 'NO_SID' ? rv('noSession') : rv('loadFailed'), true);
+      // with a record already on screen a failed refresh keeps it (and says so); without one the card takes over
+      if (payload) setStatus(result?.reason === 'NO_SID' ? rv('noSession') : rv('loadFailed'), true);
+      else showLoadState(result?.reason);
       return false;
     }
     closePermissionDetails();
@@ -664,7 +695,7 @@ async function load(options = {}) {
     void loadSupplementaryPermissions(sequence, { requestId: payload.requestId, ...payload.direct });
     return true;
   } catch {
-    if (sequence === loadSequence) setStatus(rv('loadFailed'), true);
+    if (sequence === loadSequence) { if (payload) setStatus(rv('loadFailed'), true); else showLoadState('ERROR'); }
     return false;
   } finally {
     if (sequence === loadSequence && busy === 'fullscreen') setLoading(false);
@@ -862,6 +893,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadLang();
   await loadExtensionSettings();
   applyUiThemeToDocument(document);
+  setupSfocSelects();
   setUiText();
   quickActions = createRecordViewerQuickActionsController({
     bg,

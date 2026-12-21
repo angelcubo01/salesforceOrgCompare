@@ -236,11 +236,15 @@
     "external.health.licenses": "Uso de licencias",
     "external.health.packages": "Paquetes instalados",
     "external.health.automations": "Automatizaciones",
-    "external.health.objects": "Objetos y l\xEDmites",
+    "external.health.objects": "Resumen de objetos",
     "external.health.sharing": "Configuraci\xF3n de compartici\xF3n",
     "external.health.audit": "Setup Audit Trail",
-    "external.health.signals": "Se\xF1ales de seguridad",
+    "external.health.signals": "Actividad de acceso",
     "external.health.hygiene": "Higiene de la organizaci\xF3n",
+    "external.health.users": "Usuarios y accesos",
+    "external.health.highRisk": "Permisos de alto riesgo",
+    "external.health.integrations": "Integraciones y endpoints",
+    "external.health.automationDebt": "Deuda de automatizaci\xF3n",
     "external.health.monitor": "Health Monitor",
     "external.health.analysing": "Analizando {done} de {total} \xE1reas\u2026",
     "external.health.complete": "Diagn\xF3stico completado: {done} \xE1reas consultadas.",
@@ -270,6 +274,43 @@
     "external.health.recommendation": "Prioridades",
     "external.health.summaryClean": "No hay se\xF1ales cr\xEDticas en las \xE1reas ya consultadas.",
     "external.health.summaryIncomplete": "El resumen se completar\xE1 al finalizar las consultas.",
+    "external.health.scoreNone": "Sin calcular",
+    "external.health.scoreNoneDetail": "Faltan datos de l\xEDmites y cobertura para calcular la nota.",
+    "external.health.summaryUnmeasured": "No se ha podido consultar ninguna \xE1rea: no hay datos para valorar el entorno.",
+    "external.health.summaryPartial": "{count} \xE1reas no se han podido consultar. La valoraci\xF3n solo cubre las dem\xE1s.",
+    "external.health.areasMeasured": "\xE1reas medidas",
+    "external.health.areasUnavailable": "sin datos",
+    "external.health.unauthorizedTitle": "Entorno sin autorizar",
+    "external.health.unauthorizedText": "No hay sesi\xF3n activa para este entorno. Abre Salesforce en una pesta\xF1a, autent\xEDcate y vuelve a ejecutar el diagn\xF3stico.",
+    "external.health.contextTitle": "No se pudo abrir el entorno",
+    "external.health.orgNotSavedTitle": "Entorno no guardado",
+    "external.health.orgNotSavedText": "Este entorno ya no est\xE1 guardado en la extensi\xF3n. Vuelve a a\xF1adirlo y abre el an\xE1lisis de nuevo.",
+    "external.health.noOrgTitle": "Falta el entorno",
+    "external.health.contextText": "No se ha podido obtener la informaci\xF3n del entorno. Comprueba la conexi\xF3n y vuelve a intentarlo.",
+    "external.health.sectionFailedTitle": "No se pudo consultar esta \xE1rea",
+    "external.health.sectionNoAccess": "Sin permisos o no disponible en esta organizaci\xF3n.",
+    "external.health.retryAll": "Reintentar",
+    "external.health.emptyTitle": "Sin datos en esta \xE1rea",
+    "external.health.emptyText": "La consulta no ha devuelto resultados para esta organizaci\xF3n.",
+    "external.health_pdfReportText.cover": "Informe de salud del entorno",
+    "external.health_pdfReportText.coverSub": "Diagn\xF3stico de capacidad, configuraci\xF3n, automatizaci\xF3n y seguridad",
+    "external.health_pdfReportText.score": "\xCDndice de salud",
+    "external.health_pdfReportText.scoreNone": "Sin calcular",
+    "external.health_pdfReportText.findings": "Hallazgos prioritarios",
+    "external.health_pdfReportText.noFindings": "No se han detectado hallazgos prioritarios en las \xE1reas medidas.",
+    "external.health_pdfReportText.unmeasured": "\xC1reas sin datos",
+    "external.health_pdfReportText.contents": "Contenido",
+    "external.health_pdfReportText.areas": "\xC1reas",
+    "external.health_pdfReportText.measured": "medidas",
+    "external.health_pdfReportText.unavailable": "sin datos",
+    "external.health_pdfReportText.rowsOf": "{shown} de {total} filas",
+    "external.health_pdfReportText.page": "P\xE1gina {page} de {pages}",
+    "external.health_pdfReportText.footer": "Salesforce Org Compare \xB7 Informe generado a partir de lecturas, sin cambios en la organizaci\xF3n.",
+    "external.health_pdfReportText.severityBad": "Cr\xEDtico",
+    "external.health_pdfReportText.severityWarn": "Atenci\xF3n",
+    "external.health_pdfReportText.severityGood": "Correcto",
+    "external.health_pdfReportText.environmentCol": "Entorno",
+    "external.health_pdfReportText.noDataArea": "Esta \xE1rea no devolvi\xF3 datos.",
     "external.logiConversation.archived": "Archivados",
     "external.logiConversation.archive": "Archivar",
     "external.logiConversation.restore": "Restaurar",
@@ -324,6 +365,11 @@
     "external.inject.sfInject.debugLogOpenViewer.errorNoSession": "Sesi\xF3n no disponible. Inicia sesi\xF3n en Salesforce.",
     "external.inject.sfInject.debugLogOpenViewer.errorOpen": "No se pudo abrir el log en SFOC.",
     "external.inject.sfInject.debugLogOpenViewer.errorOrgNotSaved": "Entorno no guardado en SFOC.",
+    "external.inject.sfInject.common.openToolError": "No se pudo abrir la herramienta en SFOC.",
+    "external.inject.sfInject.common.quickLinksSettingsError": "No se pudo abrir la configuraci\xF3n de Quick Links.",
+    "external.inject.sfInject.recordViewer.noRecord": "Abre un registro de Salesforce para usar View All Data & Editor.",
+    "external.inject.sfInject.recordViewer.openError": "No se pudo abrir View All Data & Editor.",
+    "external.inject.sfInject.common.extensionReloaded": "La extensi\xF3n se actualiz\xF3 o reinici\xF3. Recarga la p\xE1gina de Salesforce e int\xE9ntalo de nuevo.",
     "external.inject.sfInject.userTraceFlags.filterLabel": "Solo trazas activas o caducadas hace menos de 30 min",
     "external.inject.sfInject.userTraceFlags.badgeExpired": "Caducada",
     "external.inject.sfInject.userTraceFlags.extend": "Ampliar 15 min",
@@ -770,7 +816,53 @@
     "external.healthResult.Connected apps": "Connected apps",
     "external.healthResult.Clases no v\xE1lidas": "Clases no v\xE1lidas",
     "external.healthResult.Trace flags activos": "Trace flags activos",
-    "external.healthResult.L\xEDneas": "L\xEDneas"
+    "external.healthResult.L\xEDneas": "L\xEDneas",
+    "external.healthResult.Nombre": "Nombre",
+    "external.healthResult.Permiso": "Permiso",
+    "external.healthResult.Asignaciones": "Asignaciones",
+    "external.healthResult.Apertura": "Apertura",
+    "external.healthResult.Endpoint": "Endpoint",
+    "external.healthResult.Abierto": "Abierto",
+    "external.healthResult.Restringido": "Restringido",
+    "external.healthResult.Inseguro": "Inseguro",
+    "external.healthResult.HTTPS": "HTTPS",
+    "external.healthResult.Metadatos personalizados": "Metadatos personalizados",
+    "external.healthResult.Eventos de plataforma": "Eventos de plataforma",
+    "external.healthResult.Objetos externos": "Objetos externos",
+    "external.healthResult.Big objects": "Big objects",
+    "external.healthResult.Personalizados": "Personalizados",
+    "external.healthResult.Campos personalizados": "Campos personalizados",
+    "external.healthResult.Objetos con \u2265 400 campos": "Objetos con \u2265 400 campos",
+    "external.healthResult.Modelos abiertos": "Modelos abiertos",
+    "external.healthResult.Logins (30 d\xEDas)": "Logins (30 d\xEDas)",
+    "external.healthResult.Logins fallidos (30 d\xEDas)": "Logins fallidos (30 d\xEDas)",
+    "external.healthResult.Usuarios": "Usuarios",
+    "external.healthResult.Activos": "Activos",
+    "external.healthResult.Inactivos": "Inactivos",
+    "external.healthResult.Sin acceso en 90 d\xEDas": "Sin acceso en 90 d\xEDas",
+    "external.healthResult.Usuarios activos": "Usuarios activos",
+    "external.healthResult.Usuarios inactivos": "Usuarios inactivos",
+    "external.healthResult.Licencia recuperable": "Licencia recuperable",
+    "external.healthResult.Perfil": "Perfil",
+    "external.healthResult.Permission set": "Permission set",
+    "external.healthResult.Modify All Data": "Modify All Data",
+    "external.healthResult.View All Data": "View All Data",
+    "external.healthResult.Con Modify All Data": "Con Modify All Data",
+    "external.healthResult.Con View All Data": "Con View All Data",
+    "external.healthResult.Asignaciones activas": "Asignaciones activas",
+    "external.healthResult.Named Credential": "Named Credential",
+    "external.healthResult.Remote Site": "Remote Site",
+    "external.healthResult.Named Credentials": "Named Credentials",
+    "external.healthResult.Remote Sites": "Remote Sites",
+    "external.healthResult.Endpoints sin HTTPS": "Endpoints sin HTTPS",
+    "external.healthResult.Process Builder": "Process Builder",
+    "external.healthResult.Pendiente de migrar a Flow": "Pendiente de migrar a Flow",
+    "external.healthResult.Process Builder activos": "Process Builder activos",
+    "external.healthResult.Flows inactivos": "Flows inactivos",
+    "external.healthResult.API configurada": "API configurada",
+    "external.healthResult.API m\xE1xima": "API m\xE1xima",
+    "external.healthResult. l\xEDneas": " l\xEDneas",
+    "external.healthResult.Recuento de campos sobre una muestra de 2000 campos personalizados.": "Recuento de campos sobre una muestra de 2000 campos personalizados."
   };
   var external_en = {
     "external.flowReview.elements": "Elements",
@@ -1007,11 +1099,15 @@
     "external.health.licenses": "License usage",
     "external.health.packages": "Installed packages",
     "external.health.automations": "Automations",
-    "external.health.objects": "Objects and limits",
+    "external.health.objects": "Objects overview",
     "external.health.sharing": "Sharing settings",
     "external.health.audit": "Setup Audit Trail",
-    "external.health.signals": "Security signals",
+    "external.health.signals": "Access activity",
     "external.health.hygiene": "Organization hygiene",
+    "external.health.users": "Users and access",
+    "external.health.highRisk": "High-risk permissions",
+    "external.health.integrations": "Integrations and endpoints",
+    "external.health.automationDebt": "Automation debt",
     "external.health.monitor": "Health Monitor",
     "external.health.analysing": "Analysing {done} of {total} areas\u2026",
     "external.health.complete": "Analysis complete: {done} areas queried.",
@@ -1041,6 +1137,43 @@
     "external.health.recommendation": "Priorities",
     "external.health.summaryClean": "There are no critical signals in the areas queried so far.",
     "external.health.summaryIncomplete": "The summary will complete once the queries finish.",
+    "external.health.scoreNone": "Not calculated",
+    "external.health.scoreNoneDetail": "Limits and coverage data are missing, so the score cannot be calculated.",
+    "external.health.summaryUnmeasured": "No area could be queried: there is no data to assess the environment.",
+    "external.health.summaryPartial": "{count} areas could not be queried. The assessment only covers the rest.",
+    "external.health.areasMeasured": "areas measured",
+    "external.health.areasUnavailable": "without data",
+    "external.health.unauthorizedTitle": "Org not authorized",
+    "external.health.unauthorizedText": "There is no active session for this org. Open Salesforce in a tab, sign in and run the diagnostic again.",
+    "external.health.contextTitle": "Could not open the environment",
+    "external.health.orgNotSavedTitle": "Org not saved",
+    "external.health.orgNotSavedText": "This org is no longer saved in the extension. Add it again and open the analysis again.",
+    "external.health.noOrgTitle": "No environment given",
+    "external.health.contextText": "The environment information could not be retrieved. Check the connection and try again.",
+    "external.health.sectionFailedTitle": "This area could not be queried",
+    "external.health.sectionNoAccess": "No permission, or not available in this org.",
+    "external.health.retryAll": "Retry",
+    "external.health.emptyTitle": "No data in this area",
+    "external.health.emptyText": "The query returned no results for this org.",
+    "external.health_pdfReportText.cover": "Environment health report",
+    "external.health_pdfReportText.coverSub": "Capacity, configuration, automation and security diagnostic",
+    "external.health_pdfReportText.score": "Health score",
+    "external.health_pdfReportText.scoreNone": "Not calculated",
+    "external.health_pdfReportText.findings": "Priority findings",
+    "external.health_pdfReportText.noFindings": "No priority findings were detected in the areas measured.",
+    "external.health_pdfReportText.unmeasured": "Areas without data",
+    "external.health_pdfReportText.contents": "Contents",
+    "external.health_pdfReportText.areas": "Areas",
+    "external.health_pdfReportText.measured": "measured",
+    "external.health_pdfReportText.unavailable": "without data",
+    "external.health_pdfReportText.rowsOf": "{shown} of {total} rows",
+    "external.health_pdfReportText.page": "Page {page} of {pages}",
+    "external.health_pdfReportText.footer": "Salesforce Org Compare \xB7 Report built from read-only queries; nothing was changed in the org.",
+    "external.health_pdfReportText.severityBad": "Critical",
+    "external.health_pdfReportText.severityWarn": "Attention",
+    "external.health_pdfReportText.severityGood": "OK",
+    "external.health_pdfReportText.environmentCol": "Environment",
+    "external.health_pdfReportText.noDataArea": "This area returned no data.",
     "external.logiConversation.archived": "Archived",
     "external.logiConversation.archive": "Archive",
     "external.logiConversation.restore": "Restore",
@@ -1095,6 +1228,11 @@
     "external.inject.sfInject.debugLogOpenViewer.errorNoSession": "Session unavailable. Sign in to Salesforce.",
     "external.inject.sfInject.debugLogOpenViewer.errorOpen": "Could not open log in SFOC.",
     "external.inject.sfInject.debugLogOpenViewer.errorOrgNotSaved": "Org not saved in SFOC.",
+    "external.inject.sfInject.common.openToolError": "Could not open the tool in SFOC.",
+    "external.inject.sfInject.common.quickLinksSettingsError": "Could not open the Quick Links settings.",
+    "external.inject.sfInject.recordViewer.noRecord": "Open a Salesforce record to use View All Data & Editor.",
+    "external.inject.sfInject.recordViewer.openError": "Could not open View All Data & Editor.",
+    "external.inject.sfInject.common.extensionReloaded": "The extension was updated or restarted. Reload the Salesforce page and try again.",
     "external.inject.sfInject.userTraceFlags.filterLabel": "Only active or expired within the last 30 min",
     "external.inject.sfInject.userTraceFlags.badgeExpired": "Expired",
     "external.inject.sfInject.userTraceFlags.extend": "Extend 15 min",
@@ -1541,7 +1679,53 @@
     "external.healthResult.Connected apps": "Connected apps",
     "external.healthResult.Clases no v\xE1lidas": "Invalid classes",
     "external.healthResult.Trace flags activos": "Active trace flags",
-    "external.healthResult.L\xEDneas": "Lines"
+    "external.healthResult.L\xEDneas": "Lines",
+    "external.healthResult.Nombre": "Name",
+    "external.healthResult.Permiso": "Permission",
+    "external.healthResult.Asignaciones": "Assignments",
+    "external.healthResult.Apertura": "Exposure",
+    "external.healthResult.Endpoint": "Endpoint",
+    "external.healthResult.Abierto": "Open",
+    "external.healthResult.Restringido": "Restricted",
+    "external.healthResult.Inseguro": "Insecure",
+    "external.healthResult.HTTPS": "HTTPS",
+    "external.healthResult.Metadatos personalizados": "Custom metadata",
+    "external.healthResult.Eventos de plataforma": "Platform events",
+    "external.healthResult.Objetos externos": "External objects",
+    "external.healthResult.Big objects": "Big objects",
+    "external.healthResult.Personalizados": "Custom",
+    "external.healthResult.Campos personalizados": "Custom fields",
+    "external.healthResult.Objetos con \u2265 400 campos": "Objects with \u2265 400 fields",
+    "external.healthResult.Modelos abiertos": "Open models",
+    "external.healthResult.Logins (30 d\xEDas)": "Logins (30 days)",
+    "external.healthResult.Logins fallidos (30 d\xEDas)": "Failed logins (30 days)",
+    "external.healthResult.Usuarios": "Users",
+    "external.healthResult.Activos": "Active",
+    "external.healthResult.Inactivos": "Inactive",
+    "external.healthResult.Sin acceso en 90 d\xEDas": "No login in 90 days",
+    "external.healthResult.Usuarios activos": "Active users",
+    "external.healthResult.Usuarios inactivos": "Inactive users",
+    "external.healthResult.Licencia recuperable": "Reclaimable license",
+    "external.healthResult.Perfil": "Profile",
+    "external.healthResult.Permission set": "Permission set",
+    "external.healthResult.Modify All Data": "Modify All Data",
+    "external.healthResult.View All Data": "View All Data",
+    "external.healthResult.Con Modify All Data": "With Modify All Data",
+    "external.healthResult.Con View All Data": "With View All Data",
+    "external.healthResult.Asignaciones activas": "Active assignments",
+    "external.healthResult.Named Credential": "Named Credential",
+    "external.healthResult.Remote Site": "Remote Site",
+    "external.healthResult.Named Credentials": "Named Credentials",
+    "external.healthResult.Remote Sites": "Remote Sites",
+    "external.healthResult.Endpoints sin HTTPS": "Endpoints without HTTPS",
+    "external.healthResult.Process Builder": "Process Builder",
+    "external.healthResult.Pendiente de migrar a Flow": "Pending migration to Flow",
+    "external.healthResult.Process Builder activos": "Active Process Builders",
+    "external.healthResult.Flows inactivos": "Inactive flows",
+    "external.healthResult.API configurada": "Configured API",
+    "external.healthResult.API m\xE1xima": "Latest API",
+    "external.healthResult. l\xEDneas": " lines",
+    "external.healthResult.Recuento de campos sobre una muestra de 2000 campos personalizados.": "Field counts come from a sample of 2000 custom fields."
   };
   var external_fr = {
     "external.flowReview.identity": "Informations sur l'\xE9l\xE9ment",
@@ -1778,11 +1962,15 @@
     "external.health.licensing": "Licence",
     "external.health.packages": "Paquets install\xE9s",
     "external.health.automations": "Automatisations",
-    "external.health.objects": "Objets et limites",
+    "external.health.objects": "Aper\xE7u des objets",
     "external.health.sharing": "Param\xE8tres de partage",
     "external.health.audit": "Configurer la piste d'audit",
-    "external.health.signals": "Signaux de s\xE9curit\xE9",
+    "external.health.signals": "Activit\xE9 d'acc\xE8s",
     "external.health.hygiene": "Hygi\xE8ne de l'organisation",
+    "external.health.users": "Utilisateurs et acc\xE8s",
+    "external.health.highRisk": "Permissions \xE0 haut risque",
+    "external.health.integrations": "Int\xE9grations et endpoints",
+    "external.health.automationDebt": "Dette d'automatisation",
     "external.health.monitor": "Moniteur de sant\xE9",
     "external.health.analysing": "Analyse de {done} des zones {total}\u2026",
     "external.health.complete": "Analyse termin\xE9e\xA0: zones {done} interrog\xE9es.",
@@ -1802,6 +1990,43 @@
     "external.health.recommendation": "Priorit\xE9s",
     "external.health.summaryClean": "Il n\u2019y a jusqu\u2019\xE0 pr\xE9sent aucun signal critique dans les domaines interrog\xE9s.",
     "external.health.summaryIncomplete": "Le r\xE9sum\xE9 se terminera une fois les requ\xEAtes termin\xE9es.",
+    "external.health.scoreNone": "Non calcul\xE9",
+    "external.health.scoreNoneDetail": "Les donn\xE9es de limites et de couverture manquent : la note ne peut pas \xEAtre calcul\xE9e.",
+    "external.health.summaryUnmeasured": "Aucun domaine n'a pu \xEAtre interrog\xE9 : il n'y a pas de donn\xE9es pour \xE9valuer l'environnement.",
+    "external.health.summaryPartial": "{count} domaines n'ont pas pu \xEAtre interrog\xE9s. L'\xE9valuation ne couvre que les autres.",
+    "external.health.areasMeasured": "domaines mesur\xE9s",
+    "external.health.areasUnavailable": "sans donn\xE9es",
+    "external.health.unauthorizedTitle": "Organisation non autoris\xE9e",
+    "external.health.unauthorizedText": "Aucune session active pour cet environnement. Ouvrez Salesforce dans un onglet, connectez-vous et relancez le diagnostic.",
+    "external.health.contextTitle": "Impossible d'ouvrir l'environnement",
+    "external.health.orgNotSavedTitle": "Environnement non enregistr\xE9",
+    "external.health.orgNotSavedText": "Cet environnement n'est plus enregistr\xE9 dans l'extension. Ajoutez-le \xE0 nouveau et rouvrez l'analyse.",
+    "external.health.noOrgTitle": "Environnement manquant",
+    "external.health.contextText": "Les informations de l'environnement n'ont pas pu \xEAtre r\xE9cup\xE9r\xE9es. V\xE9rifiez la connexion et r\xE9essayez.",
+    "external.health.sectionFailedTitle": "Ce domaine n'a pas pu \xEAtre interrog\xE9",
+    "external.health.sectionNoAccess": "Pas de droits, ou indisponible dans cette organisation.",
+    "external.health.retryAll": "R\xE9essayer",
+    "external.health.emptyTitle": "Aucune donn\xE9e dans ce domaine",
+    "external.health.emptyText": "La requ\xEAte n'a renvoy\xE9 aucun r\xE9sultat pour cette organisation.",
+    "external.health_pdfReportText.cover": "Rapport de sant\xE9 de l'environnement",
+    "external.health_pdfReportText.coverSub": "Diagnostic de capacit\xE9, de configuration, d'automatisation et de s\xE9curit\xE9",
+    "external.health_pdfReportText.score": "Indice de sant\xE9",
+    "external.health_pdfReportText.scoreNone": "Non calcul\xE9",
+    "external.health_pdfReportText.findings": "Constats prioritaires",
+    "external.health_pdfReportText.noFindings": "Aucun constat prioritaire dans les domaines mesur\xE9s.",
+    "external.health_pdfReportText.unmeasured": "Domaines sans donn\xE9es",
+    "external.health_pdfReportText.contents": "Sommaire",
+    "external.health_pdfReportText.areas": "Domaines",
+    "external.health_pdfReportText.measured": "mesur\xE9s",
+    "external.health_pdfReportText.unavailable": "sans donn\xE9es",
+    "external.health_pdfReportText.rowsOf": "{shown} sur {total} lignes",
+    "external.health_pdfReportText.page": "Page {page} sur {pages}",
+    "external.health_pdfReportText.footer": "Salesforce Org Compare \xB7 Rapport \xE9tabli \xE0 partir de lectures seules ; rien n'a \xE9t\xE9 modifi\xE9 dans l'organisation.",
+    "external.health_pdfReportText.severityBad": "Critique",
+    "external.health_pdfReportText.severityWarn": "Attention",
+    "external.health_pdfReportText.severityGood": "OK",
+    "external.health_pdfReportText.environmentCol": "Environnement",
+    "external.health_pdfReportText.noDataArea": "Ce domaine n'a renvoy\xE9 aucune donn\xE9e.",
     "external.health.retry": "Courez \xE0 nouveau",
     "external.health.noData": "Il n'y a aucune donn\xE9e \xE0 afficher.",
     "external.health.noSession": "Il n'existe aucune session Salesforce active pour cet environnement.",
@@ -1876,6 +2101,11 @@
     "external.inject.sfInject.debugLogOpenViewer.errorNoSession": "S\xE9ance indisponible. Connectez-vous \xE0 Salesforce.",
     "external.inject.sfInject.debugLogOpenViewer.errorOpen": "Impossible d'ouvrir le journal dans SFOC.",
     "external.inject.sfInject.debugLogOpenViewer.errorOrgNotSaved": "Organisation non enregistr\xE9e dans SFOC.",
+    "external.inject.sfInject.common.openToolError": "Impossible d\u2019ouvrir l\u2019outil dans SFOC.",
+    "external.inject.sfInject.common.quickLinksSettingsError": "Impossible d\u2019ouvrir la configuration des Quick Links.",
+    "external.inject.sfInject.recordViewer.noRecord": "Ouvrez un enregistrement Salesforce pour utiliser View All Data & Editor.",
+    "external.inject.sfInject.recordViewer.openError": "Impossible d\u2019ouvrir View All Data & Editor.",
+    "external.inject.sfInject.common.extensionReloaded": "L\u2019extension a \xE9t\xE9 mise \xE0 jour ou red\xE9marr\xE9e. Rechargez la page Salesforce et r\xE9essayez.",
     "external.inject.sfInject.userTraceFlags.filterLabel": "Uniquement actif ou expir\xE9 au cours des 30 derni\xE8res minutes",
     "external.inject.sfInject.deployStatus.time": "Temps",
     "external.inject.sfInject.deployStatus.openApex": "Ctrl+clic pour ouvrir dans SFOC",
@@ -2312,7 +2542,53 @@
     "external.healthResult.Connected apps": "Applications connect\xE9es",
     "external.healthResult.Clases no v\xE1lidas": "Cours invalides",
     "external.healthResult.Trace flags activos": "Indicateurs de trace actifs",
-    "external.healthResult.L\xEDneas": "Lignes"
+    "external.healthResult.L\xEDneas": "Lignes",
+    "external.healthResult.Nombre": "Nom",
+    "external.healthResult.Permiso": "Permission",
+    "external.healthResult.Asignaciones": "Affectations",
+    "external.healthResult.Apertura": "Exposition",
+    "external.healthResult.Endpoint": "Endpoint",
+    "external.healthResult.Abierto": "Ouvert",
+    "external.healthResult.Restringido": "Restreint",
+    "external.healthResult.Inseguro": "Non s\xE9curis\xE9",
+    "external.healthResult.HTTPS": "HTTPS",
+    "external.healthResult.Metadatos personalizados": "M\xE9tadonn\xE9es personnalis\xE9es",
+    "external.healthResult.Eventos de plataforma": "\xC9v\xE9nements de plateforme",
+    "external.healthResult.Objetos externos": "Objets externes",
+    "external.healthResult.Big objects": "Big objects",
+    "external.healthResult.Personalizados": "Personnalis\xE9s",
+    "external.healthResult.Campos personalizados": "Champs personnalis\xE9s",
+    "external.healthResult.Objetos con \u2265 400 campos": "Objets avec \u2265 400 champs",
+    "external.healthResult.Modelos abiertos": "Mod\xE8les ouverts",
+    "external.healthResult.Logins (30 d\xEDas)": "Connexions (30 jours)",
+    "external.healthResult.Logins fallidos (30 d\xEDas)": "Connexions \xE9chou\xE9es (30 jours)",
+    "external.healthResult.Usuarios": "Utilisateurs",
+    "external.healthResult.Activos": "Actifs",
+    "external.healthResult.Inactivos": "Inactifs",
+    "external.healthResult.Sin acceso en 90 d\xEDas": "Sans connexion depuis 90 jours",
+    "external.healthResult.Usuarios activos": "Utilisateurs actifs",
+    "external.healthResult.Usuarios inactivos": "Utilisateurs inactifs",
+    "external.healthResult.Licencia recuperable": "Licence r\xE9cup\xE9rable",
+    "external.healthResult.Perfil": "Profil",
+    "external.healthResult.Permission set": "Permission set",
+    "external.healthResult.Modify All Data": "Modify All Data",
+    "external.healthResult.View All Data": "View All Data",
+    "external.healthResult.Con Modify All Data": "Avec Modify All Data",
+    "external.healthResult.Con View All Data": "Avec View All Data",
+    "external.healthResult.Asignaciones activas": "Affectations actives",
+    "external.healthResult.Named Credential": "Named Credential",
+    "external.healthResult.Remote Site": "Remote Site",
+    "external.healthResult.Named Credentials": "Named Credentials",
+    "external.healthResult.Remote Sites": "Remote Sites",
+    "external.healthResult.Endpoints sin HTTPS": "Endpoints sans HTTPS",
+    "external.healthResult.Process Builder": "Process Builder",
+    "external.healthResult.Pendiente de migrar a Flow": "\xC0 migrer vers Flow",
+    "external.healthResult.Process Builder activos": "Process Builder actifs",
+    "external.healthResult.Flows inactivos": "Flows inactifs",
+    "external.healthResult.API configurada": "API configur\xE9e",
+    "external.healthResult.API m\xE1xima": "API la plus r\xE9cente",
+    "external.healthResult. l\xEDneas": " lignes",
+    "external.healthResult.Recuento de campos sobre una muestra de 2000 campos personalizados.": "Les comptes de champs proviennent d'un \xE9chantillon de 2000 champs personnalis\xE9s."
   };
   var dictionaries = { es: external_es, en: external_en, fr: external_fr };
   var groupCache = /* @__PURE__ */ new Map();
@@ -2336,6 +2612,9 @@
   // sfInject/lib/strings.js
   function sfInjectT(lang, key2) {
     return externalGroup(lang, "inject")[key2] || key2;
+  }
+  function sfInjectCommonError(res, lang) {
+    return res?.reason === "EXTENSION_CONTEXT_INVALIDATED" ? sfInjectT(lang, "sfInject.common.extensionReloaded") : "";
   }
 
   // sfInject/content/matchers/debugLogPages.js
@@ -2479,6 +2758,7 @@
     extendTrace: (orgId, userId, traceFlagId, minutes = 30) => sfInjectSend({ type: "sfInject:extendUserTraceFlag", orgId, userId, traceFlagId, minutes }),
     deleteTrace: (orgId, userId, traceFlagId) => sfInjectSend({ type: "sfInject:deleteUserTraceFlag", orgId, userId, traceFlagId }),
     setPassword: (orgId, userId, password) => sfInjectSend({ type: "sfInject:setUserPassword", orgId, userId, password }),
+    preferenceOptions: (orgId) => sfInjectSend({ type: "sfInject:getUserPreferenceOptions", orgId }),
     updateUser: (orgId, userId, fields) => sfInjectSend({ type: "sfInject:updateSetupUser", orgId, userId, fields }),
     openPermissionAnalysis: (orgId, userId) => sfInjectSend({ type: "sfInject:openUserPermissionAnalysis", orgId, userId }),
     loginAs: (orgId, userId, target) => sfInjectSend({ type: "sfInject:openUserLoginAs", orgId, userId, target })
@@ -2730,7 +3010,7 @@
     try {
       const res = await openApexLogInViewer(ctx.orgId, logId);
       if (!res?.ok) {
-        const msg = res?.reason === "NO_SID" ? sfInjectT(ctx.lang, "sfInject.debugLogOpenViewer.errorNoSession") : res?.reason === "ORG_NOT_SAVED" ? sfInjectT(ctx.lang, "sfInject.debugLogOpenViewer.errorOrgNotSaved") : res?.error || sfInjectT(ctx.lang, "sfInject.debugLogOpenViewer.errorOpen");
+        const msg = sfInjectCommonError(res, ctx.lang) || (res?.reason === "NO_SID" ? sfInjectT(ctx.lang, "sfInject.debugLogOpenViewer.errorNoSession") : res?.reason === "ORG_NOT_SAVED" ? sfInjectT(ctx.lang, "sfInject.debugLogOpenViewer.errorOrgNotSaved") : res?.error || sfInjectT(ctx.lang, "sfInject.debugLogOpenViewer.errorOpen"));
         ctx.onError?.(msg);
       }
     } finally {
@@ -2993,22 +3273,83 @@
   }
 
   // sfInject/content/ui.js
+  var TOAST_APP_NAME = "Salesforce Org Compare";
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var TOAST_ICON_PATHS = {
+    error: ["M12 8v5", "M12 16.5h.01", "M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"],
+    success: ["M20 6 9 17l-5-5"],
+    info: ["M12 11v5", "M12 7.5h.01", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"]
+  };
   function setInjectStatus(status) {
     try {
       document.documentElement?.setAttribute("data-sfoc-inject-status", status);
     } catch {
     }
   }
+  function createToastIcon(doc, kind) {
+    const svg = doc.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "sfoc-inject-toast-icon");
+    svg.setAttribute("aria-hidden", "true");
+    for (const d of TOAST_ICON_PATHS[kind] || TOAST_ICON_PATHS.info) {
+      const path = doc.createElementNS(SVG_NS, "path");
+      path.setAttribute("d", d);
+      svg.appendChild(path);
+    }
+    return svg;
+  }
+  function createToastBrand(doc) {
+    const brand = doc.createElement("div");
+    brand.className = "sfoc-inject-toast-brand";
+    const logo = doc.createElement("img");
+    logo.className = "sfoc-inject-toast-logo";
+    logo.alt = "";
+    logo.setAttribute("aria-hidden", "true");
+    try {
+      logo.src = chrome.runtime.getURL("icons/icon-32.png");
+    } catch {
+    }
+    const title = doc.createElement("span");
+    title.className = "sfoc-inject-toast-title";
+    title.textContent = TOAST_APP_NAME;
+    brand.append(logo, title);
+    return brand;
+  }
+  function buildToast(doc, kind, message2, leading) {
+    const el2 = doc.createElement("div");
+    el2.className = `sfoc-inject-toast sfoc-inject-toast--${kind}`;
+    el2.setAttribute("role", kind === "error" ? "alert" : "status");
+    const body = doc.createElement("div");
+    body.className = "sfoc-inject-toast-body";
+    const text = doc.createElement("span");
+    text.className = "sfoc-inject-toast-message";
+    text.textContent = message2;
+    body.append(leading, text);
+    el2.append(createToastBrand(doc), body);
+    return el2;
+  }
+  function toastHost(doc) {
+    let host = doc.querySelector(".sfoc-inject-toast-stack");
+    if (!host) {
+      host = doc.createElement("div");
+      host.className = "sfoc-inject-toast-stack";
+      doc.body.appendChild(host);
+    }
+    return host;
+  }
+  function removeToast(el2) {
+    const host = el2.parentElement;
+    el2.remove();
+    if (host?.classList.contains("sfoc-inject-toast-stack") && !host.childElementCount) host.remove();
+  }
   function showInjectToast(message2, isError = false) {
     try {
       const doc = document;
       if (!doc.body) return;
-      const el2 = doc.createElement("div");
-      el2.className = `sfoc-inject-toast${isError ? " sfoc-inject-toast--error" : ""}`;
-      el2.setAttribute("role", isError ? "alert" : "status");
-      el2.textContent = message2;
-      doc.body.appendChild(el2);
-      setTimeout(() => el2.remove(), 4e3);
+      const kind = isError ? "error" : "success";
+      const el2 = buildToast(doc, kind, message2, createToastIcon(doc, kind));
+      toastHost(doc).appendChild(el2);
+      setTimeout(() => removeToast(el2), isError ? 6e3 : 4e3);
     } catch {
     }
   }
@@ -3017,17 +3358,12 @@
       const doc = document;
       if (!doc.body) return () => {
       };
-      const el2 = doc.createElement("div");
-      el2.className = "sfoc-inject-toast sfoc-inject-toast--loading";
-      el2.setAttribute("role", "status");
       const spinner = doc.createElement("span");
       spinner.className = "sfoc-inject-toast-spinner";
       spinner.setAttribute("aria-hidden", "true");
-      const text = doc.createElement("span");
-      text.textContent = message2;
-      el2.append(spinner, text);
-      doc.body.appendChild(el2);
-      return () => el2.remove();
+      const el2 = buildToast(doc, "loading", message2, spinner);
+      toastHost(doc).appendChild(el2);
+      return () => removeToast(el2);
     } catch {
       return () => {
       };
@@ -3673,7 +4009,7 @@
         expirationIso: String(trace.expirationIso || "")
       });
       if (!res?.ok) {
-        const msg = res?.reason === "NO_SID" ? sfInjectT(ctx.lang, "sfInject.userTraceFlags.errorNoSession") : res?.reason === "ORG_NOT_SAVED" ? sfInjectT(ctx.lang, "sfInject.userTraceFlags.errorOrgNotSaved") : res?.error?.includes("24 hour") || res?.error?.includes("24 hours") ? sfInjectT(ctx.lang, "sfInject.userTraceFlags.extendMaxWindow") : res?.error || sfInjectT(ctx.lang, "sfInject.userTraceFlags.extendError");
+        const msg = sfInjectCommonError(res, ctx.lang) || (res?.reason === "NO_SID" ? sfInjectT(ctx.lang, "sfInject.userTraceFlags.errorNoSession") : res?.reason === "ORG_NOT_SAVED" ? sfInjectT(ctx.lang, "sfInject.userTraceFlags.errorOrgNotSaved") : res?.error?.includes("24 hour") || res?.error?.includes("24 hours") ? sfInjectT(ctx.lang, "sfInject.userTraceFlags.extendMaxWindow") : res?.error || sfInjectT(ctx.lang, "sfInject.userTraceFlags.extendError"));
         showInjectToast(msg, true);
         return;
       }
@@ -4079,6 +4415,8 @@
     return res?.error || sfInjectT(lang, "sfInject.deployStatus.errorLoad");
   }
   function sourceError(res, lang) {
+    const common = sfInjectCommonError(res, lang);
+    if (common) return common;
     if (res?.reason === "NO_SID") return sfInjectT(lang, "sfInject.deployDetailSource.noSession");
     if (res?.reason === "ORG_NOT_SAVED") return sfInjectT(lang, "sfInject.deployDetailSource.orgNotSaved");
     if (res?.reason === "NOT_FOUND") return sfInjectT(lang, "sfInject.deployDetailSource.classNotFound");
@@ -4437,6 +4775,8 @@
 
   // sfInject/content/injectors/deployStatusDetailSourceLinks.js
   function sourceError2(res, lang) {
+    const common = sfInjectCommonError(res, lang);
+    if (common) return common;
     if (res?.reason === "NO_SID") return sfInjectT(lang, "sfInject.deployDetailSource.noSession");
     if (res?.reason === "ORG_NOT_SAVED") return sfInjectT(lang, "sfInject.deployDetailSource.orgNotSaved");
     if (res?.reason === "NOT_FOUND") return sfInjectT(lang, "sfInject.deployDetailSource.classNotFound");
@@ -4859,8 +5199,8 @@
       toolId: link2.toolId,
       openInNewTab
     }).then((result) => {
-      if (!result?.ok) ctx.onError?.("No se pudo abrir la herramienta en SFOC.");
-    }).catch(() => ctx.onError?.("No se pudo abrir la herramienta en SFOC."));
+      if (!result?.ok) ctx.onError?.(sfInjectCommonError(result, ctx.lang) || sfInjectT(ctx.lang, "sfInject.common.openToolError"));
+    }).catch(() => ctx.onError?.(sfInjectT(ctx.lang, "sfInject.common.openToolError")));
   }
   function appendQuickLinksSectionTitle(doc, menu, title) {
     const heading = doc.createElement("div");
@@ -4978,8 +5318,8 @@
       event.preventDefault();
       event.stopPropagation();
       void sfInjectSend({ type: "sfInject:openQuickLinksSettings", orgId: ctx.orgId }).then((result) => {
-        if (!result?.ok) ctx.onError?.("No se pudo abrir la configuraci\xF3n de Quick Links.");
-      }).catch(() => ctx.onError?.("No se pudo abrir la configuraci\xF3n de Quick Links."));
+        if (!result?.ok) ctx.onError?.(sfInjectCommonError(result, ctx.lang) || sfInjectT(ctx.lang, "sfInject.common.quickLinksSettingsError"));
+      }).catch(() => ctx.onError?.(sfInjectT(ctx.lang, "sfInject.common.quickLinksSettingsError")));
     });
     headingActions.appendChild(configure);
     heading.append(headingTitle, headingActions);
@@ -5537,6 +5877,10 @@
     if (text != null) node.textContent = String(text);
     return node;
   }
+  function applySfocTheme(node, theme) {
+    if (node) node.setAttribute("data-sfoc-theme", theme === "light" ? "light" : "dark");
+    return node;
+  }
   var PATHS = {
     user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
     shield: "M12 3l8 3v6c0 5-8 9-8 9S4 17 4 12V6l8-3zM8 12l3 3 5-6",
@@ -6048,8 +6392,8 @@
   }
 
   // sfInject/content/userLoginMenu.js
-  function openUserLoginMenu(doc, { trigger, user, orgId, bridge, copy, onMessage }) {
-    const menu = element(doc, "div", "sfoc-um-login-menu");
+  function openUserLoginMenu(doc, { trigger, user, orgId, bridge, copy, onMessage, theme }) {
+    const menu = applySfocTheme(element(doc, "div", "sfoc-um-login-menu"), theme);
     menu.dataset.sfocUserOverlay = "login";
     menu.setAttribute("role", "menu");
     menu.setAttribute("aria-label", copy.loginAs);
@@ -6170,6 +6514,7 @@
   }
   function openUserManagementModal(doc, options) {
     const { bridge, orgId, lang } = options;
+    const theme = options.theme;
     const copy = userManagementCopy(lang);
     const cache2 = options.cache || createUserManagementCache();
     const cachePrefix = orgId + ":" + options.user.id.slice(0, 15) + ":";
@@ -6189,7 +6534,7 @@
       palette.inert = true;
       palette.setAttribute("aria-hidden", "true");
     }
-    const root = element(doc, "section", "sfoc-user-modal-layer");
+    const root = applySfocTheme(element(doc, "section", "sfoc-user-modal-layer"), theme);
     const backdrop = element(doc, "div", "sfoc-user-modal-backdrop");
     const dialog = element(doc, "div", "sfoc-user-modal");
     dialog.setAttribute("role", "dialog");
@@ -6231,7 +6576,7 @@
         menu = null;
         return;
       }
-      menu = openUserLoginMenu(doc, { trigger: login, user, orgId, bridge, copy, onMessage: announce });
+      menu = openUserLoginMenu(doc, { trigger: login, user, orgId, bridge, copy, theme, onMessage: announce });
     });
     login.setAttribute("aria-haspopup", "menu");
     login.setAttribute("aria-expanded", "false");
@@ -6268,7 +6613,7 @@
       logs: () => bridge.traces(orgId, user.id)
     };
     function openUserEditDialog() {
-      const dialog2 = element(doc, "dialog", "sfoc-um-edit-dialog");
+      const dialog2 = applySfocTheme(element(doc, "dialog", "sfoc-um-edit-dialog"), theme);
       const form = element(doc, "form", "sfoc-um-edit-form");
       const title2 = element(doc, "h3", "", copy.editUser);
       const fields = [
@@ -6280,15 +6625,52 @@
         ["TimeZoneSidKey", copy.timeZone, user.timeZone]
       ];
       form.appendChild(title2);
+      const PICKLIST_FIELDS = { LanguageLocaleKey: "language", LocaleSidKey: "locale", TimeZoneSidKey: "timeZone" };
+      const pickers = /* @__PURE__ */ new Map();
       for (const [name2, label, value] of fields) {
         const field = element(doc, "label", "sfoc-um-field", label);
-        const input = element(doc, "input", "sfoc-um-input");
+        const input = element(doc, PICKLIST_FIELDS[name2] ? "select" : "input", "sfoc-um-input");
         input.name = name2;
-        input.value = value || "";
-        input.maxLength = name2 === "Alias" ? 8 : name2 === "Email" ? 80 : 512;
+        if (PICKLIST_FIELDS[name2]) {
+          const current = element(doc, "option", "", value || "");
+          current.value = value || "";
+          input.appendChild(current);
+          input.value = value || "";
+          pickers.set(name2, { input, value: value || "" });
+        } else {
+          input.value = value || "";
+          input.maxLength = name2 === "Alias" ? 8 : name2 === "Email" ? 80 : 512;
+        }
         field.appendChild(input);
         form.appendChild(field);
       }
+      void (async () => {
+        let result = null;
+        try {
+          result = await bridge.preferenceOptions(orgId);
+        } catch {
+          result = null;
+        }
+        if (!result?.ok || !dialog2.isConnected) return;
+        for (const [name2, { input, value }] of pickers) {
+          const list = result.options?.[PICKLIST_FIELDS[name2]];
+          if (!Array.isArray(list) || !list.length) continue;
+          input.replaceChildren();
+          const known = /* @__PURE__ */ new Set();
+          for (const entry of list) {
+            const option = element(doc, "option", "", entry.label || entry.value);
+            option.value = entry.value;
+            input.appendChild(option);
+            known.add(entry.value);
+          }
+          if (value && !known.has(value)) {
+            const keep = element(doc, "option", "", value);
+            keep.value = value;
+            input.prepend(keep);
+          }
+          input.value = value || (list[0]?.value ?? "");
+        }
+      })();
       const actions2 = element(doc, "div", "sfoc-um-toolbar");
       const cancel = button(doc, copy.cancel, "close", () => dialog2.close());
       const save = button(doc, copy.save, "check", () => {
@@ -6325,7 +6707,7 @@
       form.querySelector("input")?.focus();
     }
     function openPasswordDialog() {
-      const dialog2 = element(doc, "dialog", "sfoc-um-edit-dialog");
+      const dialog2 = applySfocTheme(element(doc, "dialog", "sfoc-um-edit-dialog"), theme);
       const form = element(doc, "form", "sfoc-um-edit-form");
       const title2 = element(doc, "h3", "", copy.setPassword);
       const hint = element(doc, "p", "sfoc-um-hint", copy.passwordHint);
@@ -7115,15 +7497,15 @@
     const option = doc.createElement("button");
     option.type = "button";
     option.className = "sfoc-setup-palette-option-main";
-    const group = doc.createElement("span");
-    group.className = "sfoc-setup-palette-option-group";
-    group.textContent = entry.group;
+    const iconBox = doc.createElement("span");
+    iconBox.className = "sfoc-setup-palette-icon-box";
+    iconBox.appendChild(createResultIcon(doc, entry));
     const label = doc.createElement("strong");
     label.textContent = entry.label;
     const content = doc.createElement("span");
     content.className = "sfoc-setup-palette-option-content";
-    content.append(group, label);
-    option.append(createResultIcon(doc, entry), content);
+    content.append(label);
+    option.append(iconBox, content);
     option.addEventListener("click", () => onSelect(entry));
     const openNewTab = doc.createElement("button");
     openNewTab.type = "button";
@@ -7146,12 +7528,12 @@
     row.setAttribute("aria-selected", active ? "true" : "false");
     const info = doc.createElement("div");
     info.className = "sfoc-setup-palette-user-info";
-    info.append(createResultIcon(doc, { order: 9 }));
+    const userIconBox = doc.createElement("span");
+    userIconBox.className = "sfoc-setup-palette-icon-box";
+    userIconBox.appendChild(createResultIcon(doc, { order: 9 }));
+    info.append(userIconBox);
     const text = doc.createElement("span");
     text.className = "sfoc-setup-palette-option-content";
-    const group = doc.createElement("span");
-    group.className = "sfoc-setup-palette-option-group";
-    group.textContent = copy.users;
     const nameRow = doc.createElement("span");
     nameRow.className = "sfoc-setup-palette-user-name-row";
     const label = doc.createElement("strong");
@@ -7163,7 +7545,7 @@
       status.textContent = copy.inactive;
       nameRow.appendChild(status);
     }
-    text.append(group, nameRow);
+    text.append(nameRow);
     info.append(text);
     const actions = doc.createElement("div");
     actions.className = "sfoc-setup-palette-user-actions";
@@ -7224,6 +7606,7 @@
     const root = doc.createElement("section");
     root.id = ROOT_ID;
     root.className = "sfoc-setup-palette";
+    applySfocTheme(root, ctx.uiTheme);
     root.setAttribute("aria-hidden", "true");
     const backdrop = doc.createElement("div");
     backdrop.className = "sfoc-setup-palette-backdrop";
@@ -7376,6 +7759,7 @@
             bridge: setupPaletteUsersBridge,
             orgId: ctx.orgId,
             lang: ctx.lang,
+            theme: ctx.uiTheme,
             cache: userCache,
             paletteRoot: root,
             onClose: () => {
@@ -7391,11 +7775,23 @@
             orgId: ctx.orgId,
             bridge: setupPaletteUsersBridge,
             copy: userManagementCopy(ctx.lang),
+            theme: ctx.uiTheme,
             onMessage: (text, kind) => kind === "error" ? ctx.onError?.(text) : ctx.onSuccess?.(text)
           });
         }
       };
-      matches.forEach((entry, index) => results.appendChild(entry.kind === "user" ? createUserOption(doc, entry, index === activeIndex, userHandlers, copy) : createOption(doc, entry, index === activeIndex, select, copy)));
+      let lastGroup = null;
+      matches.forEach((entry, index) => {
+        if (entry.group && entry.group !== lastGroup) {
+          lastGroup = entry.group;
+          const heading = doc.createElement("div");
+          heading.className = "sfoc-setup-palette-group-heading";
+          heading.setAttribute("role", "presentation");
+          heading.textContent = entry.group;
+          results.appendChild(heading);
+        }
+        results.appendChild(entry.kind === "user" ? createUserOption(doc, entry, index === activeIndex, userHandlers, copy) : createOption(doc, entry, index === activeIndex, select, copy));
+      });
       if (filesLoading || usersLoading) appendLoading();
     };
     const show = () => {
@@ -7706,13 +8102,13 @@
 
   // sfInject/content/recordViewerShortcut.js
   var lastOpenKey = "";
-  function installRecordViewerShortcut(shortcut) {
+  function installRecordViewerShortcut(shortcut, lang = "es") {
     const configuredShortcut = normalizeRecordViewerShortcut(shortcut);
     const onKeyDown = (event) => {
       if (!isRecordViewerShortcut(event, configuredShortcut) || isTextEntryTarget(event.target)) return;
       const recordId = recordIdFromSalesforceUrl(location.href);
       if (!recordId) {
-        showInjectToast("Abre un registro de Salesforce para usar View All Data & Editor.");
+        showInjectToast(sfInjectT(lang, "sfInject.recordViewer.noRecord"));
         return;
       }
       const dedupeKey = `${recordId}:${Math.floor(Date.now() / 750)}`;
@@ -7721,7 +8117,7 @@
       event.preventDefault();
       event.stopImmediatePropagation();
       void sfInjectSend({ type: "sfInject:openRecordViewer", recordId, instanceUrl: location.origin }).then((result) => {
-        if (!result?.ok) showInjectToast("No se pudo abrir View All Data & Editor.", true);
+        if (!result?.ok) showInjectToast(sfInjectCommonError(result, lang) || sfInjectT(lang, "sfInject.recordViewer.openError"), true);
       });
     };
     document.addEventListener("keydown", onKeyDown, true);
@@ -7738,13 +8134,13 @@
   var teardownRecordViewerShortcut = null;
   var activeRecordViewerShortcut = "";
   var lastHref = location.href;
-  function syncRecordViewerShortcut(settings) {
+  function syncRecordViewerShortcut(settings, lang) {
     const enabled = isSfInjectIntegrationEnabled(settings, "recordViewer");
     const shortcut = String(settings?.prefs?.recordViewerShortcut || "");
-    if (enabled && (!teardownRecordViewerShortcut || activeRecordViewerShortcut !== shortcut)) {
+    if (enabled && (!teardownRecordViewerShortcut || activeRecordViewerShortcut !== `${lang}:${shortcut}`)) {
       teardownRecordViewerShortcut?.();
-      teardownRecordViewerShortcut = installRecordViewerShortcut(shortcut);
-      activeRecordViewerShortcut = shortcut;
+      teardownRecordViewerShortcut = installRecordViewerShortcut(shortcut, lang);
+      activeRecordViewerShortcut = `${lang}:${shortcut}`;
     } else if (!enabled && teardownRecordViewerShortcut) {
       teardownRecordViewerShortcut();
       teardownRecordViewerShortcut = null;
@@ -7825,7 +8221,7 @@
       return;
     }
     const settings = bootstrapRes.settings;
-    syncRecordViewerShortcut(settings);
+    syncRecordViewerShortcut(settings, ["en", "es", "fr"].includes(bootstrapRes.lang) ? bootstrapRes.lang : "es");
     if (!settings.enabled) {
       setInjectStatus("disabled");
       teardownAll();
@@ -7843,11 +8239,13 @@
       return;
     }
     const lang = ["en", "es", "fr"].includes(bootstrapRes.lang) ? bootstrapRes.lang : "es";
+    const uiTheme = bootstrapRes.uiTheme === "light" ? "light" : "dark";
     const ctx = {
       orgId: orgRes?.ok && orgRes.orgId ? orgRes.orgId : "",
       orgMatchesSenderTab: orgRes?.matchesSenderTab === true,
       orgLabel: String(orgRes?.org?.label || orgRes?.org?.displayName || orgRes?.org?.instanceUrl || ""),
       lang,
+      uiTheme,
       prefs: settings.prefs || {},
       quickLinks: Array.isArray(settings.quickLinks?.[orgRes?.orgId]) ? settings.quickLinks[orgRes.orgId] : [],
       onError: (msg) => showInjectToast(msg, true),

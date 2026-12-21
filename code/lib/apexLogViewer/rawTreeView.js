@@ -124,6 +124,15 @@ export function renderTreeView(monaco, mount, parsed, lightTheme, t, toolbarEl, 
       <label class="apex-log-text-filter-label"><input type="checkbox" id="apexLogTreeErrors" /> ${escapeHtml(t('apexLogViewer.tree.errorsOnly'))}</label>`;
   }
 
+  // The section mount is rebuilt when the user switches sections; an editor bound to the old (detached) node would stay blank.
+  if (treeEditor) {
+    let attached = false;
+    try { attached = mount.contains(treeEditor.getContainerDomNode()); } catch { attached = false; }
+    if (!attached) {
+      try { treeEditor.dispose(); } catch { /* ignore */ }
+      treeEditor = null;
+    }
+  }
   if (!treeEditor) {
     treeEditor = createSingleEditor(monaco, mount);
     treeEditor.updateOptions({

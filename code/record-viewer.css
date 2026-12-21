@@ -189,3 +189,412 @@ html[data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-row.record
 html:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-row.record-viewer-row-error .tabulator-cell { background:rgba(127,29,29,.36)!important; }
 html[data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-row.record-viewer-row-error .tabulator-cell { background:#fee2e2!important; }
 @media (max-width:1150px){.record-viewer-header{flex-wrap:wrap}.record-viewer-summary,.record-viewer-summary.is-updating{order:3;flex-basis:100%;width:100%;max-width:none}.record-viewer-actions{margin-left:auto}}@media (max-width:900px){.record-viewer-page{min-width:0}.record-viewer-shell{padding:14px}.record-viewer-header{align-items:flex-start;flex-direction:column}.record-viewer-summary{grid-template-columns:1fr 1fr;width:100%;max-width:none}.record-viewer-summary.is-updating{grid-template-columns:minmax(140px,180px) 1fr 1fr}.record-viewer-actions{margin-left:0}.record-viewer-header h1{white-space:normal}.record-viewer-table.tabulator{height:calc(100vh - 360px)!important}.record-viewer-quick-action-operation{grid-template-columns:1fr}.record-viewer-quick-actions-menu{right:auto;left:0}}@media (max-width:640px){.record-viewer-summary,.record-viewer-summary.is-updating{grid-template-columns:1fr}.record-viewer-modal{padding:8px}.record-viewer-modal-dialog{width:calc(100vw - 16px);max-height:calc(100vh - 16px)}}
+
+/* =====================================================================================================================
+ * Rediseño: mismo sistema que el resto de visores y herramientas.
+ * Cabecera clara, la tabla dentro de una card con 8px de margen en los cuatro lados, estados (cargando, sin sesión, error)
+ * con la card estándar sobre puntitos, y menús y modales con el aspecto del resto. Todos los selectores llevan el prefijo del
+ * documento para ganar a las reglas anteriores (colores fijos) sin reescribirlas.
+ * ===================================================================================================================== */
+html[data-sfoc-document='record-viewer'] body.record-viewer-page { display: flex; flex-direction: column; height: 100vh; min-width: 0; margin: 0; overflow: hidden; background: var(--sfoc-color-canvas); color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-shell { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0; }
+
+/* --- Cabecera ------------------------------------------------------------------------------------------------- */
+html[data-sfoc-document='record-viewer'] .record-viewer-header {
+  flex: 0 0 auto;
+  gap: 12px 16px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--sfoc-color-border);
+  background: var(--sfoc-color-surface);
+}
+html[data-sfoc-document='record-viewer'] .record-viewer-logo { width: 36px; height: 36px; }
+html[data-sfoc-document='record-viewer'] .record-viewer-object-label { color: var(--sfoc-color-info); letter-spacing: .06em; }
+html[data-sfoc-document='record-viewer'] .record-viewer-header h1 { font-size: 1.05rem; font-weight: 700; color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-identity,
+html[data-sfoc-document='record-viewer'] .record-viewer-status { color: var(--sfoc-color-text-secondary); }
+
+/* Permisos: contadores en línea, sin cajas con fondo propio */
+html[data-sfoc-document='record-viewer'] .record-viewer-summary { gap: 8px; flex: 0 1 560px; }
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-card { padding: 7px 10px; border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-md, 8px); background: var(--sfoc-color-surface-subtle); }
+html[data-sfoc-document='record-viewer'] .record-viewer-summary h2 { color: var(--sfoc-color-text-secondary); font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; }
+
+/* Botones de la cabecera: todos del mismo tamaño y estilo; el icono ya lo traen (sin fondos de color) */
+html[data-sfoc-document='record-viewer'] body.record-viewer-page .record-viewer-actions button,
+html[data-sfoc-document='record-viewer'] body.record-viewer-page .record-viewer-actions button:not(:disabled) {
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background-color: var(--sfoc-color-surface-subtle);
+  color: var(--sfoc-color-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+html[data-sfoc-document='record-viewer'] body.record-viewer-page .record-viewer-actions button:hover:not(:disabled) { border-color: var(--sfoc-color-focus); background-color: var(--sfoc-color-hover); }
+html[data-sfoc-document='record-viewer'] body.record-viewer-page .record-viewer-actions button:disabled { opacity: .45; cursor: not-allowed; }
+html[data-sfoc-document='record-viewer'] body.record-viewer-page button:focus-visible,
+html[data-sfoc-document='record-viewer'] body.record-viewer-page input:focus-visible,
+html[data-sfoc-document='record-viewer'] body.record-viewer-page select:focus-visible,
+html[data-sfoc-document='record-viewer'] body.record-viewer-page textarea:focus-visible { outline: 2px solid var(--sfoc-color-focus); }
+/* Eliminar: el color vive en el texto y el icono, no en un fondo rojo oscuro */
+html[data-sfoc-document='record-viewer'] #recordViewerDelete,
+html[data-sfoc-document='record-viewer'] .record-viewer-danger {
+  border-color: var(--sfoc-color-border) !important;
+  background-color: var(--sfoc-color-surface-subtle) !important;
+  color: var(--sfoc-color-danger) !important;
+}
+html[data-sfoc-document='record-viewer'] #recordViewerDelete:hover:not(:disabled),
+html[data-sfoc-document='record-viewer'] .record-viewer-danger:hover:not(:disabled) { border-color: var(--sfoc-color-danger) !important; background-color: color-mix(in srgb, var(--sfoc-color-danger) 12%, var(--sfoc-color-surface)) !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-save { border-color: var(--sfoc-color-primary) !important; background: var(--sfoc-color-primary) !important; color: #fff !important; font-weight: 700; }
+html[data-sfoc-document='record-viewer'] .record-viewer-save:hover:not(:disabled) { background: var(--sfoc-color-primary-hover, var(--sfoc-color-primary)) !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-save:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Estado de la acción en curso (mensajes de estado): línea fina entre cabecera y cuerpo, solo si hay texto */
+html[data-sfoc-document='record-viewer'] .record-viewer-status { flex: 0 0 auto; margin: 0; padding: 0 12px; font-size: .8rem; }
+html[data-sfoc-document='record-viewer'] .record-viewer-status:not(:empty) { padding: 7px 12px; border-bottom: 1px solid var(--sfoc-color-border); }
+html[data-sfoc-document='record-viewer'] .record-viewer-status.is-error { color: var(--sfoc-color-danger); }
+
+/* --- Cuerpo: la card con la barra de herramientas y la tabla ----------------------------------------------------- */
+html[data-sfoc-document='record-viewer'] .record-viewer-card {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 8px;
+  overflow: hidden;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface);
+}
+html[data-sfoc-document='record-viewer'] .record-viewer-toolbar { flex: 0 0 auto; margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--sfoc-color-border); }
+html[data-sfoc-document='record-viewer'] .record-viewer-toolbar input[type='search'] { min-width: 260px; min-height: 32px; padding: 0 12px 0 34px; border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-md, 8px); background-color: var(--sfoc-color-surface-subtle); color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-toolbar input[type='search'] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b9bb0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 11px center; background-size: 15px 15px; }
+html[data-sfoc-document='record-viewer'] .record-viewer-filters { gap: 6px; }
+html[data-sfoc-document='record-viewer'] .record-viewer-filters button { min-height: 28px; padding: 0 12px; border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-pill, 999px); background: var(--sfoc-color-surface-subtle); color: var(--sfoc-color-text-secondary); font-size: 12px; font-weight: 600; }
+html[data-sfoc-document='record-viewer'] .record-viewer-filters button[aria-pressed='true'] { border-color: color-mix(in srgb, var(--sfoc-color-focus) 55%, var(--sfoc-color-border)); background: color-mix(in srgb, var(--sfoc-color-focus) 14%, var(--sfoc-color-surface)); color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-filters button:hover:not([aria-pressed='true']) { border-color: var(--sfoc-color-border-strong, var(--sfoc-color-border)); color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-table.tabulator { flex: 1 1 auto; min-height: 0; height: auto !important; border: 0 !important; border-radius: 0; }
+
+/* Cambios pendientes: barra pegada abajo, dentro del margen */
+html[data-sfoc-document='record-viewer'] .record-viewer-pending { margin: 0 8px 8px; padding: 10px 14px; border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-lg, 12px); background: var(--sfoc-color-surface-elevated); box-shadow: var(--sfoc-shadow-md, 0 8px 24px rgba(0, 0, 0, .25)); }
+html[data-sfoc-document='record-viewer'] .record-viewer-pending .hidden { display: none; }
+
+/* --- Cargando y sin registro: la card estándar, dentro del cuerpo, sobre puntitos ----------------------------------- */
+html[data-sfoc-document='record-viewer'] .record-viewer-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background-color: var(--sfoc-color-canvas);
+  background-image: radial-gradient(var(--sfoc-color-border) 1px, transparent 1px);
+  background-size: 18px 18px;
+  color: var(--sfoc-color-text-secondary);
+}
+html[data-sfoc-document='record-viewer'] .record-viewer-loading.hidden { display: none !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-loading-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: min(300px, 100%);
+  max-width: min(520px, 100%);
+  padding: 22px 28px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface-elevated);
+  box-shadow: var(--sfoc-shadow-md, 0 8px 24px rgba(0, 0, 0, .22));
+  text-align: center;
+}
+html[data-sfoc-document='record-viewer'] .record-viewer-loading-spinner { width: 24px; height: 24px; border: 2px solid var(--sfoc-color-border); border-top-color: var(--sfoc-color-info); }
+html[data-sfoc-document='record-viewer'] .record-viewer-loading-text { color: var(--sfoc-color-text); font-size: 13.5px; font-weight: 700; }
+html[data-sfoc-document='record-viewer'] .record-viewer-state { position: absolute; inset: 0; z-index: 2; }
+html[data-sfoc-document='record-viewer'] .record-viewer-state[hidden] { display: none; }
+html[data-sfoc-document='record-viewer'] .record-viewer-state > .sfoc-standalone-state { border: 0; border-radius: 0; }
+/* sin registro no hay nada que buscar, filtrar, editar ni abrir: solo queda recargar */
+html[data-sfoc-document='record-viewer'] body.record-viewer-no-record :is(.record-viewer-summary, .record-viewer-toolbar, .record-viewer-table, #recordViewerQuickActions, #recordViewerRecordOptions, #recordViewerSf, #recordViewerCopy, .record-viewer-pending) { display: none !important; }
+html[data-sfoc-document='record-viewer'] body.record-viewer-no-record .record-viewer-header h1 { visibility: visible; }
+html[data-sfoc-document='record-viewer'] body.record-viewer-no-record .record-viewer-record { visibility: hidden; }
+html[data-sfoc-document='record-viewer'] body.record-viewer-no-record .record-viewer-header { min-height: 52px; }
+
+/* Sin registro: la cabecera queda vacía salvo el botón; "Reintentar" ya está en la card, así que Recargar sobra */
+html[data-sfoc-document='record-viewer'] body.record-viewer-no-record :is(.record-viewer-header h1, #recordViewerReload, .record-viewer-actions) { display: none !important; }
+html[data-sfoc-document='record-viewer'] body.record-viewer-no-record .record-viewer-header { min-height: 0; padding: 0; border-bottom: 0; background: transparent; }
+
+/* --- Menús desplegables: Quick Actions y opciones del registro --------------------------------------------------- */
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-actions-menu,
+html[data-sfoc-document='record-viewer'] .record-viewer-record-options-menu {
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface-elevated);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .35);
+}
+html[data-sfoc-document='record-viewer'][data-ui-theme='light'] .record-viewer-quick-actions-menu,
+html[data-sfoc-document='record-viewer'][data-ui-theme='light'] .record-viewer-record-options-menu { box-shadow: 0 12px 28px rgba(15, 23, 42, .16); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-actions-menu > header { border-bottom: 1px solid var(--sfoc-color-border); background: transparent; padding: 10px 12px; }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-actions-menu > header strong { color: var(--sfoc-color-text); font-size: 13px; }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionAdd { width: 28px; height: 28px; border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-md, 8px); background: var(--sfoc-color-surface-subtle); color: var(--sfoc-color-info); }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionAdd:hover { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); }
+/* menú vacío: la card estándar en pequeño (icono en círculo + texto), no una línea gris */
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-actions-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 22px 16px;
+  color: var(--sfoc-color-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: center;
+  background-image: radial-gradient(var(--sfoc-color-border) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-actions-empty::before {
+  content: '';
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: 50%;
+  background: var(--sfoc-color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b9bb0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
+}
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-row { border-bottom: 1px solid var(--sfoc-color-border); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-run strong { color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-run small { color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-run:hover { background: var(--sfoc-color-hover) !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-edit { color: var(--sfoc-color-text-secondary) !important; border: 0 !important; background: transparent !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-edit:hover { color: var(--sfoc-color-info) !important; background: var(--sfoc-color-hover) !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-record-options-menu > button { border: 0; background: transparent; border-radius: var(--sfoc-radius-md, 8px); }
+html[data-sfoc-document='record-viewer'] .record-viewer-record-options-menu > button:hover:not(:disabled) { background-color: var(--sfoc-color-hover) !important; }
+
+/* --- Modal de Quick Action: la misma cáscara que el resto de modales ------------------------------------------------ */
+html[data-sfoc-document='record-viewer'] .record-viewer-modal { background: rgba(2, 6, 23, .6); backdrop-filter: blur(2px); }
+html[data-sfoc-document='record-viewer'] .record-viewer-modal-dialog {
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface);
+  color: var(--sfoc-color-text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+}
+html[data-sfoc-document='record-viewer'][data-ui-theme='light'] .record-viewer-modal-dialog { box-shadow: 0 24px 60px rgba(15, 23, 42, .22); }
+html[data-sfoc-document='record-viewer'] .record-viewer-modal-dialog > header,
+html[data-sfoc-document='record-viewer'] .record-viewer-modal-dialog > footer { background: var(--sfoc-color-surface); padding: 14px 18px; }
+html[data-sfoc-document='record-viewer'] .record-viewer-modal-dialog > header { border-bottom: 1px solid var(--sfoc-color-border); }
+html[data-sfoc-document='record-viewer'] .record-viewer-modal-dialog > footer { border-top: 1px solid var(--sfoc-color-border); }
+html[data-sfoc-document='record-viewer'] .record-viewer-modal-dialog h2 { margin: 2px 0 0; font-size: 1.05rem; font-weight: 700; color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionModalEyebrow { color: var(--sfoc-color-info); letter-spacing: .06em; }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionClose { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--sfoc-radius-md, 8px); background: transparent; color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionClose:hover { background: var(--sfoc-color-hover); color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-modal-body { padding: 18px; }
+html[data-sfoc-document='record-viewer'] .record-viewer-form-field > span,
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-environments legend { color: var(--sfoc-color-text-secondary); font-size: .75rem; font-weight: 700; }
+html[data-sfoc-document='record-viewer'] .record-viewer-form-field input,
+html[data-sfoc-document='record-viewer'] .record-viewer-form-field select,
+html[data-sfoc-document='record-viewer'] .record-viewer-form-field textarea {
+  min-height: 34px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
+  background-color: var(--sfoc-color-surface-subtle);
+  color: var(--sfoc-color-text);
+}
+html[data-sfoc-document='record-viewer'] .record-viewer-form-field input:focus,
+html[data-sfoc-document='record-viewer'] .record-viewer-form-field select:focus,
+html[data-sfoc-document='record-viewer'] .record-viewer-form-field textarea:focus { border-color: var(--sfoc-color-focus); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sfoc-color-focus) 22%, transparent); }
+html[data-sfoc-document='record-viewer'] .record-viewer-modal-error { color: var(--sfoc-color-danger); }
+html[data-sfoc-document='record-viewer'] .record-viewer-modal-error:empty { display: none; }
+
+/* Entornos y actualizaciones: cards con borde gris y fondo uniforme */
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-environment-selector,
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-operation { border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-lg, 12px); background: var(--sfoc-color-surface-subtle); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-environment-selector > summary { color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-environment-selector > summary::after { color: var(--sfoc-color-info); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-environment-panel,
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-environment-all { border-color: var(--sfoc-color-border); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-environment-all { color: var(--sfoc-color-info); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-environment { color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-environment-all input,
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-environment input { accent-color: var(--sfoc-color-focus); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-operation > header strong { color: var(--sfoc-color-text); font-size: .85rem; }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-target { border: 0; border-radius: var(--sfoc-radius-md, 8px); background: var(--sfoc-color-surface); color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-changes-heading p,
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-loading { color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-loading.is-error { color: var(--sfoc-color-danger); }
+/* resultados del buscador de campos / relaciones */
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-search-results { border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-lg, 12px); background: var(--sfoc-color-surface-elevated); box-shadow: 0 12px 28px rgba(0, 0, 0, .35); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-search-result { color: var(--sfoc-color-text) !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-search-result:hover,
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-search-result.is-active { background: var(--sfoc-color-hover) !important; color: var(--sfoc-color-info) !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-search-empty { color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-search-picker::after { color: var(--sfoc-color-info); }
+/* detalle de permisos (el panel flotante de las filas) */
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-details { border: 1px solid var(--sfoc-color-border); border-radius: var(--sfoc-radius-lg, 12px); background: var(--sfoc-color-surface-elevated); color: var(--sfoc-color-text); box-shadow: 0 12px 28px rgba(0, 0, 0, .35); }
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-details-header > strong { color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-details li { border: 1px solid var(--sfoc-color-border); background: var(--sfoc-color-surface-subtle); }
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-details li span { color: var(--sfoc-color-info); }
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-details p { color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-details-close { color: var(--sfoc-color-text-secondary) !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-details-close:hover { background: var(--sfoc-color-hover) !important; color: var(--sfoc-color-text) !important; }
+
+/* =====================================================================================================================
+ * Colores e iconos: fondo y texto salen del tema (antes eran #1e293b y texto heredado: ilegible en claro) y todos los iconos
+ * de las acciones se dibujan con una máscara que hereda el color del texto. Solo conservan color propio los que significan algo
+ * (eliminar en rojo, guardar en azul) y los indicadores de permisos (verde crear, ámbar editar, rojo borrar...).
+ * ===================================================================================================================== */
+html[data-sfoc-document='record-viewer'] {
+  --rv-ico-sf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3h7v7'/%3E%3Cpath d='m21 3-9 9'/%3E%3Cpath d='M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5'/%3E%3C/svg%3E");
+  --rv-ico-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='11' height='11' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E");
+  --rv-ico-reload: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-2.64-6.36'/%3E%3Cpath d='M21 3v6h-6'/%3E%3C/svg%3E");
+  --rv-ico-options: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1'/%3E%3C/svg%3E");
+  --rv-ico-bolt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E");
+  --rv-ico-trash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M8 6V4h8v2'/%3E%3Cpath d='M19 6l-1 14H6L5 6'/%3E%3Cpath d='M10 11v5M14 11v5'/%3E%3C/svg%3E");
+  --rv-ico-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'/%3E%3C/svg%3E");
+  --rv-ico-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+  --rv-ico-undo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7v6h6'/%3E%3Cpath d='M21 17a9 9 0 0 0-15-6.7L3 13'/%3E%3C/svg%3E");
+  --rv-ico-discard: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+  --rv-ico-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+/* Botones: fondo y texto del tema en claro y oscuro (anula el #1e293b fijo) */
+html[data-sfoc-document='record-viewer'] body.record-viewer-page button:not(.record-viewer-save):not(.record-viewer-danger):not(.record-viewer-relation):not(.record-viewer-quick-action-run):not(.record-viewer-quick-action-search-result) {
+  border-color: var(--sfoc-color-border);
+  background-color: var(--sfoc-color-surface-subtle);
+  color: var(--sfoc-color-text);
+}
+html[data-sfoc-document='record-viewer'] body.record-viewer-page button:not(:disabled):not(.record-viewer-save):not(.record-viewer-relation):hover { border-color: var(--sfoc-color-focus); }
+html[data-sfoc-document='record-viewer'] body.record-viewer-page button:disabled { color: var(--sfoc-color-text-secondary); }
+
+/* Los iconos de acción: una máscara que toma el color del texto en vez de un SVG con su color fijo */
+html[data-sfoc-document='record-viewer'] #recordViewerSf,
+html[data-sfoc-document='record-viewer'] #recordViewerCopy,
+html[data-sfoc-document='record-viewer'] #recordViewerReload,
+html[data-sfoc-document='record-viewer'] #recordViewerRecordOptionsButton,
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionsButton,
+html[data-sfoc-document='record-viewer'] #recordViewerClone,
+html[data-sfoc-document='record-viewer'] #recordViewerDelete,
+html[data-sfoc-document='record-viewer'] #recordViewerDiscard,
+html[data-sfoc-document='record-viewer'] #recordViewerSave,
+html[data-sfoc-document='record-viewer'] .record-viewer-record-options-menu > button,
+html[data-sfoc-document='record-viewer'] .record-viewer-table .tabulator-cell .record-viewer-copy-action,
+html[data-sfoc-document='record-viewer'] .record-viewer-relation-action {
+  position: relative;
+  background-image: none !important;
+}
+html[data-sfoc-document='record-viewer'] #recordViewerSf, html[data-sfoc-document='record-viewer'] #recordViewerCopy, html[data-sfoc-document='record-viewer'] #recordViewerReload, html[data-sfoc-document='record-viewer'] #recordViewerRecordOptionsButton, html[data-sfoc-document='record-viewer'] #recordViewerQuickActionsButton,
+html[data-sfoc-document='record-viewer'] #recordViewerClone, html[data-sfoc-document='record-viewer'] #recordViewerDelete, html[data-sfoc-document='record-viewer'] #recordViewerDiscard, html[data-sfoc-document='record-viewer'] #recordViewerSave,
+html[data-sfoc-document='record-viewer'] .record-viewer-table .tabulator-cell .record-viewer-copy-action, html[data-sfoc-document='record-viewer'] .record-viewer-relation-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 11px !important;
+}
+html[data-sfoc-document='record-viewer'] #recordViewerSf::before, html[data-sfoc-document='record-viewer'] #recordViewerCopy::before, html[data-sfoc-document='record-viewer'] #recordViewerReload::before, html[data-sfoc-document='record-viewer'] #recordViewerRecordOptionsButton::before, html[data-sfoc-document='record-viewer'] #recordViewerQuickActionsButton::before,
+html[data-sfoc-document='record-viewer'] #recordViewerClone::before, html[data-sfoc-document='record-viewer'] #recordViewerDelete::before, html[data-sfoc-document='record-viewer'] #recordViewerDiscard::before, html[data-sfoc-document='record-viewer'] #recordViewerSave::before,
+html[data-sfoc-document='record-viewer'] .record-viewer-table .tabulator-cell .record-viewer-copy-action::before, html[data-sfoc-document='record-viewer'] .record-viewer-relation-action::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  background: currentColor !important;
+  -webkit-mask: var(--rv-ico) center / contain no-repeat;
+  mask: var(--rv-ico) center / contain no-repeat;
+}
+html[data-sfoc-document='record-viewer'] #recordViewerSf { --rv-ico: var(--rv-ico-sf); }
+html[data-sfoc-document='record-viewer'] #recordViewerCopy, html[data-sfoc-document='record-viewer'] .record-viewer-table .tabulator-cell .record-viewer-copy-action, html[data-sfoc-document='record-viewer'] #recordViewerClone, html[data-sfoc-document='record-viewer'] .record-viewer-relation-action--copy { --rv-ico: var(--rv-ico-copy); }
+html[data-sfoc-document='record-viewer'] #recordViewerReload { --rv-ico: var(--rv-ico-reload); }
+html[data-sfoc-document='record-viewer'] #recordViewerRecordOptionsButton { --rv-ico: var(--rv-ico-options); }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionsButton { --rv-ico: var(--rv-ico-bolt); color: var(--sfoc-color-info); }
+html[data-sfoc-document='record-viewer'] #recordViewerDelete { --rv-ico: var(--rv-ico-trash); }
+html[data-sfoc-document='record-viewer'] #recordViewerDiscard { --rv-ico: var(--rv-ico-discard); }
+html[data-sfoc-document='record-viewer'] #recordViewerSave { --rv-ico: var(--rv-ico-check); }
+html[data-sfoc-document='record-viewer'] .record-viewer-relation-action--sf { --rv-ico: var(--rv-ico-sf); }
+html[data-sfoc-document='record-viewer'] .record-viewer-table .tabulator-cell .record-viewer-copy-action::before { width: 13px; height: 13px; flex-basis: 13px; }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionsButton { padding-left: 11px !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-record-options-menu > button { padding-left: 11px !important; }
+
+/* Cambios editados: marcador y deshacer con los colores del sistema, no cian fijo */
+html[data-sfoc-document='record-viewer'] .record-viewer-edited-marker { border: 1px solid var(--sfoc-color-info); border-radius: var(--sfoc-radius-pill, 999px); background: color-mix(in srgb, var(--sfoc-color-info) 14%, transparent); color: var(--sfoc-color-info); }
+html[data-sfoc-document='record-viewer'] .record-viewer-undo-action { display: inline-grid; place-items: center; min-width: 26px; min-height: 24px; padding: 0 !important; border: 1px solid var(--sfoc-color-border) !important; background: var(--sfoc-color-surface-subtle) !important; color: var(--sfoc-color-text-secondary) !important; font-size: 0 !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-undo-action::before { content: ''; width: 13px; height: 13px; background: currentColor; -webkit-mask: var(--rv-ico-undo) center / contain no-repeat; mask: var(--rv-ico-undo) center / contain no-repeat; }
+html[data-sfoc-document='record-viewer'] .record-viewer-undo-action:hover { border-color: var(--sfoc-color-focus) !important; color: var(--sfoc-color-info) !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-table .tabulator-row.record-viewer-row-changed .tabulator-cell[tabulator-field="pendingValue"] { box-shadow: inset 3px 0 0 var(--sfoc-color-info); }
+html[data-sfoc-document='record-viewer'] .record-viewer-relation { color: var(--sfoc-color-info) !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-relation-actions { border: 1px solid var(--sfoc-color-border); background: var(--sfoc-color-surface-elevated); box-shadow: 0 12px 28px rgba(0, 0, 0, .3); }
+html[data-sfoc-document='record-viewer'] .record-viewer-related-change { border: 1px solid var(--sfoc-color-info); background: color-mix(in srgb, var(--sfoc-color-info) 12%, transparent); color: var(--sfoc-color-text); }
+html[data-sfoc-document='record-viewer'] .record-viewer-related-change button { background: var(--sfoc-color-surface-subtle) !important; color: var(--sfoc-color-text-secondary) !important; }
+
+/* Quick Actions: iconos reales en vez de caracteres de texto (✎ × +) */
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionAdd,
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-edit,
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionClose,
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-operation > header button { font-size: 0 !important; }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionAdd::before,
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-edit::before,
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionClose::before,
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-operation > header button::before { content: ''; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--rv-ico) center / contain no-repeat; mask: var(--rv-ico) center / contain no-repeat; }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionAdd { --rv-ico: var(--rv-ico-plus); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-edit { --rv-ico: var(--rv-ico-edit); }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionClose, html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-operation > header button { --rv-ico: var(--rv-ico-discard); }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-edit { display: inline-grid; place-items: center; }
+html[data-sfoc-document='record-viewer'] .record-viewer-quick-action-operation > header button { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0 !important; }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionAddChange { display: inline-flex; align-items: center; gap: 6px; }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionSave::before, html[data-sfoc-document='record-viewer'] #recordViewerQuickActionDelete::before { content: ''; width: 14px; height: 14px; margin-right: 6px; background: currentColor; -webkit-mask: var(--rv-ico) center / contain no-repeat; mask: var(--rv-ico) center / contain no-repeat; }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionSave, html[data-sfoc-document='record-viewer'] #recordViewerQuickActionDelete { display: inline-flex; align-items: center; }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionSave { --rv-ico: var(--rv-ico-check); }
+html[data-sfoc-document='record-viewer'] #recordViewerQuickActionDelete { --rv-ico: var(--rv-ico-trash); }
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-details-close { font-size: 0 !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-details-close::before { content: ''; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--rv-ico-discard) center / contain no-repeat; mask: var(--rv-ico-discard) center / contain no-repeat; }
+
+/* Indicadores de permisos: la caja usa los tokens del tema (en claro esta página no carga la hoja de tema de la aplicación y se
+ * quedaba oscura). El color de cada icono sí significa algo (ver verde/azul, crear, editar ámbar, borrar rojo) y se conserva. */
+html[data-sfoc-document='record-viewer'] .perm-flag { border: 1px solid var(--sfoc-color-border); background-color: var(--sfoc-color-surface-subtle); }
+html[data-sfoc-document='record-viewer'][data-ui-theme='light'] .perm-flag { background-color: var(--sfoc-color-surface); }
+html[data-sfoc-document='record-viewer'] .record-viewer-permission-icon.is-interactive:hover { border-color: var(--sfoc-color-focus); background-color: var(--sfoc-color-hover); }
+
+/* =====================================================================================================================
+ * La tabla toma el color de su card (antes pintaba el suyo, #0b1220/#0f1a2b: casi el del fondo, y la card parecía vacía de color).
+ * Cabecera y filas alternas usan los tokens del sistema, como las tablas del resto de visores. Se escribe con la misma
+ * especificidad que las reglas antiguas (html:not([data-ui-theme='light']) ... !important) para sustituirlas en ambos temas.
+ * ===================================================================================================================== */
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator,
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-tableholder,
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-table,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-tableholder,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-table { background: transparent !important; color: var(--sfoc-color-text) !important; border-color: var(--sfoc-color-border) !important; }
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-header,
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-header .tabulator-col,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-header,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-header .tabulator-col { background: var(--sfoc-color-surface-subtle) !important; color: var(--sfoc-color-text) !important; border-color: var(--sfoc-color-border) !important; }
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-row,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-row { background: transparent !important; color: var(--sfoc-color-text) !important; border-bottom-color: var(--sfoc-color-border) !important; }
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-row.tabulator-row-even,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-row.tabulator-row-even { background: color-mix(in srgb, var(--sfoc-color-surface-subtle) 55%, transparent) !important; }
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-row .tabulator-cell,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-row .tabulator-cell { background: transparent !important; color: var(--sfoc-color-text) !important; border-right-color: var(--sfoc-color-border) !important; }
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-row:hover,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-row:hover { background: var(--sfoc-color-hover) !important; }
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-row.record-viewer-row-changed .tabulator-cell,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-row.record-viewer-row-changed .tabulator-cell { background: color-mix(in srgb, var(--sfoc-color-info) 14%, transparent) !important; }
+html[data-sfoc-document='record-viewer']:not([data-ui-theme="light"]) .record-viewer-table.tabulator .tabulator-row.record-viewer-row-error .tabulator-cell,
+html[data-sfoc-document='record-viewer'][data-ui-theme="light"] .record-viewer-table.tabulator .tabulator-row.record-viewer-row-error .tabulator-cell { background: color-mix(in srgb, var(--sfoc-color-danger) 14%, transparent) !important; }
+html[data-sfoc-document='record-viewer'] .record-viewer-table.tabulator .tabulator-col-title, html[data-sfoc-document='record-viewer'] .record-viewer-table.tabulator .tabulator-col .tabulator-arrow { color: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document='record-viewer'] .record-viewer-table.tabulator .tabulator-col-title { font-weight: 700; }
+
+/* La tabla respira dentro de su card: margen alrededor (con su propio borde fino) y relleno en cabeceras y celdas */
+html[data-sfoc-document='record-viewer'] .record-viewer-table.tabulator {
+  margin: 12px !important;
+  border: 1px solid var(--sfoc-color-border) !important;
+  border-radius: var(--sfoc-radius-md, 8px) !important;
+  overflow: hidden;
+}
+html[data-sfoc-document='record-viewer'] .record-viewer-table.tabulator .tabulator-header .tabulator-col .tabulator-col-content { padding: 9px 14px; }
+html[data-sfoc-document='record-viewer'] .record-viewer-table.tabulator .tabulator-row .tabulator-cell { padding: 8px 14px; }
+html[data-sfoc-document='record-viewer'] .record-viewer-table.tabulator .tabulator-row .tabulator-cell[tabulator-field="permission"],
+html[data-sfoc-document='record-viewer'] .record-viewer-table.tabulator .tabulator-row .tabulator-cell:last-child { padding-left: 12px; padding-right: 12px; }
+html[data-sfoc-document='record-viewer'] .record-viewer-table.tabulator .tabulator-row { min-height: 40px; }

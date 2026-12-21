@@ -1,6 +1,6 @@
 import { escapeHtml } from '../../../shared/htmlEscape.js';
 import { formatMs, formatMsPrecise } from '../../../shared/apexLogParser.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 import { highlightPanelRow } from './analysisTableUtils.js';
 import {
   buildTimelineExportRows,
@@ -356,7 +356,7 @@ export function renderTimelineView(mount, parsed, onJump, t, toolbarEl) {
 
   if (!forest.length) {
     timelineController = null;
-    mount.innerHTML = `<p class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.timeline'))}</p>`;
+    mount.innerHTML = `<p class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.timeline'))}</p>`;
     return;
   }
 
@@ -412,6 +412,9 @@ export function renderTimelineView(mount, parsed, onJump, t, toolbarEl) {
       <div class="apex-log-gantt-legend">${legend}</div>
       <div class="apex-log-gantt-tooltip" id="apexLogGanttTooltip" hidden></div>
     </div>`;
+  // The search lives INSIDE the section card, under its heading (never as a loose card above it).
+  const heading = mount.querySelector('.apex-log-panel-heading');
+  if (toolbarEl && heading) heading.after(toolbarEl);
   const canvas = mount.querySelector('.apex-log-gantt-overview');
   const overviewWrap = mount.querySelector('#apexLogGanttOverviewWrap');
   const brushWindow = mount.querySelector('#apexLogGanttBrushWindow');

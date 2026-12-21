@@ -159,6 +159,7 @@ export const setupPaletteUsersBridge = Object.freeze({
   extendTrace: (orgId, userId, traceFlagId, minutes = 30) => sfInjectSend({ type: 'sfInject:extendUserTraceFlag', orgId, userId, traceFlagId, minutes }),
   deleteTrace: (orgId, userId, traceFlagId) => sfInjectSend({ type: 'sfInject:deleteUserTraceFlag', orgId, userId, traceFlagId }),
   setPassword: (orgId, userId, password) => sfInjectSend({ type: 'sfInject:setUserPassword', orgId, userId, password }),
+  preferenceOptions: (orgId) => sfInjectSend({ type: 'sfInject:getUserPreferenceOptions', orgId }),
   updateUser: (orgId, userId, fields) => sfInjectSend({ type: 'sfInject:updateSetupUser', orgId, userId, fields }),
   openPermissionAnalysis: (orgId, userId) => sfInjectSend({ type: 'sfInject:openUserPermissionAnalysis', orgId, userId }),
   loginAs: (orgId, userId, target) => sfInjectSend({ type: 'sfInject:openUserLoginAs', orgId, userId, target })

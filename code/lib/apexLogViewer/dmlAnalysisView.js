@@ -12,7 +12,7 @@ import {
   renderSummaryChips,
   wireSearchFilter
 } from './analysisTableUtils.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 
 /**
  * @param {object[]} rows
@@ -121,7 +121,7 @@ export function renderDmlView(mount, parsed, onJump, t) {
     if (!tbody) return;
     updateSummary(list);
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="5" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.dml'))}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.dml'))}</td></tr>`;
       tableWrap?.querySelector('.apex-log-show-more-wrap')?.remove();
       return;
     }

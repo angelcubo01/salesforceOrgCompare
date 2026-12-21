@@ -76,6 +76,18 @@ describe('ApexSourceWorkspace', () => {
     expect(workspace.history.back()).toMatchObject({ tabId: a.tabId, lineNumber: 2 }); expect(workspace.history.forward()).toMatchObject({ tabId: b.tabId, lineNumber: 5 });
   });
 
+  it('si una carga se resuelve a una clase que ya está abierta, cierra la pestaña duplicada y activa la existente', () => {
+    const { workspace } = createHarness();
+    const a = workspace.registerInitial({ orgId: 'o1', classId: '01pA', className: 'A', content: 'A' });
+    const { tab: b } = workspace.open({ orgId: 'o1', className: 'Alias' }, { loading: true });
+    const run = workspace.beginLoad(b.tabId);
+    const done = workspace.completeLoad(b.tabId, run.generation, { ok: true, classId: '01pA', className: 'A', body: 'A' });
+    expect(done).toBe(false);
+    expect(workspace.getTab(b.tabId)).toBeNull();
+    expect(workspace.order).toEqual([a.tabId]);
+    expect(workspace.activeId).toBe(a.tabId);
+  });
+
   it('guarda y restaura el view state de cada pestaña', () => {
     const { workspace, editor } = createHarness(); const a = workspace.registerInitial({ orgId: 'o1', className: 'A', content: 'A' }); const b = workspace.open({ orgId: 'o1', className: 'B', content: 'B' }).tab;
     workspace.activate(a.tabId); workspace.activate(b.tabId);

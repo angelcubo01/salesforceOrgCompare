@@ -1,4 +1,5 @@
 import '../shared/installEarlyExceptionCapture.js';
+import { setupSfocSelects } from './ui/sfocSelect.js';
 import { loadMonaco, createSingleEditor } from './editor/monaco.js';
 import { loadLang, t } from '../shared/i18n.js';
 import { loadExtensionSettings, applyUiThemeToDocument, getApexLogCustomObjects } from '../shared/extensionSettings.js';
@@ -7,6 +8,7 @@ import { apexViewerIdbTake } from './lib/apexViewerIdb.js';
 import { parseApexDebugLog, formatLogSize, formatMs, sliceParsedForExecution } from '../shared/apexLogParser.js';
 import { parseApexLogExecutionContext } from '../shared/salesforceApi.js';
 import { mountApexLogTabs, setActiveApexLogTab, updateApexLogTabBadges, setComparisonTabVisible, APEX_LOG_TABS } from './lib/apexLogViewer/tabs.js';
+import { openTabHelpForTab } from './lib/apexLogViewer/tabHelpModal.js';
 import { openComparisonSelector } from './lib/apexLogViewer/comparisonSelector.js';
 import { renderComparisonView } from './lib/apexLogViewer/comparisonView.js';
 import { compareApexLogs, buildComparisonLogiContext, getComparisonEntry } from '../shared/apexLogComparison.js';
@@ -189,6 +191,7 @@ async function main() {
   await loadLang();
   await loadExtensionSettings();
   applyUiThemeToDocument(document);
+  setupSfocSelects();
 
   const backBtn = document.getElementById('apexLogViewerBack');
   const downloadBtn = document.getElementById('apexLogViewerDownload');
@@ -228,6 +231,8 @@ async function main() {
   const { sid, k, idb, orgId: urlOrgId, logId: urlLogId, line: lineFromUrl } = getQueryKeys();
   let payload = null;
   let payloadError = '';
+  /** @type {'NO_SESSION' | 'ORG_NOT_SAVED' | 'ERROR' | ''} */
+  let payloadFailure = '';
 
   if (sid) {
     const res = await bg({ type: 'apexViewer:take', id: sid });
@@ -287,20 +292,35 @@ async function main() {
           ...(lineFromUrl ? { initialLine: lineFromUrl } : {})
         };
       } else {
+        payloadFailure = remote?.reason === 'NO_SID' ? 'NO_SESSION' : /org not saved/i.test(String(remote?.error || '')) ? 'ORG_NOT_SAVED' : 'ERROR';
         payloadError = t('apexLogViewer.remoteLoadFailed');
       }
     } catch {
+      payloadFailure = 'ERROR';
       payloadError = t('apexLogViewer.remoteLoadFailed');
     }
   }
 
   if (!payload) {
     setLoading(false);
-    if (titleEl) titleEl.textContent = payloadError || t('apexLogViewer.missingPayload');
+    document.documentElement.classList.add('apex-log-no-content');
+    const unauthorized = payloadFailure === 'NO_SESSION';
+    const stateTitle = unauthorized ? t('state.unauthorizedTitle') : payloadError || t('apexLogViewer.missingPayload');
+    if (titleEl) titleEl.textContent = '';
     renderStandaloneViewerState(document.getElementById('apexLogSummaryMount'), {
-      kind: 'error',
-      title: payloadError || t('apexLogViewer.missingPayload'),
-      description: t('state.error.description')
+      kind: unauthorized ? 'unauthorized' : payloadFailure === 'ORG_NOT_SAVED' ? 'warning' : 'error',
+      title: stateTitle,
+      description: unauthorized
+        ? t('apexCoverageViewer.errorNoSession')
+        : payloadFailure === 'ORG_NOT_SAVED'
+          ? t('apexCoverageViewer.errorOrgNotSaved')
+          : t('state.error.description'),
+      action: payloadFailure ? { label: t('apexCoverageViewer.retry'), onClick: () => window.location.reload() } : undefined
+    });
+    backBtn?.addEventListener('click', () => {
+      if (window.opener && !window.opener.closed) { window.close(); return; }
+      if (window.history.length > 1) { window.history.back(); return; }
+      window.close();
     });
     return;
   }
@@ -986,7 +1006,10 @@ async function main() {
     if (getActiveTabId() === 'network') renderTab('network', true);
   });
 
-  mountApexLogTabs(tabsNav, tabLabel, onTabSelect, t);
+  mountApexLogTabs(tabsNav, tabLabel, onTabSelect, t, {
+    isSubTabAvailable: (tabId, subId) => subId !== 'customLogs' || Boolean(getCustomLogsOption()),
+    onHelp: (tabId) => openTabHelpForTab(t, tabId)
+  });
   setComparisonTabVisible(false);
   setActiveApexLogTab(activeTabId);
 

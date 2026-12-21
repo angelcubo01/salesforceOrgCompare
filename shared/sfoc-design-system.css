@@ -46,7 +46,7 @@
   --sfoc-control-height-sm: 32px;
   --sfoc-control-height: 38px;
   --sfoc-control-height-touch: 42px;
-  --sfoc-popup-width: 640px;
+  --sfoc-popup-width: 560px;
   --sfoc-radius-sm: 4px;
   --sfoc-radius-md: 8px;
   --sfoc-radius-lg: 12px;
@@ -1009,50 +1009,90 @@ html[data-sfoc-document] .apex-log-help-close:hover {
   color: var(--sfoc-color-text);
 }
 
-/* Estado común para payload ausente o error de carga. */
+/* Estado común de los visores (payload ausente, error de carga, sin autorizar, vacío): la card estándar de la app sobre una
+ * superficie de puntitos. Sin hover, borde SIEMPRE gris; el color vive solo en el icono. */
 html[data-sfoc-document] .sfoc-standalone-state {
+  box-sizing: border-box;
   display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  min-height: 100%;
-  padding: 32px;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  padding: 24px 16px;
+  background-color: var(--sfoc-color-canvas);
+  background-image: radial-gradient(var(--sfoc-color-border) 1px, transparent 1px);
+  background-size: 18px 18px;
   color: var(--sfoc-color-text-secondary);
   text-align: center;
 }
 
+html[data-sfoc-document] .sfoc-standalone-state-card {
+  --state-tone: var(--sfoc-color-text-secondary);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  height: fit-content;
+  min-width: min(300px, 100%);
+  max-width: min(520px, 100%);
+  padding: 20px 26px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-lg, 12px);
+  background: var(--sfoc-color-surface-elevated);
+  box-shadow: var(--sfoc-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.22));
+  overflow-wrap: anywhere;
+  transition: none;
+}
+html[data-sfoc-document='apex-log-viewer'][data-ui-theme='light'] .sfoc-standalone-state-card,
+html[data-sfoc-document][data-ui-theme='light'] .sfoc-standalone-state-card { box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08); }
+html[data-sfoc-document] .sfoc-standalone-state-card--neutral { --state-tone: var(--sfoc-color-text-secondary); }
+html[data-sfoc-document] .sfoc-standalone-state-card--info { --state-tone: var(--sfoc-color-info); }
+html[data-sfoc-document] .sfoc-standalone-state-card--success { --state-tone: var(--sfoc-color-success); }
+html[data-sfoc-document] .sfoc-standalone-state-card--danger { --state-tone: var(--sfoc-color-danger); }
+html[data-sfoc-document] .sfoc-standalone-state-card--warning { --state-tone: var(--sfoc-color-warning); }
+
 html[data-sfoc-document] .sfoc-standalone-state-icon {
   display: grid;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 1px solid var(--sfoc-color-border);
   border-radius: 50%;
+  background: var(--sfoc-color-surface);
+  color: var(--state-tone);
+}
+html[data-sfoc-document] .sfoc-standalone-state-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--sfoc-color-border);
+  border-top-color: var(--state-tone);
+  border-radius: 50%;
+  animation: sfoc-standalone-spin 0.8s linear infinite;
+}
+@keyframes sfoc-standalone-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { html[data-sfoc-document] .sfoc-standalone-state-spinner { animation-duration: 2.4s; } }
+
+html[data-sfoc-document] .sfoc-standalone-state-title { color: var(--sfoc-color-text); font-size: 13.5px; font-weight: 700; }
+html[data-sfoc-document] .sfoc-standalone-state-text { max-width: 440px; color: var(--sfoc-color-text-secondary); font-size: 12.5px; line-height: 1.55; }
+html[data-sfoc-document] .sfoc-standalone-state-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border: 1px solid var(--sfoc-color-border);
+  border-radius: var(--sfoc-radius-md, 8px);
   background: var(--sfoc-color-surface-subtle);
-  color: var(--sfoc-color-info);
-  font-size: 20px;
-  font-weight: 700;
-}
-
-html[data-sfoc-document] .sfoc-standalone-state--error .sfoc-standalone-state-icon {
-  color: var(--sfoc-color-danger);
-}
-
-html[data-sfoc-document] .sfoc-standalone-state h2,
-html[data-sfoc-document] .sfoc-standalone-state p {
-  margin: 0;
-}
-
-html[data-sfoc-document] .sfoc-standalone-state h2 {
   color: var(--sfoc-color-text);
-  font-size: 16px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
 }
-
-html[data-sfoc-document] .sfoc-standalone-state p {
-  max-width: 440px;
-  font-size: 13px;
-  line-height: 1.5;
-}
+html[data-sfoc-document] .sfoc-standalone-state-action:hover { border-color: var(--sfoc-color-focus); background: var(--sfoc-color-hover); }
+html[data-sfoc-document] .sfoc-standalone-state-action:focus-visible { outline: 2px solid var(--sfoc-color-focus); outline-offset: 2px; }
 
 /* El editor es la superficie dominante. */
 html[data-sfoc-document='apex-source-viewer'] .apex-src-viewer-editor,

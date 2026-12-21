@@ -2,6 +2,7 @@ import { externalGroup } from '../../../shared/i18n/external.js';
 import { isQuickLinksSalesforcePage } from '../matchers/quickLinksPages.js';
 import { mountDebouncedDomObserver } from './observer.js';
 import { sfInjectSend } from '../bridge.js';
+import { sfInjectCommonError, sfInjectT } from '../../lib/strings.js';
 import {
   buildCustomQuickLinkUrl,
   buildSfocQuickLinkUrl
@@ -79,8 +80,8 @@ function openSfocQuickLink(link, ctx, openInNewTab) {
     toolId: link.toolId,
     openInNewTab
   }).then((result) => {
-    if (!result?.ok) ctx.onError?.('No se pudo abrir la herramienta en SFOC.');
-  }).catch(() => ctx.onError?.('No se pudo abrir la herramienta en SFOC.'));
+    if (!result?.ok) ctx.onError?.(sfInjectCommonError(result, ctx.lang) || sfInjectT(ctx.lang, 'sfInject.common.openToolError'));
+  }).catch(() => ctx.onError?.(sfInjectT(ctx.lang, 'sfInject.common.openToolError')));
 }
 
 function appendQuickLinksSectionTitle(doc, menu, title) {
@@ -204,9 +205,9 @@ function createQuickLinksMenu(doc, links, ctx) {
     event.stopPropagation();
     void sfInjectSend({ type: 'sfInject:openQuickLinksSettings', orgId: ctx.orgId })
       .then((result) => {
-        if (!result?.ok) ctx.onError?.('No se pudo abrir la configuración de Quick Links.');
+        if (!result?.ok) ctx.onError?.(sfInjectCommonError(result, ctx.lang) || sfInjectT(ctx.lang, 'sfInject.common.quickLinksSettingsError'));
       })
-      .catch(() => ctx.onError?.('No se pudo abrir la configuración de Quick Links.'));
+      .catch(() => ctx.onError?.(sfInjectT(ctx.lang, 'sfInject.common.quickLinksSettingsError')));
   });
   headingActions.appendChild(configure);
   heading.append(headingTitle, headingActions);

@@ -331,12 +331,18 @@ function setExecStatus(text, tone = '') {
   if (tone === 'success') el.classList.add('is-success');
 }
 
+/**
+ * Cierra el resultado de la última ejecución. Los botones «Ver log» y «Descargar log» pertenecen a ese
+ * resultado: se ocultan y el log en memoria se descarta, para que nada pueda abrir un log ya cerrado.
+ */
 function clearAnonymousApexOutput() {
   setExecStatus('');
   const resultWrap = document.getElementById('anonymousApexResultWrap');
   const combined = document.getElementById('anonymousApexResultCombined');
   if (resultWrap) resultWrap.classList.add('hidden');
   if (combined) combined.textContent = '';
+  lastAnonLogs = [];
+  syncLogButtons({ visible: false, enabled: false });
 }
 
 function readSavedScripts() {

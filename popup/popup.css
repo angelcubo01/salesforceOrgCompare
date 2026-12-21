@@ -1,7 +1,7 @@
 html,
 body {
   box-sizing: border-box;
-  width: var(--sfoc-popup-width, 640px);
+  width: var(--sfoc-popup-width, 560px);
 }
 
 body {
@@ -798,7 +798,7 @@ html[data-sfoc-document='popup'] .topbar-right { gap: 8px; }
 html[data-sfoc-document='popup'] .setup-btn .popup-help-icon { display: grid; place-items: center; font-size: 0; line-height: 0; }
 html[data-sfoc-document='popup'] .setup-btn .sfoc-icon { display: block; }
 html[data-sfoc-document='popup'] .setup-btn:hover { color: var(--sfoc-text); }
-html[data-sfoc-document='popup'] .title-main { letter-spacing: -0.005em; }
+html[data-sfoc-document='popup'] .title-main { letter-spacing: -0.005em; font-size: 15px; }
 html[data-sfoc-document='popup'] .title-subtitle { margin-top: 3px; font-size: 11px; }
 
 /* Títulos de sección con icono en pastilla (como las tarjetas de Ajustes). */
@@ -806,8 +806,8 @@ html[data-sfoc-document='popup'] h3.popup-section-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 14px 0 8px;
-  font-size: 13px;
+  margin: 12px 0 6px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0;
 }
@@ -824,11 +824,11 @@ html[data-sfoc-document='popup'] .popup-section-icon .sfoc-icon { width: 14px; h
 html[data-sfoc-document='popup'] .section-hint { margin: 0 0 10px; font-size: 11px; line-height: 1.4; }
 
 /* Filas de entorno: asa más discreta, nombre legible y el estado de sesión como punto. */
-html[data-sfoc-document='popup'] .row-saved { padding: 9px 6px; transition: background var(--sfoc-transition); }
+html[data-sfoc-document='popup'] .row-saved { padding: 6px 6px; transition: background var(--sfoc-transition); }
 html[data-sfoc-document='popup'] .drag-handle { opacity: 0.55; transition: opacity var(--sfoc-transition); }
 html[data-sfoc-document='popup'] .row-saved:hover .drag-handle { opacity: 1; }
-html[data-sfoc-document='popup'] .row .org-name { letter-spacing: 0.01em; font-size: 13px; font-weight: 650; }
-html[data-sfoc-document='popup'] .org-meta { margin-top: 0; font-size: 11px; }
+html[data-sfoc-document='popup'] .row .org-name { letter-spacing: 0.01em; font-size: 12px; font-weight: 650; }
+html[data-sfoc-document='popup'] .org-meta { margin-top: 0; font-size: 10.5px; }
 
 /* Etiqueta de grupo y cabeceras de grupo */
 html[data-sfoc-document='popup'] .org-group-tag { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 650; }

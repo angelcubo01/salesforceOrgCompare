@@ -6,7 +6,7 @@ import {
   renderSummaryChips,
   wireSearchFilter
 } from './analysisTableUtils.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 
 /**
  * @param {HTMLElement} mount
@@ -88,7 +88,7 @@ export function renderValidationsView(mount, parsed, onJump, t) {
       { label: t('apexLogViewer.summary.validationFails'), value: String(fails) }
     ]);
     if (!list.length) {
-      valBody.innerHTML = `<tr><td colspan="3" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.validations'))}</td></tr>`;
+      valBody.innerHTML = `<tr><td colspan="3" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.validations'))}</td></tr>`;
       tableWrap?.querySelector('.apex-log-show-more-wrap')?.remove();
       return;
     }
@@ -99,7 +99,7 @@ export function renderValidationsView(mount, parsed, onJump, t) {
             <td>${escapeHtml(v.name || v.ruleId || '—')}</td>
             <td>${v.line}</td>
           </tr>`,
-        emptyHtml: `<tr><td colspan="3" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.validations'))}</td></tr>`,
+        emptyHtml: `<tr><td colspan="3" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.validations'))}</td></tr>`,
         t,
         onJump
       });

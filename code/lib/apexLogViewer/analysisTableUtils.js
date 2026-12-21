@@ -121,7 +121,10 @@ export function mountSegmentControl(container, active, options, onSelect) {
     btn.className = 'apex-log-segment-btn' + (opt.id === active ? ' is-active' : '');
     btn.textContent = opt.label;
     btn.dataset.mode = opt.id;
-    btn.addEventListener('click', () => onSelect(opt.id));
+    btn.addEventListener('click', () => {
+      container.querySelectorAll('.apex-log-segment-btn').forEach((el) => el.classList.toggle('is-active', el === btn));
+      onSelect(opt.id);
+    });
     container.appendChild(btn);
   }
 }
@@ -134,19 +137,30 @@ export function renderSummaryChips(el, chips) {
   if (!el) return;
   el.innerHTML = chips
     .filter(Boolean)
-    .map((c) => `<span class="apex-log-panel-chip${c.tone ? ` apex-log-panel-chip--${c.tone}` : ''}" title="${escapeHtml(c.hint || c.label)}">${escapeHtml(c.label)}: <strong>${escapeHtml(c.value)}</strong></span>`)
+    .map((c) => `<span class="apex-log-panel-chip${c.tone ? ` apex-log-panel-chip--${c.tone}` : ''}" title="${escapeHtml(c.hint || c.label)}">${escapeHtml(c.label)} <strong>${escapeHtml(c.value)}</strong></span>`)
     .join('');
 }
 
-/** @type {Readonly<Record<string, number>>} */
+/**
+ * How many rows fit in the visible card: the window height minus the viewer chrome (header, tabs, card toolbar), divided by the
+ * row height. Read every time a table is painted, so a bigger window shows more rows before "Show more".
+ * @param {number} rowHeight @param {number} min @param {number} max
+ */
+function rowsThatFit(rowHeight, min, max) {
+  const height = typeof window === 'undefined' ? 0 : window.innerHeight || 0;
+  const usable = Math.max(0, height - 330);
+  return Math.max(min, Math.min(max, Math.floor(usable / rowHeight)));
+}
+
+/** Preview limits. The ones for section tables follow the window height; Summary's stay fixed. */
 export const APEX_LOG_PREVIEW = {
-  tableRows: 15,
+  get tableRows() { return rowsThatFit(38, 15, 200); },
   soqlDuplicates: 5,
-  profilingRows: 25,
-  debugItems: 20,
+  get profilingRows() { return rowsThatFit(38, 25, 200); },
+  get debugItems() { return rowsThatFit(96, 10, 100); },
   summaryLimits: 4,
   limitsCharts: 4,
-  limitsTableRows: 20,
+  get limitsTableRows() { return rowsThatFit(38, 20, 200); },
   summaryErrors: 3,
   errorsExecution: 5
 };
@@ -154,7 +168,8 @@ export const APEX_LOG_PREVIEW = {
 /**
  * @param {number} limit
  */
-export function createPreviewController(limit) {
+export function createPreviewController(limitOrFn) {
+  const readLimit = () => (typeof limitOrFn === 'function' ? limitOrFn() : limitOrFn);
   let expanded = false;
   return {
     reset() {
@@ -171,16 +186,17 @@ export function createPreviewController(limit) {
     },
   /** @param {unknown[]} items */
     slice(items) {
+      const limit = readLimit();
       if (expanded || items.length <= limit) return items;
       return items.slice(0, limit);
     },
   /** @param {unknown[]} items */
     hasMore(items) {
-      return items.length > limit;
+      return items.length > readLimit();
     },
   /** @param {unknown[]} items */
     remainingCount(items) {
-      return Math.max(0, items.length - limit);
+      return Math.max(0, items.length - readLimit());
     }
   };
 }
@@ -202,6 +218,7 @@ export function mountShowMoreFooter(parent, ctrl, total, limit, t, onToggle) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'apex-log-show-more apex-log-gantt-action';
+  if (ctrl.isExpanded()) btn.dataset.expanded = 'true';
   if (ctrl.isExpanded()) {
     btn.textContent = t('apexLogViewer.showLess');
   } else {
@@ -230,9 +247,11 @@ export function mountShowMoreFooter(parent, ctrl, total, limit, t, onToggle) {
  */
 export function mountPreviewTable(tbody, tableWrap, rows, limit, options) {
   const { rowHtmlFn, emptyHtml, t, onJump } = options;
-  const ctrl = createPreviewController(limit);
+  const ctrl = createPreviewController(() => paintedLimit);
+  let paintedLimit = limit;
 
   function paint() {
+    paintedLimit = Math.max(limit, 1);
     if (!tbody) return;
     if (!rows.length) {
       tbody.innerHTML = emptyHtml;

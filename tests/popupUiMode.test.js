@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 describe('popup UI 2.0', () => {
   it('usa un ancho fijo que no realimenta el viewport del popup de Chrome', async () => {
     const css = await readFile(new URL('../popup/popup.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/html,\s*body\s*\{[^}]*width:\s*var\(--sfoc-popup-width,\s*640px\);/s);
+    expect(css).toMatch(/html,\s*body\s*\{[^}]*width:\s*var\(--sfoc-popup-width,\s*560px\);/s);
     expect(css).not.toContain('calc(100vw - 24px)');
   });
 

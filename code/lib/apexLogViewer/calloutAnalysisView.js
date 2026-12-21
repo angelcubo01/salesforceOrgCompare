@@ -8,7 +8,7 @@ import {
   renderSummaryChips,
   wireSearchFilter
 } from './analysisTableUtils.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 
 /**
  * @param {HTMLElement} mount
@@ -56,7 +56,7 @@ export function renderCalloutView(mount, parsed, onJump, t) {
       { label: t('apexLogViewer.summary.avgDuration'), value: formatMs(avgDurationMs(totalMs, list.length)) }
     ]);
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="5" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.callouts'))}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.callouts'))}</td></tr>`;
       tableWrap?.querySelector('.apex-log-show-more-wrap')?.remove();
       return;
     }
@@ -69,7 +69,7 @@ export function renderCalloutView(mount, parsed, onJump, t) {
           <td>${r.statusCode ? `${r.statusCode} ${escapeHtml(r.status || '')}` : '—'}</td>
           <td class="apex-log-cell-query">${escapeHtml(r.endpoint)}</td>
         </tr>`,
-        emptyHtml: `<tr><td colspan="5" class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.callouts'))}</td></tr>`,
+        emptyHtml: `<tr><td colspan="5" class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.callouts'))}</td></tr>`,
         t,
         onJump
       });

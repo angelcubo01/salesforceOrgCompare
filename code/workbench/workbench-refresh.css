@@ -2025,8 +2025,9 @@ body[data-ui-mode="v2"] .sfoc-skeleton-line {
 
 /* Home comercial v2 */
 body[data-ui-mode="v2"] .app-landing-inner {
-  width: min(1180px, calc(100% - 40px));
-  max-width: 1180px;
+  /* The home uses almost the whole window; only very wide screens get a cap so the hero copy keeps a readable line length. */
+  width: min(1840px, calc(100% - 40px));
+  max-width: 1840px;
   padding-top: 24px;
   padding-bottom: 40px;
 }
@@ -6847,6 +6848,14 @@ body[data-ui-mode="v2"] .deploy-status-detail-view .deploy-status-table-wrap {
   overflow: auto;
   max-height: 320px;
 }
+/* Las tablas de errores (componentes y tests Apex) se muestran enteras: sin tope de altura ni scroll propio. */
+body[data-ui-mode="v2"] .deploy-status-detail-view :is(#deployStatusFailuresSection, #deployStatusTestFailuresSection) .deploy-status-table-wrap {
+  max-height: none;
+  overflow: visible;
+}
+body[data-ui-mode="v2"] .deploy-status-detail-view :is(#deployStatusFailuresSection, #deployStatusTestFailuresSection) .deploy-status-table th {
+  position: static;
+}
 body[data-ui-mode="v2"] .deploy-status-detail-view .deploy-status-table th {
   position: sticky;
   top: 0;
@@ -6938,12 +6947,11 @@ body[data-ui-mode="v2"] .deploy-status-panel-inner[data-error]::before {
 }
 body[data-ui-mode="v2"] .deploy-status-panel-inner[data-error] > .deploy-status-panel-error:not(.hidden) { position: relative; z-index: 1; }
 
-/* Deployments, home of the tool: while a deploy is running or queued the dots come back around BOTH cards (the live
- * card and the history), so the live deploy stands out. With nothing running the history is just its card. */
+/* Deployments, home of the tool: while a deploy is running or queued the dots show ONLY in the gap between the two cards
+ * (the live card and the history). No frame around them: both cards reach the edges, and the history stretches down to
+ * the bottom edge (see the min-height rule above). With nothing running the history is just its card. */
 body[data-ui-mode="v2"] #deployStatusSummaryView:has(#deployStatusActiveSection:not(.hidden), #deployStatusPendingSection:not(.hidden)) {
-  padding: 16px;
-  border: 1px solid var(--workbench-border);
-  border-radius: 12px;
+  gap: 28px;
   background-color: var(--workbench-surface-muted, var(--workbench-surface));
   background-image: radial-gradient(var(--workbench-border) 1px, transparent 1px);
   background-size: 18px 18px;
@@ -7007,8 +7015,9 @@ body[data-ui-mode="v2"] #deployStatusPendingSection > .deploy-status-history-tit
 body[data-ui-mode="v2"] #deployStatusPendingSection .deploy-status-table-wrap { border: 0; border-radius: 0; background: transparent; max-height: 220px; overflow: auto; }
 body[data-ui-mode="v2"] #deployStatusPendingSection .deploy-status-table th { background: var(--workbench-surface); color: var(--workbench-muted); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
 body[data-ui-mode="v2"] #deployStatusPendingSection .deploy-status-table td { border-bottom-color: var(--workbench-border); }
-/* While something is running the surface scrolls as a whole, so the history keeps a readable height inside it. */
-body[data-ui-mode="v2"] #deployStatusSummaryView:has(#deployStatusActiveSection:not(.hidden), #deployStatusPendingSection:not(.hidden)) > .deploy-status-history-card { flex: 0 0 auto; min-height: 320px; }
+/* While something is running the history card stretches to fill ALL the height left under the live card, so the dotted
+ * surface never shows below it. Its table scrolls inside; the surface only scrolls if even the minimum does not fit. */
+body[data-ui-mode="v2"] #deployStatusSummaryView:has(#deployStatusActiveSection:not(.hidden), #deployStatusPendingSection:not(.hidden)) > .deploy-status-history-card { flex: 1 0 auto; min-height: 320px; }
 
 /* Deployments, running card: tighter spacing (header, rings, data and actions read as one card) and solid fills. */
 body[data-ui-mode="v2"] .deploy-status-active-top { gap: 8px 20px; padding: 12px 14px 10px; }
@@ -7137,7 +7146,7 @@ body[data-ui-mode="v2"] .deploy-status-detail-view :is(#deployStatusBackBtn, #de
 body[data-ui-mode="v2"] #deployStatusBackBtn, body[data-ui-mode="v2"] #deployStatusViewSummaryBtn, body[data-ui-mode="v2"] #deployStatusBackToEditorBtn { --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M5 12l6 6M5 12l6-6'/%3E%3C/svg%3E"); }
 body[data-ui-mode="v2"] #deployStatusCoverageBtn { --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0'/%3E%3Cpath d='M12 3v9h9'/%3E%3C/svg%3E"); }
 body[data-ui-mode="v2"] #deployStatusCopyErrorsBtn { --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='12' rx='2'/%3E%3Cpath d='M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E"); }
-body[data-ui-mode="v2"] #deployStatusCancelBtn { --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m9 9 6 6M15 9l-6 6'/%3E%3C/svg%3E"); }
+body[data-ui-mode="v2"] #deployStatusCancelBtn { --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E"); }
 body[data-ui-mode="v2"] .deploy-status-detail-view .deploy-status-setup-link { --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6M11 13l9-9M15 4h5v5'/%3E%3C/svg%3E"); }
 /* Facts: a small icon on every label. */
 body[data-ui-mode="v2"] .deploy-status-detail-hero .deploy-status-meta-label { display: inline-flex; align-items: center; gap: 6px; color: var(--workbench-muted); }
@@ -8004,3 +8013,500 @@ body[data-ui-mode="v2"] .sfoc-state-card--info { border-color: var(--workbench-b
 body[data-ui-mode="v2"] .sfoc-state-card-icon,
 body[data-ui-mode="v2"] .fa-state .fa-state-icon,
 body[data-ui-mode="v2"] .data-import-state::before { border-color: var(--workbench-border); }
+
+/* Cancel deployment (running card): same icon as the detail button, drawn with a CSS mask so the translated label and the
+ * data-cancel-deploy hook stay untouched. */
+body[data-ui-mode="v2"] .deploy-status-active-actions .deploy-status-cancel-btn {
+  color: #fecaca;
+  --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+body[data-ui-mode="v2"] .deploy-status-active-actions .deploy-status-cancel-btn::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: var(--dep-btn-icon) center / contain no-repeat;
+  mask: var(--dep-btn-icon) center / contain no-repeat;
+}
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .deploy-status-active-actions .deploy-status-cancel-btn { color: #b91c1c; }
+
+/* Cancel deployment: a clear destructive action. Circle-X icon (the old circle+square read as "record"), transparent body with a
+ * red outline and readable red text, filled red on hover/focus. Same markup, label and data-cancel-deploy hook. */
+body[data-ui-mode="v2"] .deploy-status-active-actions .deploy-status-cancel-btn,
+body[data-ui-mode="v2"] .deploy-status-detail-actions .deploy-status-cancel-btn {
+  --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid #f87171;
+  border-radius: 8px;
+  background: transparent;
+  color: #fca5a5;
+  font-weight: 600;
+  box-shadow: none;
+  cursor: pointer;
+}
+body[data-ui-mode="v2"] .deploy-status-detail-actions .deploy-status-cancel-btn::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  -webkit-mask: var(--dep-btn-icon) center / contain no-repeat;
+  mask: var(--dep-btn-icon) center / contain no-repeat;
+}
+body[data-ui-mode="v2"] .deploy-status-active-actions .deploy-status-cancel-btn::before { width: 15px; height: 15px; }
+body[data-ui-mode="v2"] .deploy-status-active-actions .deploy-status-cancel-btn:hover:not(:disabled),
+body[data-ui-mode="v2"] .deploy-status-detail-actions .deploy-status-cancel-btn:hover:not(:disabled),
+body[data-ui-mode="v2"] .deploy-status-active-actions .deploy-status-cancel-btn:focus-visible,
+body[data-ui-mode="v2"] .deploy-status-detail-actions .deploy-status-cancel-btn:focus-visible {
+  border-color: #ef4444;
+  background: #dc2626;
+  color: #fff;
+}
+body[data-ui-mode="v2"] .deploy-status-cancel-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .deploy-status-active-actions .deploy-status-cancel-btn,
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .deploy-status-detail-actions .deploy-status-cancel-btn { border-color: #dc2626; background: transparent; color: #b91c1c; }
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .deploy-status-active-actions .deploy-status-cancel-btn:hover:not(:disabled),
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .deploy-status-detail-actions .deploy-status-cancel-btn:hover:not(:disabled) { background: #dc2626; color: #fff; }
+
+/* --- Home: demo video in the hero --------------------------------------------------------------------------------------------- */
+body[data-ui-mode="v2"] .workbench-marketing-video {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  min-width: 0;
+}
+
+body[data-ui-mode="v2"] .workbench-marketing-video-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--sfoc-accent) 28%, var(--workbench-border));
+  border-radius: 14px;
+  background: var(--sfoc-bg-app);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.35);
+}
+
+body[data-ui-mode="v2"] .workbench-marketing-video-poster,
+body[data-ui-mode="v2"] .workbench-marketing-video-player {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+body[data-ui-mode="v2"] .workbench-marketing-video-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 999px;
+  background: var(--sfoc-accent);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 8px 26px color-mix(in srgb, var(--sfoc-accent) 45%, transparent);
+  transition: transform 140ms ease;
+}
+
+body[data-ui-mode="v2"] .workbench-marketing-video-play:hover { transform: translate(-50%, -50%) scale(1.06); }
+body[data-ui-mode="v2"] .workbench-marketing-video-play:focus-visible { outline: 2px solid var(--sfoc-accent); outline-offset: 4px; }
+body[data-ui-mode="v2"] .workbench-marketing-video-play[hidden],
+body[data-ui-mode="v2"] .workbench-marketing-video-poster[hidden],
+body[data-ui-mode="v2"] .workbench-marketing-video-player[hidden],
+body[data-ui-mode="v2"] .workbench-marketing-video-fallback[hidden] { display: none; }
+
+body[data-ui-mode="v2"] .workbench-marketing-video-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 20px;
+  background: color-mix(in srgb, var(--sfoc-bg-app) 92%, transparent);
+  color: var(--workbench-text);
+  text-align: center;
+}
+
+body[data-ui-mode="v2"] .workbench-marketing-video-fallback p { margin: 0; max-width: 40ch; font-size: 13px; }
+body[data-ui-mode="v2"] .workbench-marketing-video-link { color: var(--sfoc-accent); font-weight: 700; }
+
+body[data-ui-mode="v2"] .workbench-marketing-video-caption {
+  display: grid;
+  gap: 2px;
+  margin: 10px 2px 0;
+  color: var(--workbench-muted, var(--sfoc-muted));
+  font-size: 12px;
+}
+
+body[data-ui-mode="v2"] .workbench-marketing-video-kicker {
+  color: var(--sfoc-accent);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* --- Home: recent tools grid, four per row on wide screens, aligned with the hero width ----------------------------------- */
+body[data-ui-mode="v2"] .workbench-recents-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1280px) {
+  body[data-ui-mode="v2"] .workbench-recents-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  body[data-ui-mode="v2"] .workbench-recents-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* --- Home: the first recent tool is the clearest card, so it reads as the one to resume ------------------------------ */
+body[data-ui-mode="v2"] .workbench-recents-grid .workbench-tool-card:first-child {
+  border-color: color-mix(in srgb, var(--sfoc-accent) 55%, var(--workbench-border));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--sfoc-accent) 22%, var(--sfoc-bg-panel)), var(--sfoc-bg-panel));
+}
+
+/* --- Home hero: one left edge for every block of the copy column ----------------------------------------------------------- */
+/* .app-landing-header centres its text for the old landing; the hero must read from a single left edge. */
+body[data-ui-mode="v2"] .workbench-marketing-hero,
+body[data-ui-mode="v2"] .workbench-marketing-hero-copy {
+  text-align: left;
+}
+
+body[data-ui-mode="v2"] .workbench-marketing-hero-copy > * {
+  margin-inline: 0;
+}
+
+body[data-ui-mode="v2"] .workbench-marketing-hero-copy .workbench-marketing-title,
+body[data-ui-mode="v2"] .workbench-marketing-hero-copy .workbench-marketing-lead {
+  margin-inline: 0;
+  text-align: left;
+}
+
+/* The search takes the full width of the column, like the stats row below it, instead of a narrower centred box. */
+body[data-ui-mode="v2"] .workbench-marketing-hero-copy .workbench-marketing-search--hero {
+  display: flex;
+  width: 100%;
+  max-width: none;
+}
+
+/* --- Deployments: the action buttons share one shape. Solid body, icon on the left, same height, weight and text size;
+ * only the colour tells them apart: blue for the normal action, red for Cancel. Icons are drawn with a CSS mask so the translated
+ * labels and the data-view-deploy / data-cancel-deploy hooks stay untouched. ------------------------------------------------- */
+body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) :is(.deploy-status-primary-btn, .deploy-status-cancel-btn) {
+  --dep-btn-bg: #1d4ed8;
+  --dep-btn-bg-hover: #2563eb;
+  --dep-btn-border: #3b82f6;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--dep-btn-border);
+  border-radius: 8px;
+  background: var(--dep-btn-bg);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) .deploy-status-cancel-btn {
+  --dep-btn-bg: #b91c1c;
+  --dep-btn-bg-hover: #dc2626;
+  --dep-btn-border: #ef4444;
+  color: #ffffff;
+}
+
+body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) :is(.deploy-status-primary-btn, .deploy-status-cancel-btn)::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: var(--dep-btn-icon) center / contain no-repeat;
+  mask: var(--dep-btn-icon) center / contain no-repeat;
+}
+
+/* eye = view details, x = cancel, chart = coverage, copy = copy errors */
+body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) .deploy-status-primary-btn {
+  --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+}
+body[data-ui-mode="v2"] .deploy-status-detail-actions #deployStatusCoverageBtn {
+  --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12A9 9 0 1 1 12 3v9z'/%3E%3Cpath d='M15 3.5A9 9 0 0 1 20.5 9H15z'/%3E%3C/svg%3E");
+}
+body[data-ui-mode="v2"] .deploy-status-detail-actions #deployStatusCopyErrorsBtn {
+  --dep-btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='11' height='11' rx='2'/%3E%3Cpath d='M5 15V6a2 2 0 0 1 2-2h9'/%3E%3C/svg%3E");
+}
+
+body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) :is(.deploy-status-primary-btn, .deploy-status-cancel-btn):hover:not(:disabled),
+body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) :is(.deploy-status-primary-btn, .deploy-status-cancel-btn):focus-visible {
+  border-color: var(--dep-btn-border);
+  background: var(--dep-btn-bg-hover);
+  color: #ffffff;
+}
+body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) :is(.deploy-status-primary-btn, .deploy-status-cancel-btn):focus-visible {
+  outline: 2px solid var(--dep-btn-border);
+  outline-offset: 2px;
+}
+body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) :is(.deploy-status-primary-btn, .deploy-status-cancel-btn):disabled { opacity: 0.5; cursor: not-allowed; }
+body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) .deploy-status-primary-btn.hidden,
+body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) .deploy-status-cancel-btn.hidden { display: none; }
+
+/* The light theme keeps the same solid colours with white text; the old outlined-red rule for light is overridden here. */
+html[data-ui-theme="light"] body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) :is(.deploy-status-primary-btn, .deploy-status-cancel-btn) {
+  background: var(--dep-btn-bg);
+  border-color: var(--dep-btn-border);
+  color: #ffffff;
+}
+html[data-ui-theme="light"] body[data-ui-mode="v2"] :is(.deploy-status-active-actions, .deploy-status-detail-actions) :is(.deploy-status-primary-btn, .deploy-status-cancel-btn):hover:not(:disabled) {
+  background: var(--dep-btn-bg-hover);
+  color: #ffffff;
+}
+
+/* --- Command palette (Ctrl+K), v2 only ---------------------------------------------------------------------------------------- */
+/* Scoped with ids on purpose: the Comparator search shares the .quick-open-item--meta-* classes and must keep its own look, and
+ * these selectors also have to beat the per-type colours and the light-theme rules. Colours come from theme variables, so the
+ * same rules serve the light and dark themes. */
+body[data-ui-mode="v2"] #quickOpenOverlay {
+  align-items: flex-start;
+  padding-top: clamp(48px, 12vh, 140px);
+}
+
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-shell {
+  width: min(720px, 100%);
+  max-height: min(640px, calc(100vh - 96px));
+  display: flex;
+  flex-direction: column;
+}
+
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-header {
+  min-height: 44px;
+  padding: 6px 8px 6px 16px;
+}
+
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-title { font-size: 13px; font-weight: 700; }
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-subtitle { margin-top: 1px; font-size: 11px; }
+
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-close {
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 12px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--workbench-muted);
+  font-size: 12px;
+}
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-close:hover { background: var(--workbench-hover); color: var(--workbench-text); }
+
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-input-wrap { margin: 12px 14px; }
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-input-wrap::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  background: var(--workbench-muted);
+  pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-input {
+  min-height: 46px;
+  padding: 0 84px 0 44px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+body[data-ui-mode="v2"] #quickOpenOverlay #quickOpenResults {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--workbench-muted) 45%, transparent) transparent;
+}
+
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-group-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -8px -8px;
+  padding: 12px 18px 16px;
+  background: linear-gradient(var(--workbench-panel-bg) 78%, transparent);
+  color: var(--workbench-muted);
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+body[data-ui-mode="v2"] #quickOpenOverlay #quickOpenResults .quick-open-item {
+  position: relative;
+  min-height: 42px;
+  margin: 1px 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--workbench-text);
+  transition: background-color 100ms ease;
+}
+body[data-ui-mode="v2"] #quickOpenOverlay #quickOpenResults .quick-open-item:hover {
+  background: color-mix(in srgb, var(--sfoc-accent) 9%, transparent);
+}
+body[data-ui-mode="v2"] #quickOpenOverlay #quickOpenResults .quick-open-item.is-active {
+  background: color-mix(in srgb, var(--sfoc-accent) 17%, transparent);
+  outline: none;
+}
+body[data-ui-mode="v2"] #quickOpenOverlay #quickOpenResults .quick-open-item.is-active::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--sfoc-accent);
+}
+body[data-ui-mode="v2"] #quickOpenOverlay #quickOpenResults .quick-open-item:focus-visible {
+  outline: 2px solid var(--workbench-focus);
+  outline-offset: -2px;
+}
+
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-option-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-row-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--workbench-border);
+  border-radius: 8px;
+  background: var(--workbench-surface);
+  color: var(--sfoc-accent);
+}
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-item.is-active .quick-open-row-icon {
+  border-color: color-mix(in srgb, var(--sfoc-accent) 55%, var(--workbench-border));
+}
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-row-name {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-row-tag {
+  flex: 0 1 auto;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--workbench-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-status,
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-empty {
+  margin: 0;
+  padding: 28px 16px;
+  color: var(--workbench-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-footer {
+  min-height: 40px;
+  gap: 18px;
+  padding: 0 16px;
+  font-size: 11.5px;
+}
+body[data-ui-mode="v2"] #quickOpenOverlay .quick-open-footer kbd {
+  margin-right: 5px;
+  padding: 2px 6px;
+  border: 1px solid var(--workbench-border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--workbench-surface);
+  color: var(--workbench-text);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+/* The shared keyboard layer (keyboardPicklists.js) marks the highlighted row with .sfoc-keyboard-active, not .is-active, so the
+ * palette has to style both. Without this the arrow keys moved aria-activedescendant but no row looked selected. */
+body[data-ui-mode="v2"] #quickOpenOverlay #quickOpenResults .quick-open-item.sfoc-keyboard-active {
+  background: color-mix(in srgb, var(--sfoc-accent) 17%, transparent);
+  outline: none;
+}
+body[data-ui-mode="v2"] #quickOpenOverlay #quickOpenResults .quick-open-item.sfoc-keyboard-active::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--sfoc-accent);
+}
+body[data-ui-mode="v2"] #quickOpenOverlay #quickOpenResults .quick-open-item.sfoc-keyboard-active .quick-open-row-icon {
+  border-color: color-mix(in srgb, var(--sfoc-accent) 55%, var(--workbench-border));
+}
+
+/* --- Object & Field Access: fields that no profile or permission set can read ---------------------------------------------------- */
+/* They are listed first and keep a red lock, so the fields that still need a grant are the first thing you see. The row stays
+ * selectable (granting access to it is the point), so this is a signal and not a disabled state. */
+body[data-ui-mode="v2"] .permission-access-suggestion--no-access > .sfoc-icon,
+body[data-ui-mode="v2"] .permission-access-suggestion--no-access > svg {
+  color: var(--sfoc-danger, #f87171);
+}
+body[data-ui-mode="v2"] .permission-access-suggestion--no-access .permission-access-suggestion-copy > small {
+  color: var(--sfoc-danger, #f87171);
+  font-weight: 600;
+}
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .permission-access-suggestion--no-access > .sfoc-icon,
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .permission-access-suggestion--no-access > svg,
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .permission-access-suggestion--no-access .permission-access-suggestion-copy > small {
+  color: #b91c1c;
+}
+
+/* Shown at the top of the field list when "no permission" could not be worked out, so a normal-looking list is never mistaken for
+ * "every field has access". It is a note, not an option. */
+body[data-ui-mode="v2"] .permission-access-suggestion-notice {
+  display: block;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--sfoc-border, rgba(148, 163, 184, 0.25));
+  color: var(--sfoc-warn, #fbbf24);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: default;
+}
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .permission-access-suggestion-notice { color: #92400e; }

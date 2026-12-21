@@ -154,7 +154,14 @@ export class ApexSourceWorkspace {
     const tab = this.tabs.get(tabId);
     if (!tab || tab.generation !== generation || tab.abortController?.signal?.aborted) return false;
     const destination = this.reconcileIdentity(tab, response || {});
-    if (destination !== tab) return false;
+    if (destination !== tab) {
+      // The class that came back is already open in another tab: this one is a duplicate. Close it (it would stay on "loading"
+      // forever) and take the user to the tab that already has the class. Only when this tab is the one being looked at.
+      const wasActive = this.activeId === tabId;
+      this.close(tabId);
+      if (wasActive && destination && this.tabs.has(destination.tabId)) this.activate(destination.tabId);
+      return false;
+    }
     if (!response?.ok || !String(response.body || '').trim()) {
       this.failLoad(tabId, generation, response?.reason || response?.error || 'SALESFORCE_ERROR');
       return false;

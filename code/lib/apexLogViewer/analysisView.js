@@ -1,7 +1,7 @@
 import { renderTreeView, layoutTreeEditor } from './rawTreeView.js';
 import { renderProfilingView } from './profilingView.js';
 import { mountSegmentControl } from './analysisTableUtils.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 import { escapeHtml } from '../../../shared/htmlEscape.js';
 import { formatMs } from '../../../shared/apexLogParser.js';
 
@@ -69,7 +69,7 @@ export function renderAnalysisView(mount, parsed, onJump, t, monaco, lightTheme,
     } else {
       const methods = buildAggregatedMethods(parsed?.profiling?.methods || []);
       if (!methods.length) {
-        sectionMount.innerHTML = `<p class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.profilingMethods'))}</p>`;
+        sectionMount.innerHTML = `<p class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.profilingMethods'))}</p>`;
       } else {
         sectionMount.innerHTML = `<div class="apex-log-table-wrap"><table class="apex-log-data-table"><thead><tr>
           <th>${escapeHtml(t('apexLogViewer.col.location'))}</th>

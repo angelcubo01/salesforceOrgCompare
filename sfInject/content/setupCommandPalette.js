@@ -7,6 +7,7 @@ import { openUserManagementModal } from './userManagementModal.js';
 import { createUserManagementCache } from './userManagementCache.js';
 import { openUserLoginMenu } from './userLoginMenu.js';
 import { userManagementCopy } from './userManagementStrings.js';
+import { applySfocTheme } from './userManagementUi.js';
 import { salesforceSetupUserPath } from './userManagementUrls.js';
 import { isModeVisible, isToolVisible, parseFeatureControlsPayload } from '../../shared/featureControls.js';
 import {
@@ -124,15 +125,16 @@ function createOption(doc, entry, active, onSelect, copy) {
   const option = doc.createElement('button');
   option.type = 'button';
   option.className = 'sfoc-setup-palette-option-main';
-  const group = doc.createElement('span');
-  group.className = 'sfoc-setup-palette-option-group';
-  group.textContent = entry.group;
+  // the group is a heading above its rows (see render), so each row only carries the icon in a box and the name
+  const iconBox = doc.createElement('span');
+  iconBox.className = 'sfoc-setup-palette-icon-box';
+  iconBox.appendChild(createResultIcon(doc, entry));
   const label = doc.createElement('strong');
   label.textContent = entry.label;
   const content = doc.createElement('span');
   content.className = 'sfoc-setup-palette-option-content';
-  content.append(group, label);
-  option.append(createResultIcon(doc, entry), content);
+  content.append(label);
+  option.append(iconBox, content);
   option.addEventListener('click', () => onSelect(entry));
   const openNewTab = doc.createElement('button');
   openNewTab.type = 'button';
@@ -154,9 +156,9 @@ function createUserOption(doc, entry, active, handlers, copy) {
   row.className = `sfoc-setup-palette-option sfoc-setup-palette-user${user.isActive ? '' : ' is-inactive'}${active ? ' is-active' : ''}`;
   row.setAttribute('role', 'option'); row.setAttribute('aria-selected', active ? 'true' : 'false');
   const info = doc.createElement('div'); info.className = 'sfoc-setup-palette-user-info';
-  info.append(createResultIcon(doc, { order: 9 }));
+  const userIconBox = doc.createElement('span'); userIconBox.className = 'sfoc-setup-palette-icon-box'; userIconBox.appendChild(createResultIcon(doc, { order: 9 }));
+  info.append(userIconBox);
   const text = doc.createElement('span'); text.className = 'sfoc-setup-palette-option-content';
-  const group = doc.createElement('span'); group.className = 'sfoc-setup-palette-option-group'; group.textContent = copy.users;
   const nameRow = doc.createElement('span'); nameRow.className = 'sfoc-setup-palette-user-name-row';
   const label = doc.createElement('strong'); label.textContent = user.name || user.username || user.id;
   nameRow.append(label);
@@ -164,7 +166,7 @@ function createUserOption(doc, entry, active, handlers, copy) {
     const status = doc.createElement('span'); status.className = 'sfoc-user-badge is-inactive'; status.textContent = copy.inactive;
     nameRow.appendChild(status);
   }
-  text.append(group, nameRow); info.append(text);
+  text.append(nameRow); info.append(text);
   const actions = doc.createElement('div'); actions.className = 'sfoc-setup-palette-user-actions';
   const icon = (type) => {
     const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
@@ -199,6 +201,7 @@ function createPalette(doc, ctx) {
   const root = doc.createElement('section');
   root.id = ROOT_ID;
   root.className = 'sfoc-setup-palette';
+  applySfocTheme(root, ctx.uiTheme);
   root.setAttribute('aria-hidden', 'true');
   const backdrop = doc.createElement('div');
   backdrop.className = 'sfoc-setup-palette-backdrop';
@@ -336,19 +339,30 @@ function createPalette(doc, ctx) {
         loginMenu?.close(false); loginMenu = null;
         if (userModal) return;
         userModal = openUserManagementModal(doc, {
-          user, bridge: setupPaletteUsersBridge, orgId: ctx.orgId, lang: ctx.lang,
+          user, bridge: setupPaletteUsersBridge, orgId: ctx.orgId, lang: ctx.lang, theme: ctx.uiTheme,
           cache: userCache, paletteRoot: root, onClose: () => { userModal = null; }
         });
       },
       toggleLogin: (user, trigger) => {
         loginMenu?.close(false);
         loginMenu = openUserLoginMenu(doc, {
-          trigger, user, orgId: ctx.orgId, bridge: setupPaletteUsersBridge, copy: userManagementCopy(ctx.lang),
+          trigger, user, orgId: ctx.orgId, bridge: setupPaletteUsersBridge, copy: userManagementCopy(ctx.lang), theme: ctx.uiTheme,
           onMessage: (text, kind) => kind === 'error' ? ctx.onError?.(text) : ctx.onSuccess?.(text)
         });
       }
     };
-    matches.forEach((entry, index) => results.appendChild(entry.kind === 'user' ? createUserOption(doc, entry, index === activeIndex, userHandlers, copy) : createOption(doc, entry, index === activeIndex, select, copy)));
+    let lastGroup = null;
+    matches.forEach((entry, index) => {
+      if (entry.group && entry.group !== lastGroup) {
+        lastGroup = entry.group;
+        const heading = doc.createElement('div');
+        heading.className = 'sfoc-setup-palette-group-heading';
+        heading.setAttribute('role', 'presentation');
+        heading.textContent = entry.group;
+        results.appendChild(heading);
+      }
+      results.appendChild(entry.kind === 'user' ? createUserOption(doc, entry, index === activeIndex, userHandlers, copy) : createOption(doc, entry, index === activeIndex, select, copy));
+    });
     if (filesLoading || usersLoading) appendLoading();
   };
   const show = () => {

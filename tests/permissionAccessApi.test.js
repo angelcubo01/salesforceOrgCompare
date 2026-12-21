@@ -5,6 +5,8 @@ import {
   applyPermissionAccessBatch,
   applyPermissionSetOperations,
   applyProfileOperations,
+  countFieldReaders,
+  describePermissionAccessObject,
   filterPermissionAccessObjects,
   patchProfilePermissionXml
 } from '../shared/permissionAccessApi.js';
@@ -36,6 +38,137 @@ describe('permission access API', () => {
       { name: 'Account', label: 'Cuenta', queryable: true },
       { name: 'Hidden__c', label: 'Oculto', queryable: false }
     ], 'cuenta')).toEqual([{ name: 'Account', label: 'Cuenta', custom: false }]);
+  });
+
+  describe('campos sin ningún permiso', () => {
+    const describeFn = async () => ({
+      name: 'Case__c',
+      label: 'Case',
+      fields: [
+        { name: 'Secret__c', label: 'Secret', type: 'string', nillable: true },
+        { name: 'Shared__c', label: 'Shared', type: 'string', nillable: true },
+        { name: 'Required__c', label: 'Required', type: 'string', nillable: false, defaultedOnCreate: false, calculated: false },
+        { name: 'Formula__c', label: 'Formula', type: 'string', nillable: true, permissionable: false }
+      ]
+    });
+    // one row per profile / permission set that can read the field; Secret__c has none
+    // answers each query by what it asks for: FieldPermissions rows, and the FieldDefinition list (which includes fields the describe hides)
+    const orgAnswering = ({ permissions, definitions } = {}) => async (_url, _sid, _version, soql) => {
+      if (soql.includes('FROM FieldDefinition')) {
+        if (definitions instanceof Error) throw definitions;
+        return definitions || [];
+      }
+      if (permissions instanceof Error) throw permissions;
+      return permissions || [];
+    };
+    const fieldRows = [{ Field: 'Case__c.Shared__c' }, { Field: 'Case__c.Shared__c' }, { Field: 'Case__c.Shared__c' }];
+    const byName = (object) => Object.fromEntries(object.fields.map((field) => [field.name, field]));
+
+    it('muestra un campo que el describe oculta (tu usuario no lo ve) y nadie más puede leer', async () => {
+      const object = await describePermissionAccessObject('https://x', 'sid', '63.0', 'Case__c', {
+        describe: describeFn,
+        queryAll: orgAnswering({
+          permissions: fieldRows,
+          definitions: [{ QualifiedApiName: 'Case__c.Secret__c', Label: 'Secret', DataType: 'Text' }, { QualifiedApiName: 'Case__c.Hidden_But_Shared__c', Label: 'Shared hidden', DataType: 'Text' }]
+        })
+      });
+      const fields = byName(object);
+      // the describe never returned CBK_AffectedRecord-like fields: they come from FieldDefinition and are flagged
+      expect(fields.Hidden_But_Shared__c).toMatchObject({ hiddenFromDescribe: true, readerCount: 0, noAccess: true });
+      expect(object.fields.some((field) => field.hiddenFromDescribe && field.noAccess)).toBe(true);
+    });
+
+    it('un campo oculto al describe pero legible en algún perfil no se marca como sin permiso', async () => {
+      const object = await describePermissionAccessObject('https://x', 'sid', '63.0', 'Case__c', {
+        describe: describeFn,
+        queryAll: orgAnswering({
+          permissions: [{ Field: 'Case__c.Visible_Elsewhere__c' }],
+          definitions: [{ QualifiedApiName: 'Case__c.Visible_Elsewhere__c', Label: 'Elsewhere', DataType: 'Text' }]
+        })
+      });
+      expect(byName(object).Visible_Elsewhere__c).toMatchObject({ hiddenFromDescribe: true, readerCount: 1, noAccess: false });
+    });
+
+    it('no duplica los campos que el describe sí devuelve ni lista fórmulas ocultas', async () => {
+      const object = await describePermissionAccessObject('https://x', 'sid', '63.0', 'Case__c', {
+        describe: describeFn,
+        queryAll: orgAnswering({
+          permissions: fieldRows,
+          definitions: [
+            { QualifiedApiName: 'Case__c.Secret__c', Label: 'Secret', DataType: 'Text' },
+            { QualifiedApiName: 'Case__c.Hidden_Formula__c', Label: 'Formula', DataType: 'Text', IsCalculated: true }
+          ]
+        })
+      });
+      expect(object.fields.filter((field) => field.name === 'Secret__c')).toHaveLength(1);
+      expect(object.fields.some((field) => field.name === 'Hidden_Formula__c')).toBe(false);
+    });
+
+    it('si FieldDefinition falla, conserva los campos del describe y lo dice', async () => {
+      const object = await describePermissionAccessObject('https://x', 'sid', '63.0', 'Case__c', {
+        describe: describeFn,
+        queryAll: orgAnswering({ permissions: fieldRows, definitions: new Error('INSUFFICIENT_ACCESS definitions') })
+      });
+      expect(object.fields.length).toBe(4);
+      expect(object.accessCheck.ok).toBe(false);
+      expect(object.accessCheck.error).toContain('FieldDefinition');
+    });
+
+    it('marca como sin acceso el campo que ningún perfil ni permission set puede leer', async () => {
+      const fields = byName(await describePermissionAccessObject('https://x', 'sid', '63.0', 'Case__c', {
+        describe: describeFn, queryAll: async () => fieldRows
+      }));
+      expect(fields.Secret__c).toMatchObject({ readerCount: 0, noAccess: true });
+      expect(fields.Shared__c).toMatchObject({ readerCount: 3, noAccess: false });
+    });
+
+    it('no marca como sin acceso los obligatorios ni los que no admiten permisos: no tienen fila por diseño', async () => {
+      const fields = byName(await describePermissionAccessObject('https://x', 'sid', '63.0', 'Case__c', {
+        describe: describeFn, queryAll: async () => fieldRows
+      }));
+      expect(fields.Required__c).toMatchObject({ readerCount: null, noAccess: false });
+      expect(fields.Formula__c).toMatchObject({ readerCount: null, noAccess: false });
+    });
+
+    it('si no se puede medir el acceso, no afirma que nadie tenga permiso y dice por qué', async () => {
+      const object = await describePermissionAccessObject('https://x', 'sid', '63.0', 'Case__c', {
+        describe: describeFn, queryAll: async () => { throw new Error('INSUFFICIENT_ACCESS: no puedes leer FieldPermissions'); }
+      });
+      const fields = byName(object);
+      expect(Object.values(fields).every((field) => field.noAccess === false && field.readerCount === null)).toBe(true);
+      // the failure is reported, not swallowed: the panel shows this reason instead of a list that looks complete
+      expect(object.accessCheck.ok).toBe(false);
+      expect(object.accessCheck.error).toContain('INSUFFICIENT_ACCESS');
+    });
+
+    it('cuando la medición funciona lo indica, sin error', async () => {
+      const object = await describePermissionAccessObject('https://x', 'sid', '63.0', 'Case__c', { describe: describeFn, queryAll: async () => fieldRows });
+      expect(object.accessCheck).toEqual({ ok: true, error: '' });
+    });
+
+    it('un objeto con muchos campos sin permiso los marca todos', async () => {
+      const many = { name: 'Big__c', label: 'Big', fields: Array.from({ length: 300 }, (_, index) => ({ name: `F${index}__c`, label: `F${index}`, type: 'string', nillable: true })) };
+      const rows = Array.from({ length: 40 }, (_, index) => ({ Field: `Big__c.F${index}__c` }));
+      const object = await describePermissionAccessObject('https://x', 'sid', '63.0', 'Big__c', { describe: async () => many, queryAll: async () => rows });
+      expect(object.fields.filter((field) => field.noAccess)).toHaveLength(260);
+      expect(object.fields.filter((field) => field.readerCount > 0)).toHaveLength(40);
+    });
+
+    it('consulta una sola vez, solo lectura, agrupando por campo y acotada al objeto', async () => {
+      const calls = [];
+      const { readers, error } = await countFieldReaders('https://x', 'sid', '63.0', "O'Brien__c", async (...args) => { calls.push(args); return fieldRows; });
+      expect(calls).toHaveLength(1);
+      const soql = calls[0][3];
+      expect(error).toBe('');
+      // plain rows, no aggregate: FieldPermissions is a restricted setup object and the rest of the app reads it row by row
+      expect(soql.startsWith('SELECT Field FROM FieldPermissions ')).toBe(true);
+      expect(soql).not.toContain('GROUP BY');
+      expect(soql).not.toContain('COUNT(');
+      expect(soql).toContain('PermissionsRead = true');
+      const backslash = String.fromCharCode(92);
+      expect(soql).toContain(`SobjectType = 'O${backslash}'Brien__c'`); // quoted and escaped, so an object name cannot change the query
+      expect(readers.get('Case__c.Shared__c')).toBe(3);
+    });
   });
 
   it('crea, actualiza y continúa un Composite después de un error individual', async () => {

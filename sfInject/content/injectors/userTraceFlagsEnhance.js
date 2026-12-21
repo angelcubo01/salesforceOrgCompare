@@ -1,4 +1,4 @@
-import { sfInjectT } from '../../lib/strings.js';
+import { sfInjectCommonError, sfInjectT } from '../../lib/strings.js';
 import { isApexDebugLogsInjectPage } from '../matchers/debugLogPages.js';
 import {
   detectClassicDateOrder,
@@ -181,13 +181,14 @@ async function handleExtend(ctx, trace) {
     });
     if (!res?.ok) {
       const msg =
-        res?.reason === 'NO_SID'
+        sfInjectCommonError(res, ctx.lang) ||
+        (res?.reason === 'NO_SID'
           ? sfInjectT(ctx.lang, 'sfInject.userTraceFlags.errorNoSession')
           : res?.reason === 'ORG_NOT_SAVED'
             ? sfInjectT(ctx.lang, 'sfInject.userTraceFlags.errorOrgNotSaved')
             : res?.error?.includes('24 hour') || res?.error?.includes('24 hours')
               ? sfInjectT(ctx.lang, 'sfInject.userTraceFlags.extendMaxWindow')
-              : res?.error || sfInjectT(ctx.lang, 'sfInject.userTraceFlags.extendError');
+              : res?.error || sfInjectT(ctx.lang, 'sfInject.userTraceFlags.extendError'));
       showInjectToast(msg, true);
       return;
     }

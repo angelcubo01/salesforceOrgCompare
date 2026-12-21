@@ -30,6 +30,34 @@ export { isCommandPaletteShortcut } from '../../shared/commandPaletteBridge.js';
 
 const MAX_TOTAL_RESULTS = 18;
 
+/** Icon for a metadata result, by artifact type; anything unknown gets the generic file icon. */
+const METADATA_ICONS = Object.freeze({
+  ApexClass: 'file-code', ApexTrigger: 'activity', ApexPage: 'file-code', ApexComponent: 'file-code',
+  LWC: 'components', Aura: 'components', PermissionSet: 'shield-check', Profile: 'shield-check', FlexiPage: 'table-options'
+});
+const SCRIPT_ICON = 'terminal-2';
+const GENERIC_ICON = 'file-code';
+
+/** Row = icon + name, with the category as a quiet tag at the right. The category is NOT repeated as a "Group ›" prefix. */
+function buildRowContent(button, { iconName, group, name }) {
+  const main = document.createElement('span');
+  main.className = 'quick-open-option-main';
+  const icon = document.createElement('span');
+  icon.className = 'quick-open-row-icon';
+  icon.appendChild(createIcon(iconName, { size: 20 }));
+  const label = document.createElement('span');
+  label.className = 'quick-open-row-name';
+  label.textContent = name;
+  main.append(icon, label);
+  if (group && group.trim().toLocaleLowerCase() !== String(name).trim().toLocaleLowerCase()) {
+    const tag = document.createElement('span');
+    tag.className = 'quick-open-row-tag';
+    tag.textContent = group;
+    main.appendChild(tag);
+  }
+  button.appendChild(main);
+}
+
 let isOpen = false;
 let searchGeneration = 0;
 let activeResultIndex = -1;
@@ -142,24 +170,17 @@ function createToolOption(entry) {
   button.setAttribute('aria-disabled', entry.disabled ? 'true' : 'false');
   if (entry.disabled && entry.message) button.setAttribute('aria-description', entry.message);
 
-  const crumbs = document.createElement('span');
-  crumbs.className = 'quick-open-crumbs';
-  fillBreadcrumb(
-    crumbs,
-    entry.groupLabel || t('quickOpen.groupTools'),
-    entry.label || entry.workspaceLabel || entry.tool || ''
-  );
+  const toolName = entry.label || entry.workspaceLabel || entry.tool || '';
   if (isV2()) {
-    const main = document.createElement('span');
-    main.className = 'quick-open-option-main';
     const workspace = entry.workspaceId ? getWorkspaceById(entry.workspaceId) : null;
     const iconName = entry.toolId || entry.tool
       ? getToolIcon(entry.toolId || entry.tool)
       : workspace?.icon || 'command';
-    main.appendChild(createIcon(iconName, { size: 20 }));
-    main.appendChild(crumbs);
-    button.appendChild(main);
+    buildRowContent(button, { iconName, group: entry.type === 'tool' ? entry.workspaceLabel : '', name: toolName });
   } else {
+    const crumbs = document.createElement('span');
+    crumbs.className = 'quick-open-crumbs';
+    fillBreadcrumb(crumbs, entry.groupLabel || t('quickOpen.groupTools'), toolName);
     button.appendChild(crumbs);
   }
 
@@ -190,10 +211,14 @@ function createScriptOption(script) {
   button.type = 'button';
   button.className = 'quick-open-item quick-open-item--script';
   prepareOption(button);
-  const crumbs = document.createElement('span');
-  crumbs.className = 'quick-open-crumbs';
-  fillBreadcrumb(crumbs, t('quickOpen.groupAnonScripts'), script.name);
-  button.appendChild(crumbs);
+  if (isV2()) {
+    buildRowContent(button, { iconName: SCRIPT_ICON, group: '', name: script.name });
+  } else {
+    const crumbs = document.createElement('span');
+    crumbs.className = 'quick-open-crumbs';
+    fillBreadcrumb(crumbs, t('quickOpen.groupAnonScripts'), script.name);
+    button.appendChild(crumbs);
+  }
   button.addEventListener('click', () => {
     void (async () => {
       const ok = await openAnonymousApexSavedScript(script.id);
@@ -208,10 +233,14 @@ function createMetadataOption(entry) {
   button.type = 'button';
   button.className = metadataSearchItemClasses(entry.artType);
   prepareOption(button);
-  const crumbs = document.createElement('span');
-  crumbs.className = 'quick-open-crumbs';
-  fillBreadcrumb(crumbs, t(entry.categoryKey), entry.name);
-  button.appendChild(crumbs);
+  if (isV2()) {
+    buildRowContent(button, { iconName: METADATA_ICONS[entry.artType] || GENERIC_ICON, group: t(entry.categoryKey), name: entry.name });
+  } else {
+    const crumbs = document.createElement('span');
+    crumbs.className = 'quick-open-crumbs';
+    fillBreadcrumb(crumbs, t(entry.categoryKey), entry.name);
+    button.appendChild(crumbs);
+  }
   button.addEventListener('click', () => void selectMetadataResult(entry));
   return button;
 }
@@ -227,9 +256,19 @@ function renderResults(results, payload) {
   }
 
   const fragment = document.createDocumentFragment();
-  for (const entry of tools) fragment.appendChild(createToolOption(entry));
-  for (const script of scripts) fragment.appendChild(createScriptOption(script));
-  for (const entry of metadata) fragment.appendChild(createMetadataOption(entry));
+  let lastGroup = null;
+  const heading = (label) => {
+    if (!isV2() || !label || label === lastGroup) return;
+    lastGroup = label;
+    const h = document.createElement('div');
+    h.className = 'quick-open-group-heading';
+    h.setAttribute('role', 'presentation');
+    h.textContent = label;
+    fragment.appendChild(h);
+  };
+  for (const entry of tools) { heading(entry.groupLabel); fragment.appendChild(createToolOption(entry)); }
+  for (const script of scripts) { heading(t('quickOpen.groupAnonScripts')); fragment.appendChild(createScriptOption(script)); }
+  for (const entry of metadata) { heading(t(entry.categoryKey)); fragment.appendChild(createMetadataOption(entry)); }
   results.appendChild(fragment);
   results.classList.remove('hidden');
   syncInputExpanded(true);

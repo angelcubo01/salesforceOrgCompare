@@ -5,6 +5,14 @@ export function element(doc, tag, className = '', text = null) {
   if (text != null) node.textContent = String(text);
   return node;
 }
+/**
+ * Marks one of our surfaces with the app theme. The colours are defined per surface (see styles.css), never on the Salesforce page,
+ * so nothing outside our own DOM changes. Anything that is not 'light' is dark, like the app.
+ */
+export function applySfocTheme(node, theme) {
+  if (node) node.setAttribute('data-sfoc-theme', theme === 'light' ? 'light' : 'dark');
+  return node;
+}
 const PATHS = {
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   shield: 'M12 3l8 3v6c0 5-8 9-8 9S4 17 4 12V6l8-3zM8 12l3 3 5-6',

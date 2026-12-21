@@ -67,7 +67,9 @@ async function openViewer(context, extensionId, worker, { mockResponse }) {
   await page.goto(`chrome-extension://${extensionId}/code/apex-log-viewer.html?k=${encodeURIComponent(key)}`, {
     waitUntil: 'domcontentloaded'
   });
-  await expect(page.locator('#apexLogNetworkSegments')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#apexLogTab-network')).toBeVisible({ timeout: 30_000 });
+  await page.locator('#apexLogTab-network').click();
+  await expect(page.locator('#apexLogNetworkSegments')).toBeAttached({ timeout: 30_000 });
   return page;
 }
 
@@ -169,8 +171,10 @@ test('viewer shows configured log objects under Network', async ({ extensionCont
   });
 
   const segment = page.locator('#apexLogNetworkSegments [data-mode="customLogs"]');
-  await expect(segment).toHaveText('Logs personalizados');
-  await segment.click();
+  await page.locator('#apexLogTab-network').hover();
+  const menuItem = page.locator('.apex-log-tab-menu-item[data-sub="customLogs"]');
+  await expect(menuItem).toHaveText('Logs personalizados');
+  await menuItem.click();
   await expect(segment).toHaveClass(/is-active/);
   await expect(page.locator('#apexLogNetworkSegments [data-mode="debug"]')).not.toHaveClass(/is-active/);
 
@@ -196,8 +200,9 @@ test('viewer shows configured log objects under Network', async ({ extensionCont
 test('viewer hides the segment when no log objects are configured', async ({ extensionContext, extensionId, extensionWorker }) => {
   await setCustomObjects(extensionWorker, []);
   const page = await openViewer(extensionContext, extensionId, extensionWorker, { mockResponse: { ok: true, objects: [] } });
-  await expect(page.locator('#apexLogNetworkSegments [data-mode="debug"]')).toBeVisible();
-  await expect(page.locator('#apexLogNetworkSegments [data-mode="customLogs"]')).toHaveCount(0);
+  await page.locator('#apexLogTab-network').hover();
+  await expect(page.locator('.apex-log-tab-menu-item[data-sub="debug"]')).toBeVisible();
+  await expect(page.locator('.apex-log-tab-menu-item[data-sub="customLogs"]')).toHaveCount(0);
   expect(await page.evaluate(() => window.__customLogRequests.length)).toBe(0);
   await page.close();
 });
@@ -230,7 +235,8 @@ test('viewer paints log objects from the log itself when the org has none (Apex 
         : original(message, ...rest);
   });
   await page.goto(`chrome-extension://${extensionId}/code/apex-log-viewer.html?k=${encodeURIComponent(key)}`, { waitUntil: 'domcontentloaded' });
-  await page.locator('#apexLogNetworkSegments [data-mode="customLogs"]').click();
+  await page.locator('#apexLogTab-network').hover();
+  await page.locator('.apex-log-tab-menu-item[data-sub="customLogs"]').click();
 
   const table = page.locator('#apexLogNetworkSectionMount .apex-log-custom-logs-table');
   await expect(table.locator('th')).toHaveText(['Línea log', 'Apex_Class__c', 'Apex_Stack_Trace__c']);

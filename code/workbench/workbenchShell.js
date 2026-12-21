@@ -1509,6 +1509,67 @@ function renderMarketingCapabilities() {
   }
 }
 
+// Demo video from the project website. The poster is the only thing fetched up front; the MP4 (about 24 MB) is requested
+// only when the user presses play, so opening the home never downloads it. A broken or offline request shows a link instead.
+const MARKETING_VIDEO = Object.freeze({
+  poster: 'https://salesforceorgcompare.com/assets/img/video-poster.webp',
+  src: 'https://salesforceorgcompare.com/assets/img/salesforce-org-compare-en.mp4',
+  page: 'https://salesforceorgcompare.com/'
+});
+
+function createMarketingVideo() {
+  const box = el('figure', 'workbench-marketing-video');
+  const frame = el('div', 'workbench-marketing-video-frame');
+  const poster = el('img', 'workbench-marketing-video-poster');
+  poster.src = MARKETING_VIDEO.poster;
+  poster.alt = '';
+  poster.loading = 'lazy';
+  poster.decoding = 'async';
+  frame.appendChild(poster);
+
+  const play = el('button', 'workbench-marketing-video-play');
+  play.type = 'button';
+  play.setAttribute('aria-label', t('workbench.marketing.video.play'));
+  play.appendChild(createIcon('player-play', { size: 24 }));
+  frame.appendChild(play);
+
+  const fallback = el('div', 'workbench-marketing-video-fallback');
+  fallback.hidden = true;
+  fallback.appendChild(el('p', '', t('workbench.marketing.video.error')));
+  const openLink = el('a', 'workbench-marketing-video-link', t('workbench.marketing.video.open'));
+  openLink.href = MARKETING_VIDEO.page;
+  openLink.target = '_blank';
+  openLink.rel = 'noopener noreferrer';
+  fallback.appendChild(openLink);
+  frame.appendChild(fallback);
+
+  const showFallback = () => { poster.hidden = true; play.hidden = true; video.hidden = true; fallback.hidden = false; };
+  const video = el('video', 'workbench-marketing-video-player');
+  video.controls = true;
+  video.playsInline = true;
+  video.preload = 'none';
+  video.poster = MARKETING_VIDEO.poster;
+  video.setAttribute('aria-label', t('workbench.marketing.video.label'));
+  video.hidden = true;
+  video.addEventListener('error', showFallback);
+  frame.appendChild(video);
+
+  play.addEventListener('click', () => {
+    play.hidden = true;
+    poster.hidden = true;
+    video.hidden = false;
+    if (!video.src) video.src = MARKETING_VIDEO.src;
+    void video.play().catch(() => {});
+  });
+
+  box.appendChild(frame);
+  const caption = el('figcaption', 'workbench-marketing-video-caption');
+  caption.appendChild(el('span', 'workbench-marketing-video-kicker', t('workbench.marketing.video.label')));
+  caption.appendChild(el('span', '', t('workbench.marketing.video.caption')));
+  box.appendChild(caption);
+  return box;
+}
+
 function createMarketingPreview() {
   const preview = el('div', 'workbench-marketing-preview workbench-marketing-preview--commercial');
   preview.setAttribute('aria-hidden', 'true');
@@ -1644,7 +1705,7 @@ function decorateLanding() {
   }
   heroCopy.appendChild(stats);
   header.appendChild(heroCopy);
-  header.appendChild(createMarketingPreview());
+  header.appendChild(createMarketingVideo());
 
   const capabilities = el('section', 'workbench-marketing-section workbench-capabilities');
   capabilities.id = 'workbenchCapabilities';

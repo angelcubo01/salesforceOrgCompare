@@ -2,6 +2,7 @@ import '../shared/installEarlyExceptionCapture.js';
 import { loadMonaco, createSingleEditor } from './editor/monaco.js';
 import { loadLang, t } from '../shared/i18n.js';
 import { loadExtensionSettings, applyUiThemeToDocument } from '../shared/extensionSettings.js';
+import { setupSfocSelects } from './ui/sfocSelect.js';
 import { bg } from './core/bridge.js';
 import { apexViewerIdbTake } from './lib/apexViewerIdb.js';
 import { ApexSourceWorkspace } from './lib/apexSourceWorkspace.js';
@@ -24,6 +25,12 @@ function classNameFrom(source, title) { return String(source || '').match(/\b(?:
 function sourceFileName(tab) { return `${tab?.className || 'Apex'}.${tab?.resourceType === 'ApexTrigger' ? 'trigger' : 'cls'}`; }
 function viewerOrgLabel(payload) { try { return String(payload?.orgLabel || '').trim() || new URL(String(payload?.instanceUrl || '')).hostname; } catch { return ''; } }
 function renderViewerOrg(el, payload) { const label = viewerOrgLabel(payload); el.hidden = !label; el.textContent = label ? t('apexSourceViewer.environment', { environment: label }) : ''; el.title = label; }
+/** Which card a failure gets: a missing session is the yellow "org not authorized" card, an absent class a warning, the rest red. */
+function failureKind(reason) {
+  if (reason === 'NO_SID') return 'unauthorized';
+  if (reason === 'NOT_FOUND' || reason === 'SOURCE_UNAVAILABLE' || reason === 'ORG_NOT_SAVED') return 'warning';
+  return 'error';
+}
 function errorText(reason) {
   const key = { NOT_FOUND: 'apexSourceViewer.errorNotFound', SOURCE_UNAVAILABLE: 'apexSourceViewer.sourceUnavailable', NO_SID: 'apexSourceViewer.errorNoSession', ORG_NOT_SAVED: 'apexSourceViewer.errorNoOrg' }[reason];
   return t(key || 'apexSourceViewer.errorSalesforce');
@@ -52,13 +59,13 @@ async function chooseDefinition(candidates) {
 }
 
 async function main() {
-  await loadLang(); await loadExtensionSettings(); applyUiThemeToDocument(document);
+  await loadLang(); await loadExtensionSettings(); applyUiThemeToDocument(document); setupSfocSelects();
   const backBtn = document.getElementById('apexSrcViewerBack'); const downloadBtn = document.getElementById('apexSrcViewerDownload');
   const titleEl = document.getElementById('apexSrcViewerTitle'); const orgEl = document.getElementById('apexSrcViewerOrg'); const mount = document.getElementById('apexSrcViewerMount');
-  const tabsEl = document.getElementById('apexSrcViewerTabs'); const emptyEl = document.getElementById('apexSrcViewerEmpty'); const liveEl = document.getElementById('apexSrcViewerLive'); const errorEl = document.getElementById('apexSrcViewerError');
+  const tabsEl = document.getElementById('apexSrcViewerTabs'); const stateEl = document.getElementById('apexSrcViewerState'); const liveEl = document.getElementById('apexSrcViewerLive'); tabsEl.setAttribute('aria-label', t('apexSourceViewer.tabsAria'));
   document.querySelectorAll('[data-i18n]').forEach((el) => { const key = el.getAttribute('data-i18n'); if (key) el.textContent = t(key); });
   const openLogiOnMount = new URLSearchParams(location.search).get('logi') === '1';
-  const query = getQueryKeys(); const { sid, k, idb, line, column } = query; let payload = await loadPayload(sid, k, idb); let payloadError = '';
+  const query = getQueryKeys(); const { sid, k, idb, line, column } = query; let payload = await loadPayload(sid, k, idb); let payloadError = ''; let payloadReason = '';
   if (!payload && query.orgId && (query.sourceId || query.sourceName)) {
     try {
       const response = await bg({ type: 'apexSource:get', orgId: query.orgId, sourceId: query.sourceId, sourceName: query.sourceName, sourceType: query.sourceType });
@@ -66,17 +73,30 @@ async function main() {
         const source = response.source;
         const extension = source.type === 'ApexTrigger' ? 'trigger' : 'cls';
         payload = { title: `${source.name}.${extension}`, content: String(source.body || ''), downloadFileName: `${source.name}.${extension}`, orgId: response.org?.id || query.orgId, orgLabel: response.org?.label || '', instanceUrl: response.org?.instanceUrl || '', resourceId: source.id || query.sourceId, resourceName: source.name || query.sourceName, resourceType: source.type || query.sourceType };
-      } else payloadError = errorText(response?.reason || response?.error);
-    } catch { payloadError = errorText('SALESFORCE_ERROR'); }
+      } else { payloadReason = response?.reason || response?.error || 'SALESFORCE_ERROR'; payloadError = errorText(payloadReason); }
+    } catch { payloadReason = 'SALESFORCE_ERROR'; payloadError = errorText('SALESFORCE_ERROR'); }
   }
   if (!payload || !mount) {
-    titleEl.textContent = payloadError || t('apexLogViewer.missingPayload'); downloadBtn.disabled = true;
-    renderStandaloneViewerState(mount, { kind: 'error', title: payloadError || t('apexLogViewer.missingPayload'), description: t('state.error.description') }); return;
+    document.documentElement.classList.add('apex-src-no-content');
+    titleEl.textContent = query.sourceName || ''; downloadBtn.disabled = true;
+    const kind = payloadReason ? failureKind(payloadReason) : 'error';
+    renderStandaloneViewerState(stateEl || mount, {
+      kind,
+      title: kind === 'unauthorized' ? t('state.unauthorizedTitle') : (payloadError || t('apexSourceViewer.missingPayload')),
+      description: kind === 'unauthorized' ? payloadError : (payloadReason ? t('apexSourceViewer.failureHint') : t('apexSourceViewer.missingPayloadHint')),
+      action: payloadReason && payloadReason !== 'ORG_NOT_SAVED' ? { label: t('apexSourceViewer.retry'), onClick: () => window.location.reload() } : undefined
+    });
+    if (stateEl) stateEl.hidden = false;
+    backBtn.addEventListener('click', () => { if (window.opener && !window.opener.closed) window.close(); else if (window.history.length > 1) window.history.back(); else window.close(); });
+    return;
   }
   let monaco; let editor;
   try { monaco = await loadMonaco(); editor = createSingleEditor(monaco, mount); } catch {
     titleEl.textContent = t('apexLogViewer.monacoError'); downloadBtn.disabled = true;
-    renderStandaloneViewerState(mount, { kind: 'error', title: t('apexLogViewer.monacoError'), description: t('state.error.description') }); return;
+    document.documentElement.classList.add('apex-src-no-content');
+    renderStandaloneViewerState(stateEl || mount, { kind: 'error', title: t('apexLogViewer.monacoError'), description: t('state.error.description'), action: { label: t('apexSourceViewer.retry'), onClick: () => window.location.reload() } });
+    if (stateEl) stateEl.hidden = false;
+    return;
   }
   const syncShareUrl = (tab) => {
     if (!tab?.orgId || (!tab.classId && !tab.className)) return;
@@ -86,6 +106,7 @@ async function main() {
     if (line > 0) url.searchParams.set('line', String(line)); if (column > 1) url.searchParams.set('column', String(column));
     history.replaceState(null, '', url.href);
   };
+  const goBack = () => { if (window.opener && !window.opener.closed) window.close(); else if (window.history.length > 1) window.history.back(); else window.close(); };
   let workspace; let navDecorations = []; let hover = null;
   let activeLogiTab = null;
   const sourceSurface = {
@@ -105,32 +126,122 @@ async function main() {
     }
   };
   const sourceChatContext = () => buildLogiChatContext(sourceSurface, APEX_SOURCE_ACTION_IDS[0], sourceSurface.getContext());
+  const TAB_ICON_CLASS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/></svg>';
+  const TAB_ICON_TRIGGER = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
+  /** The card that replaces the editor while the active class is loading, failed, or there is nothing open. */
+  const renderActiveState = (active, hasTabs) => {
+    let options = null;
+    if (!hasTabs) options = { kind: 'empty', title: t('apexSourceViewer.noTabs'), description: t('apexSourceViewer.noTabsHint'), action: { label: t('apexLogViewer.back'), onClick: goBack } };
+    else if (active?.state === 'loading') options = { kind: 'loading', title: t('apexSourceViewer.loading'), description: sourceFileName(active) };
+    else if (active?.state === 'error') {
+      const kind = failureKind(active.error);
+      options = {
+        kind,
+        title: kind === 'unauthorized' ? t('state.unauthorizedTitle') : sourceFileName(active),
+        description: errorText(active.error),
+        action: active.error !== 'ORG_NOT_SAVED' && active.loadRequest ? { label: t('apexSourceViewer.retry'), onClick: () => startDefinitionLoad(active, active.loadRequest, active.navigationSymbol) } : undefined
+      };
+    }
+    const signature = options ? JSON.stringify([active?.tabId, options.kind, options.description]) : '';
+    if (stateEl.dataset.signature === signature && !stateEl.hidden === Boolean(options)) return;
+    stateEl.dataset.signature = signature;
+    if (!options) { stateEl.hidden = true; stateEl.replaceChildren(); mount.style.visibility = ''; return; }
+    renderStandaloneViewerState(stateEl, options);
+    stateEl.hidden = false; mount.style.visibility = 'hidden';
+  };
+  // Tabs that do not fit never scroll: they move to a "More" list that opens downwards (with its own vertical scroll).
+  const moreWrap = document.getElementById('apexSrcViewerMore'); const moreBtn = document.getElementById('apexSrcViewerMoreBtn'); const moreMenu = document.getElementById('apexSrcViewerMoreMenu');
+  const moreCount = document.getElementById('apexSrcViewerMoreCount'); const moreLabel = document.getElementById('apexSrcViewerMoreLabel');
+  const closeMoreMenu = () => { moreMenu.hidden = true; moreBtn.setAttribute('aria-expanded', 'false'); };
+  const openMoreMenu = () => { moreMenu.hidden = false; moreBtn.setAttribute('aria-expanded', 'true'); moreMenu.querySelector('button')?.focus(); };
+  moreBtn.addEventListener('click', (event) => { event.stopPropagation(); if (moreMenu.hidden) openMoreMenu(); else closeMoreMenu(); });
+  document.addEventListener('click', (event) => { if (!moreMenu.hidden && !event.target.closest('#apexSrcViewerMore')) closeMoreMenu(); });
+  moreMenu.addEventListener('keydown', (event) => {
+    const items = [...moreMenu.querySelectorAll('button')]; const i = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown') { event.preventDefault(); items[(i + 1) % items.length]?.focus(); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus(); }
+    else if (event.key === 'Escape') { event.preventDefault(); closeMoreMenu(); moreBtn.focus(); }
+  });
+  let lastTabs = { tabs: [], activeId: null };
+  const layoutTabs = () => {
+    const wraps = [...tabsEl.querySelectorAll('.apex-src-tab-wrap')];
+    for (const wrap of wraps) wrap.hidden = false;
+    moreWrap.hidden = true; moreMenu.replaceChildren(); closeMoreMenu();
+    const { tabs, activeId } = lastTabs;
+    if (wraps.length < 2) return;
+    const barStyle = getComputedStyle(tabsEl);
+    // usable width = the strip minus its own padding (the scrollWidth overshoot came from ignoring it)
+    const barWidth = tabsEl.clientWidth - (parseFloat(barStyle.paddingLeft) || 0) - (parseFloat(barStyle.paddingRight) || 0) - 1;
+    const gap = parseFloat(barStyle.columnGap) || 0;
+    const widths = wraps.map((wrap) => wrap.offsetWidth);
+    const total = widths.reduce((sum, w) => sum + w, 0) + gap * (wraps.length - 1);
+    if (total <= barWidth) return;
+    // there is not room for everything: reserve space for the More button and keep as many tabs as fit
+    moreWrap.hidden = false;
+    const reserved = moreWrap.offsetWidth + gap;
+    const activeIndex = Math.max(0, tabs.findIndex((tab) => tab.tabId === activeId));
+    let used = 0; const visible = new Set();
+    // the active tab is always shown; then the others in order while they fit
+    used += widths[activeIndex]; visible.add(activeIndex);
+    for (let i = 0; i < wraps.length; i++) {
+      if (visible.has(i)) continue;
+      if (used + gap + widths[i] + reserved > barWidth) continue;
+      used += gap + widths[i]; visible.add(i);
+    }
+    const hidden = [];
+    wraps.forEach((wrap, i) => { if (visible.has(i)) return; wrap.hidden = true; hidden.push(tabs[i]); });
+    moreCount.textContent = String(hidden.length);
+    moreLabel.textContent = t('apexSourceViewer.more');
+    moreBtn.setAttribute('aria-label', t('apexSourceViewer.moreAria', { count: hidden.length }));
+    moreMenu.replaceChildren(...hidden.map((tab) => {
+      const item = document.createElement('button'); item.type = 'button'; item.setAttribute('role', 'menuitem');
+      item.className = 'apex-src-more-item' + (tab.state === 'error' ? ' is-error' : '');
+      item.title = sourceFileName(tab) + (tab.orgLabel ? ' · ' + tab.orgLabel : '');
+      const icon = document.createElement('span'); icon.className = 'apex-src-tab-icon'; icon.setAttribute('aria-hidden', 'true'); icon.innerHTML = tab.resourceType === 'ApexTrigger' ? TAB_ICON_TRIGGER : TAB_ICON_CLASS;
+      const name = document.createElement('span'); name.className = 'apex-src-more-name'; name.textContent = sourceFileName(tab);
+      const status = document.createElement('span'); status.className = 'apex-src-more-status';
+      if (tab.state === 'loading') { status.classList.add('is-loading'); status.setAttribute('aria-label', t('apexSourceViewer.statusLoading')); }
+      else if (tab.state === 'error') { status.classList.add('is-error'); status.textContent = '!'; status.setAttribute('aria-label', errorText(tab.error)); }
+      const close = document.createElement('span'); close.className = 'apex-src-more-close'; close.setAttribute('role', 'button'); close.setAttribute('aria-label', t('apexSourceViewer.closeTab', { name: sourceFileName(tab) })); close.title = t('apexSourceViewer.closeTab', { name: sourceFileName(tab) });
+      close.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+      close.addEventListener('click', (event) => { event.stopPropagation(); workspace.close(tab.tabId); });
+      item.append(icon, name, status, close);
+      item.addEventListener('click', () => { closeMoreMenu(); workspace.activate(tab.tabId); document.getElementById('apex-src-tab-' + tab.tabId)?.focus(); });
+      return item;
+    }));
+  };
+  window.addEventListener('resize', () => requestAnimationFrame(layoutTabs));
   const render = ({ tabs, activeId }) => {
-    tabsEl.replaceChildren(); emptyEl.hidden = tabs.length !== 0; mount.hidden = tabs.length === 0;
+    tabsEl.replaceChildren(); mount.hidden = tabs.length === 0;
+    document.documentElement.classList.toggle('apex-src-multi', tabs.length > 1);
+    document.documentElement.classList.toggle('apex-src-no-tabs', tabs.length === 0);
     const active = tabs.find((tab) => tab.tabId === activeId);
     if (active) {
       titleEl.textContent = sourceFileName(active); document.title = sourceFileName(active);
       renderViewerOrg(orgEl, active); downloadBtn.disabled = active.state !== 'ready';
       if (active.state === 'ready') syncShareUrl(active);
-    } else { titleEl.textContent = t('docTitle.apexSource'); downloadBtn.disabled = true; orgEl.hidden = true; }
-    errorEl.hidden = active?.state !== 'error'; errorEl.textContent = active?.state === 'error' ? errorText(active.error) : '';
+    } else { titleEl.textContent = String(t('docTitle.apexSource')).split(' · ')[0]; downloadBtn.disabled = true; orgEl.hidden = true; }
+    renderActiveState(active, tabs.length > 0);
     for (const tab of tabs) {
-      const wrap = document.createElement('div'); wrap.className = 'apex-src-tab-wrap';
-      const button = document.createElement('button'); button.type = 'button'; button.className = `apex-src-tab${tab.tabId === activeId ? ' is-active' : ''}${tab.state === 'error' ? ' is-error' : ''}`;
-      button.id = `apex-src-tab-${tab.tabId}`; button.setAttribute('role', 'tab'); button.setAttribute('aria-controls', 'apexSrcViewerMount'); button.setAttribute('aria-selected', String(tab.tabId === activeId)); button.tabIndex = tab.tabId === activeId ? 0 : -1; button.title = sourceFileName(tab);
+      const isActive = tab.tabId === activeId;
+      const wrap = document.createElement('div'); wrap.className = 'apex-src-tab-wrap' + (isActive ? ' is-active' : '') + (tab.state === 'error' ? ' is-error' : ''); wrap.setAttribute('role', 'presentation');
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'apex-src-tab' + (isActive ? ' is-active' : '') + (tab.state === 'error' ? ' is-error' : '') + (tab.state === 'loading' ? ' is-loading' : '');
+      button.id = 'apex-src-tab-' + tab.tabId; button.setAttribute('role', 'tab'); button.setAttribute('aria-controls', 'apexSrcViewerMount'); button.setAttribute('aria-selected', String(isActive)); button.tabIndex = isActive ? 0 : -1;
+      button.title = sourceFileName(tab) + (tab.orgLabel ? ' · ' + tab.orgLabel : '');
+      const icon = document.createElement('span'); icon.className = 'apex-src-tab-icon'; icon.setAttribute('aria-hidden', 'true'); icon.innerHTML = tab.resourceType === 'ApexTrigger' ? TAB_ICON_TRIGGER : TAB_ICON_CLASS;
       const name = document.createElement('span'); name.className = 'apex-src-tab-name'; name.textContent = sourceFileName(tab);
-      button.append(name);
-      if (tab.state === 'loading') { const spin = document.createElement('span'); spin.className = 'apex-src-tab-spinner'; spin.setAttribute('aria-label', t('apexSourceViewer.loading')); const loading = document.createElement('span'); loading.className = 'apex-src-tab-loading'; loading.textContent = t('apexSourceViewer.loading'); button.append(spin, loading); }
-      if (tab.pendingNavigation) { const pending = document.createElement('span'); pending.className = 'apex-src-tab-pending'; pending.textContent = '•'; pending.title = t('apexSourceViewer.pendingNavigation'); button.append(pending); }
-      if (tab.state === 'error') { const error = document.createElement('span'); error.className = 'apex-src-tab-error'; error.textContent = '!'; error.title = errorText(tab.error); button.append(error); }
-      const close = document.createElement('button'); close.type = 'button'; close.className = 'apex-src-tab-close'; close.textContent = '×'; close.setAttribute('aria-label', t('apexSourceViewer.closeTab', { name: sourceFileName(tab) }));
-      close.onclick = (event) => { event.stopPropagation(); workspace.close(tab.tabId); }; close.onkeydown = (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); workspace.close(tab.tabId); } };
-      if (tab.state === 'error') { const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'apex-src-tab-retry'; retry.textContent = t('apexSourceViewer.retry'); retry.onclick = (event) => { event.stopPropagation(); if (tab.loadRequest) startDefinitionLoad(tab, tab.loadRequest, tab.navigationSymbol); }; wrap.append(retry); }
+      button.append(icon, name);
+      if (tab.state === 'loading') { const spin = document.createElement('span'); spin.className = 'apex-src-tab-spinner'; spin.setAttribute('role', 'img'); spin.setAttribute('aria-label', t('apexSourceViewer.loading')); button.append(spin); }
+      else if (tab.state === 'error') { const error = document.createElement('span'); error.className = 'apex-src-tab-error'; error.setAttribute('role', 'img'); error.setAttribute('aria-label', errorText(tab.error)); error.title = errorText(tab.error); error.textContent = '!'; button.append(error); }
+      else if (tab.pendingNavigation) { const pending = document.createElement('span'); pending.className = 'apex-src-tab-pending'; pending.setAttribute('role', 'img'); pending.setAttribute('aria-label', t('apexSourceViewer.pendingNavigation')); pending.title = t('apexSourceViewer.pendingNavigation'); button.append(pending); }
+      const close = document.createElement('span'); close.className = 'apex-src-tab-close'; close.setAttribute('aria-hidden', 'true'); close.title = t('apexSourceViewer.closeTab', { name: sourceFileName(tab) });
+      close.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+      close.onclick = (event) => { event.stopPropagation(); workspace.close(tab.tabId); };
       button.onclick = () => workspace.activate(tab.tabId); button.onauxclick = (event) => { if (event.button === 1) { event.preventDefault(); workspace.close(tab.tabId); } };
-      button.onkeydown = (event) => tabKeyDown(event, tab.tabId); wrap.append(button, close); tabsEl.append(wrap);
+      button.setAttribute('aria-keyshortcuts', 'Delete Control+W'); button.onkeydown = (event) => { if (event.key === 'Delete') { event.preventDefault(); workspace.close(tab.tabId); return; } tabKeyDown(event, tab.tabId); }; button.append(close); wrap.append(button); tabsEl.append(wrap);
     }
-    if (activeId) document.getElementById(`apex-src-tab-${activeId}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    if (active?.state === 'loading') liveEl.textContent = `${sourceFileName(active)}: ${t('apexSourceViewer.loading')}`;
+    lastTabs = { tabs, activeId }; layoutTabs();
+    if (active?.state === 'loading') liveEl.textContent = sourceFileName(active) + ': ' + t('apexSourceViewer.loading');
     else if (active?.state === 'error') liveEl.textContent = errorText(active.error); else liveEl.textContent = '';
     const logiTarget = JSON.stringify([activeId, active?.state]);
     if (activeLogiTab !== logiTarget) {
@@ -209,8 +320,7 @@ async function main() {
     else if (event.altKey && /^[1-9]$/.test(event.key)) workspace.activate(workspace.order[Number(event.key) - 1]);
   });
   downloadBtn.addEventListener('click', () => { const tab = workspace.activeTab; if (tab?.state === 'ready') downloadTextFile(tab.model.getValue(), sanitizeDownloadFilename(sourceFileName(tab))); });
-  const goBack = () => { if (window.opener && !window.opener.closed) window.close(); else if (window.history.length > 1) window.history.back(); else window.close(); };
-  backBtn.addEventListener('click', goBack); document.getElementById('apexSrcViewerEmptyBack').addEventListener('click', goBack);
+  backBtn.addEventListener('click', goBack);
   window.addEventListener('beforeunload', () => workspace.dispose(), { once: true });
 }
 setupStandaloneCommandPalette();

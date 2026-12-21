@@ -7,7 +7,7 @@ import {
   renderSummaryChips,
   wireSearchFilter
 } from './analysisTableUtils.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 import { parseDebugMessage, formatJsonPretty } from './jsonMessageParser.js';
 
 /**
@@ -48,7 +48,7 @@ export function renderDebugView(mount, parsed, onJump, t) {
       { label: t('apexLogViewer.summary.jsonMessages'), value: String(withJson) }
     ]);
     if (!list.length) {
-      listEl.innerHTML = `<p class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.debug'))}</p>`;
+      listEl.innerHTML = `<p class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.debug'))}</p>`;
       listSection?.querySelector('.apex-log-show-more-wrap')?.remove();
       return;
     }

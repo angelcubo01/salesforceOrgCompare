@@ -9,7 +9,7 @@ import {
   renderSummaryChips,
   wireSearchFilter
 } from './analysisTableUtils.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 
 /**
  * @param {object} parsed
@@ -90,7 +90,7 @@ export function renderErrorsView(mount, parsed, onJump, t) {
           </div>
         </section>
       </div>`
-        : `<p class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.errors'))}</p>`
+        : `<p class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.errors'))}</p>`
     }`;
 
   if (!totalCount) {

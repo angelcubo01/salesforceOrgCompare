@@ -7,7 +7,7 @@ import {
   mountSegmentControl,
   mountShowMoreFooter
 } from './analysisTableUtils.js';
-import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading.js';
+import { panelSectionHeading, wirePanelHelpButtons, emptyCardHtml } from './panelSectionHeading.js';
 
 /**
  * @param {string} section
@@ -19,7 +19,7 @@ import { panelSectionHeading, wirePanelHelpButtons } from './panelSectionHeading
  */
 function renderProfilingTable(section, rows, ctrl, t, onJump, tableWrap) {
   if (!rows?.length) {
-    return `<p class="apex-log-empty">${escapeHtml(t(`apexLogViewer.empty.profiling${section}`))}</p>`;
+    return `<p class="apex-log-empty">${emptyCardHtml(t(`apexLogViewer.empty.profiling${section}`))}</p>`;
   }
   const visible = ctrl.slice(rows);
   const rowsHtml = visible
@@ -68,7 +68,7 @@ export function renderProfilingView(mount, parsed, onJump, t) {
         <div id="apexLogProfilingSegment"></div>
       </div>
       <div id="apexLogProfilingContent" class="apex-log-panel-content"></div>`
-        : `<p class="apex-log-empty">${escapeHtml(t('apexLogViewer.empty.profiling'))}</p>`
+        : `<p class="apex-log-empty">${emptyCardHtml(t('apexLogViewer.empty.profiling'))}</p>`
     }`;
   if (!hasAny) return;
 

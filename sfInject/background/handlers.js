@@ -18,6 +18,7 @@ import { fetchApexClassSource } from '../../shared/apexClassSource.js';
 import { buildOrgPicklistLabel } from '../../shared/orgPrefs.js';
 import { instanceUrlsReferToSameOrg } from '../../shared/orgDiscovery.js';
 import { loadLang } from '../../shared/i18n.js';
+import { getUiTheme, loadExtensionSettings } from '../../shared/extensionSettings.js';
 import {
   getSfInjectSettingsSnapshot,
   isSfInjectIntegrationEnabled,
@@ -344,7 +345,9 @@ export async function handleSfInjectMessage(message, sender) {
         settings.integrations[CACHE_RELOAD_INTEGRATION] = false;
       }
       const lang = await loadLang();
-      return { ok: true, settings, lang };
+      // the injected palette and user modal follow the app theme the same way they follow its language
+      await loadExtensionSettings();
+      return { ok: true, settings, lang, uiTheme: getUiTheme() };
     }
     case 'sfInject:saveSettings': {
       // Nunca permitir que una página web (content script) cambie ajustes.

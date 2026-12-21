@@ -8541,14 +8541,14 @@ body.artifact-generate-package-xml:not(.artifact-generate-package-xml-compare) .
   padding: 8px 16px;
   border-radius: 6px;
   border: 1px solid #dc2626;
-  background: rgba(220, 38, 38, 0.12);
-  color: #fca5a5;
+  background: #3b1d26;
+  color: #fecaca;
   font-weight: 600;
   cursor: pointer;
 }
 
 .deploy-status-cancel-btn:hover:not(:disabled) {
-  background: rgba(220, 38, 38, 0.24);
+  background: #4d2230;
 }
 
 .deploy-status-cancel-btn:disabled {
