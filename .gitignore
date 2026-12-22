@@ -73,3 +73,4 @@ scripts/*
 !scripts/sync-marked-vendor.mjs
 !scripts/sync-dompurify-vendor.mjs
 !scripts/sync-flow-graph-vendor.mjs
+!scripts/sync-posthog-js-vendor.mjs
