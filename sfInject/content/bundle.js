@@ -18,15 +18,15 @@
     }
     return cachedIsMac;
   }
+  var SEP = " + ";
   function macCombo(modifiersText, key2) {
     const symbols = new Set(
       modifiersText.split("+").map((part) => MAC_MODIFIERS[part.trim().toLowerCase()]).filter(Boolean)
     );
-    const prefix = MAC_MODIFIER_ORDER.filter((symbol) => symbols.has(symbol)).join("");
+    const modifiers = MAC_MODIFIER_ORDER.filter((symbol) => symbols.has(symbol));
     const lowerKey = key2.toLowerCase();
-    if (CLICK_WORDS.has(lowerKey)) return `${prefix}+${key2}`;
-    if (ENTER_KEYS.has(lowerKey)) return `${prefix}\u21B5`;
-    return `${prefix}${key2.toUpperCase()}`;
+    const last = CLICK_WORDS.has(lowerKey) ? key2 : ENTER_KEYS.has(lowerKey) ? "\u21B5" : key2.toUpperCase();
+    return [...modifiers, last].join(SEP);
   }
   function formatShortcut(shortcut, mac = isMacPlatform()) {
     const text = String(shortcut || "");
