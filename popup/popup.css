@@ -591,18 +591,37 @@ li.dragging {
 }
 
 body.popup-welcome-active {
-  padding: clamp(8px, 2.5vw, 16px);
+  min-height: 440px;
+  overflow: hidden;
 }
 
-body.popup-welcome-active > :not(#popupWelcomeModal) {
-  display: none;
+.popup-welcome-modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--sfoc-z-modal, 1500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.popup-welcome-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
 }
 
 .popup-welcome-panel {
+  position: relative;
+  box-sizing: border-box;
   display: grid;
   justify-items: center;
   gap: 16px;
-  padding: 24px;
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 24px 28px;
   text-align: center;
 }
 

@@ -14,7 +14,7 @@ async function openWelcome({ extensionContext, extensionId, extensionWorker }, t
     sfocOnboardingSeen: { firstInstallWelcomeDismissed: false }
   });
   const page = await extensionContext.newPage();
-  await page.setViewportSize({ width: 320, height: 280 });
+  await page.setViewportSize({ width: 560, height: 480 });
   await page.goto(`chrome-extension://${extensionId}/popup/popup.html`);
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-ui-theme', theme);
@@ -50,7 +50,10 @@ for (const [theme, language, code] of [['dark', 'English', 'en'], ['light', 'Esp
     try {
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByRole('heading')).toBeFocused();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(560);
+      const panel = await dialog.boundingBox();
+      expect(panel.width).toBeGreaterThanOrEqual(380);
+      expect(Math.abs(panel.x + panel.width / 2 - 280)).toBeLessThanOrEqual(2);
       const results = await new AxeBuilder({ page }).include('#popupWelcomeModal')
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
       expect(results.violations).toEqual([]);

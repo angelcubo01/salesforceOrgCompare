@@ -97,6 +97,7 @@
     </footer>
 
     <div id="popupWelcomeModal" class="popup-welcome-modal hidden" aria-hidden="true">
+      <div class="popup-welcome-backdrop" aria-hidden="true"></div>
       <div class="popup-welcome-panel" role="dialog" aria-modal="true" aria-labelledby="popupWelcomeTitle">
         <img class="popup-welcome-logo" src="../icons/icon-128.png" width="40" height="40" alt="" />
         <h2 id="popupWelcomeTitle" class="popup-welcome-title" tabindex="-1" data-i18n="popup.welcome.chooseLanguage">Choose your language</h2>
@@ -115,11 +116,11 @@
           </button>
         </div>
         <div class="popup-welcome-themes" role="group" data-i18n-aria-label="settings.uiTheme">
-          <button type="button" class="popup-welcome-theme" data-theme="light" aria-pressed="false">
-            <span aria-hidden="true">&#9728;</span> <span data-i18n="settings.uiThemeLight"></span>
+          <button type="button" class="popup-welcome-theme" data-theme="light" data-settings-icon="sun" aria-pressed="false">
+            <span data-i18n="settings.uiThemeLight"></span>
           </button>
-          <button type="button" class="popup-welcome-theme" data-theme="dark" aria-pressed="false">
-            <span aria-hidden="true">&#9790;</span> <span data-i18n="settings.uiThemeDark"></span>
+          <button type="button" class="popup-welcome-theme" data-theme="dark" data-settings-icon="moon" aria-pressed="false">
+            <span data-i18n="settings.uiThemeDark"></span>
           </button>
         </div>
         <button type="button" id="popupWelcomeContinue" class="popup-welcome-primary" data-i18n="popup.welcome.continue"></button>
