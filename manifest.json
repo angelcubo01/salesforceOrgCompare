@@ -4,8 +4,8 @@
   "manifest_version": 3,
   "incognito": "split",
   "name": "Salesforce Org Compare",
-  "version": "4.6.0",
-  "description": "Compare Salesforce orgs using your browser session.",
+  "version": "5.0.0",
+  "description": "Compare, test and debug Salesforce orgs with your browser session: metadata diff, Apex tests, SOQL, debug logs and more.",
   "homepage_url": "https://salesforceorgcompare.com/",
   "icons": {
     "16": "icons/icon-16.png",

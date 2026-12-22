@@ -176,7 +176,8 @@ test('Flow Analyzer ignores an obsolete response and reports protected metadata'
   await expect(page.locator('#faLeftVersion')).toHaveValue('protected');
   await expect(page.locator('#faStatus')).toContainText(/protected|protegidos/i);
   await expect.poll(() => page.evaluate(() => window.flowUsage.some(entry => entry.success === false && entry.reason === 'PROTECTED' && entry.phase === 'analyze'))).toBe(true);
-  await expect.poll(() => page.evaluate(() => window.flowUsage.some(entry => entry.kind === 'extension_failure' && entry.reason === 'PROTECTED'))).toBe(true);
+  // A protected flow is an org restriction, not an extension fault: nothing is sent as a failure event.
+  await expect.poll(() => page.evaluate(() => window.flowUsage.some(entry => entry.kind === 'extension_failure'))).toBe(false);
   await page.evaluate(() => window.finishOld());
   await expect(page.locator('#faLeftVersion')).toHaveValue('protected');
   await expect(page.locator('#faStatus')).toContainText(/protected|protegidos/i);

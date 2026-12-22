@@ -5,6 +5,7 @@ import {
   shortcutFromKeyboardEvent
 } from '../content/setupCommandPaletteUtils.js';
 import { openSfocModal } from '../../code/ui/sfocModal.js';
+import { formatShortcut } from '../../shared/platformShortcuts.js';
 
 const PALETTE_ANON_SCRIPTS_KEY = 'sfoc_setup_palette_anon_scripts';
 
@@ -32,7 +33,7 @@ export async function openSetupCommandPaletteSettingsModal(translate) {
   const capture = document.createElement('input');
   capture.type = 'text';
   capture.readOnly = true;
-  capture.value = shortcut || DEFAULT_SETUP_COMMAND_PALETTE_SHORTCUT;
+  capture.value = formatShortcut(shortcut || DEFAULT_SETUP_COMMAND_PALETTE_SHORTCUT);
   capture.className = 'settings-input';
   capture.setAttribute('aria-label', translate('settings.sfInjectSetupCommandPaletteShortcut'));
   capture.addEventListener('keydown', (event) => {
@@ -41,7 +42,7 @@ export async function openSetupCommandPaletteSettingsModal(translate) {
     event.preventDefault();
     event.stopPropagation();
     shortcut = normalizeSetupCommandPaletteShortcut(next);
-    capture.value = shortcut;
+    capture.value = formatShortcut(shortcut);
   });
   const reset = document.createElement('button');
   reset.type = 'button';
@@ -49,7 +50,7 @@ export async function openSetupCommandPaletteSettingsModal(translate) {
   reset.textContent = translate('settings.sfInjectSetupCommandPaletteShortcutReset');
   reset.addEventListener('click', () => {
     shortcut = DEFAULT_SETUP_COMMAND_PALETTE_SHORTCUT;
-    capture.value = shortcut;
+    capture.value = formatShortcut(shortcut);
     capture.focus();
   });
   body.append(hint, capture, reset);

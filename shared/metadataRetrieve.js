@@ -151,7 +151,9 @@ async function metadataSoapCall(instanceUrl, sid, apiVersion, bodyInnerXml) {
     const summary = `[MetadataSOAP] HTTP ${res.status} ${res.statusText || ''} url=${url}${
       detail ? ` detail=${detail}` : ''
     }`;
-    console.error(summary);
+    // warn, not error: a rejected SOAP call is an org/session/permission outcome and must not
+    // show up in chrome://extensions "Errors" as an extension fault.
+    console.warn(summary);
     const err = new Error(metadataSoapHttpErrorMessage(res.status, detail));
     err.status = res.status;
     err.url = url;
@@ -275,7 +277,7 @@ async function retrieveSingleTypeZip(instanceUrl, sid, apiVersion, typeName, mem
 
     // If finished but no ZIP, treat as error and surface message/state if present
     if (done && !zipBase64) {
-      console.error('[MetadataRetrieve] Finished without ZIP', {
+      console.warn('[MetadataRetrieve] Finished without ZIP', {
         asyncId,
         state,
         message: msg,
@@ -289,7 +291,7 @@ async function retrieveSingleTypeZip(instanceUrl, sid, apiVersion, typeName, mem
     await retrievePollDelay(pollIntervalMs, isCancelled);
   }
 
-  console.error('[MetadataRetrieve] Timed out waiting for retrieve', {
+  console.warn('[MetadataRetrieve] Timed out waiting for retrieve', {
     asyncId,
     attempts: maxAttempts,
   });
@@ -387,7 +389,7 @@ export async function retrievePackageXmlZip(instanceUrl, sid, apiVersion, packag
     }
 
     if (done && !zipBase64) {
-      console.error('[MetadataRetrieve] Finished without ZIP (package.xml)', {
+      console.warn('[MetadataRetrieve] Finished without ZIP (package.xml)', {
         asyncId,
         state: stateVal,
         message: msg,

@@ -14,8 +14,8 @@ Salesforce Org Compare bundles the open-source components listed below, or reimp
 | Driver.js | 1.8.0 | MIT | Guided onboarding tours | `vendor/driver.js/` |
 | marked | 18.4.0 | MIT | Markdown parser for the Logi chat renderer | `vendor/marked/` |
 | Tabler Icons | 3.46.0 | MIT | Interface icon sprite (subset) | `code/assets/tabler-icons.svg` |
-| PostHog JS | 1.379.0 | Apache-2.0 | Optional usage telemetry, error reports, surveys | `vendor/posthog-js/` |
-| DOMPurify | 3.4.16 | MPL-2.0 OR Apache-2.0 | HTML sanitization of the Logi chat output | `vendor/dompurify/` |
+| PostHog JS | 1.467.3 | Apache-2.0 | Optional usage telemetry, error reports, surveys | `vendor/posthog-js/` |
+| DOMPurify | 3.5.2 | MPL-2.0 OR Apache-2.0 | HTML sanitization of the Logi chat output | `vendor/dompurify/` |
 | DOMPurify (embedded) | 3.0.5 (inside Monaco) | MPL-2.0 OR Apache-2.0 | HTML sanitization used internally by Monaco Editor | inside `vendor/monaco-editor/` |
 | Salesforce Inspector Reloaded | — | MIT | Reimplemented patterns (see below) | `shared/`, `background/` |
 
@@ -77,7 +77,7 @@ Licensed under the Apache License, Version 2.0. You may obtain a copy of the Lic
 - **Repository:** https://github.com/cure53/DOMPurify
 - **License:** Apache License 2.0 or Mozilla Public License 2.0 (dual-licensed)
 - **Copyright:** Copyright Cure53 and other contributors
-- **Usage:** Two separate copies. (1) DOMPurify 3.4.16 is vendored in `vendor/dompurify/` and sanitizes the HTML the Logi chat renders from model output (the license texts ship next to it). (2) An older copy is embedded inside the Monaco Editor bundle and used by it internally. (jsPDF can load DOMPurify as an optional dependency, but it is not bundled with the extension.)
+- **Usage:** Two separate copies. (1) DOMPurify 3.5.2 is vendored in `vendor/dompurify/` and sanitizes the HTML the Logi chat renders from model output (the license texts ship next to it). (2) An older copy is embedded inside the Monaco Editor bundle and used by it internally. (jsPDF can load DOMPurify as an optional dependency, but it is not bundled with the extension.)
 
 ---
 

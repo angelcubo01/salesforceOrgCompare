@@ -5,6 +5,7 @@ import {
   recordViewerShortcutFromKeyboardEvent
 } from '../content/recordViewerShortcutUtils.js';
 import { openSfocModal } from '../../code/ui/sfocModal.js';
+import { formatShortcut } from '../../shared/platformShortcuts.js';
 
 /** Configuración de teclado para View All Data & Editor. */
 export async function openRecordViewerSettingsModal(translate) {
@@ -16,18 +17,18 @@ export async function openRecordViewerSettingsModal(translate) {
   hint.textContent = translate('settings.sfInjectRecordViewerShortcutHint');
   const capture = document.createElement('input');
   capture.type = 'text'; capture.readOnly = true; capture.className = 'settings-input';
-  capture.value = shortcut || DEFAULT_RECORD_VIEWER_SHORTCUT;
+  capture.value = formatShortcut(shortcut || DEFAULT_RECORD_VIEWER_SHORTCUT);
   capture.setAttribute('aria-label', translate('settings.sfInjectRecordViewerShortcut'));
   capture.addEventListener('keydown', (event) => {
     const next = recordViewerShortcutFromKeyboardEvent(event);
     if (!next) return;
     event.preventDefault(); event.stopPropagation();
-    shortcut = normalizeRecordViewerShortcut(next); capture.value = shortcut;
+    shortcut = normalizeRecordViewerShortcut(next); capture.value = formatShortcut(shortcut);
   });
   const reset = document.createElement('button');
   reset.type = 'button'; reset.className = 'settings-secondary';
   reset.textContent = translate('settings.sfInjectRecordViewerShortcutReset');
-  reset.addEventListener('click', () => { shortcut = DEFAULT_RECORD_VIEWER_SHORTCUT; capture.value = shortcut; capture.focus(); });
+  reset.addEventListener('click', () => { shortcut = DEFAULT_RECORD_VIEWER_SHORTCUT; capture.value = formatShortcut(shortcut); capture.focus(); });
   body.append(hint, capture, reset);
   openSfocModal({
     id: 'settingsSfInjectRecordViewerModal', title: translate('settings.sfInjectRecordViewerConfigureTitle'), body,

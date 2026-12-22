@@ -1,5 +1,46 @@
 /* SFOC sfInject content script (bundled; do not edit) */
 (() => {
+  // shared/platformShortcuts.js
+  var MAC_MODIFIER_ORDER = ["\u2303", "\u2325", "\u21E7", "\u2318"];
+  var MAC_MODIFIERS = { ctrl: "\u2318", alt: "\u2325", shift: "\u21E7", "may\xFAs": "\u21E7", maj: "\u21E7" };
+  var ENTER_KEYS = /* @__PURE__ */ new Set(["enter", "intro", "entr\xE9e"]);
+  var CLICK_WORDS = /* @__PURE__ */ new Set(["clic", "click"]);
+  var COMBO_RE = /\b((?:(?:Ctrl|Alt|Shift|Mayús|Maj)\s*\+\s*)+)(clic|click|Enter|Intro|Entrée|[A-Za-z0-9](?![\wÀ-ÿ]))/g;
+  var cachedIsMac = null;
+  function isMacPlatform() {
+    if (cachedIsMac !== null) return cachedIsMac;
+    try {
+      const nav = typeof navigator !== "undefined" ? navigator : null;
+      const platform = String(nav?.userAgentData?.platform || nav?.platform || "");
+      cachedIsMac = /mac|iphone|ipad|ipod/i.test(platform);
+    } catch {
+      cachedIsMac = false;
+    }
+    return cachedIsMac;
+  }
+  function macCombo(modifiersText, key2) {
+    const symbols = new Set(
+      modifiersText.split("+").map((part) => MAC_MODIFIERS[part.trim().toLowerCase()]).filter(Boolean)
+    );
+    const prefix = MAC_MODIFIER_ORDER.filter((symbol) => symbols.has(symbol)).join("");
+    const lowerKey = key2.toLowerCase();
+    if (CLICK_WORDS.has(lowerKey)) return `${prefix}+${key2}`;
+    if (ENTER_KEYS.has(lowerKey)) return `${prefix}\u21B5`;
+    return `${prefix}${key2.toUpperCase()}`;
+  }
+  function formatShortcut(shortcut, mac = isMacPlatform()) {
+    const text = String(shortcut || "");
+    if (!mac) return text;
+    return text.replace(COMBO_RE, (_, modifiers, key2) => macCombo(modifiers, key2));
+  }
+  function localizeShortcutText(text, mac = isMacPlatform()) {
+    if (typeof text !== "string" || !/Ctrl|Cmd|Alt\s*\+|Shift\s*\+|Mayús\s*\+|Maj\s*\+|⌘/.test(text)) return text;
+    let out = text.replace(/\s*\([^()]*\s(?:en|on|sur)\s+(?:Mac|macOS)\)/g, "").replace(/\s*\([⌘⇧⌥⌃][^()]*\)/g, "").replace(/Ctrl\+(\w+)\s*\/\s*Cmd\+\1/g, "Ctrl+$1").replace(/Ctrl\s*\/\s*(?:Cmd|⌘|Meta)\b/g, "Ctrl").replace(/Ctrl\s*\/\s*⌘/g, "Ctrl").replace(/\bCmd\b/g, "Ctrl");
+    if (!mac) return out;
+    out = formatShortcut(out, true).replace(/\bCtrl\b/g, "\u2318");
+    return out;
+  }
+
   // shared/i18n/external.js
   var external_es = {
     "external.flowReview.elements": "Elementos",
@@ -2603,7 +2644,7 @@
       const path = nested ? key2.slice(prefix.length).split(".") : [key2.slice(prefix.length)];
       let target = result;
       for (const segment of path.slice(0, -1)) target = target[segment] ||= {};
-      target[path.at(-1)] = value;
+      target[path.at(-1)] = localizeShortcutText(value);
     }
     groupCache.set(cacheKey, result);
     return result;
@@ -7630,7 +7671,7 @@
     input.setAttribute("autocomplete", "off");
     const hint = doc.createElement("p");
     hint.className = "sfoc-setup-palette-hint";
-    hint.textContent = `${copy.hint} \xB7 ${ctx.shortcut || DEFAULT_SETUP_COMMAND_PALETTE_SHORTCUT}`;
+    hint.textContent = `${copy.hint} \xB7 ${formatShortcut(ctx.shortcut || DEFAULT_SETUP_COMMAND_PALETTE_SHORTCUT)}`;
     const results = doc.createElement("div");
     results.className = "sfoc-setup-palette-results";
     results.setAttribute("role", "listbox");

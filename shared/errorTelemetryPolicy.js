@@ -1,9 +1,28 @@
 /**
  * Clasificación central de errores para telemetría PostHog.
- * benign → descartar | operational → analytics | bug → $exception
+ *
+ *   benign       → descartar (ruido de Monaco/Dockview/ciclo de vida)
+ *   operational  → descartar (culpa del usuario, de la org, de Salesforce o de la red)
+ *   bug          → `$exception` (fallo de código de la extensión o petición propia mal formada)
+ *
+ * `operational` ya no se envía a ningún sitio: se mantiene como categoría para que
+ * los llamadores y los tests distingan "descartado por ruido" de "descartado por no
+ * ser culpa nuestra".
+ *
+ * Orden: force_bug → Logi esperado → benigno → petición propia mal formada →
+ * usuario/org/red/Salesforce → regla por origen:
+ *   - error manejado (`error_handled=1`): solo es bug si se identifica como fallo de
+ *     código propio (TypeError, ReferenceError...). Cualquier otro se descarta.
+ *   - error no capturado: bug salvo lo descartado antes (equivale a lo que Chrome
+ *     mostraría en la página de errores de la extensión).
  */
 
 import { extractLogiReasonCode, isLogiExpectedError } from './logi/logiErrors.js';
+import {
+  OWN_REQUEST_FAULT_CODES,
+  getSalesforceErrorInfo,
+  isUserInputValidationText
+} from './salesforceErrorInfo.js';
 
 /** @typedef {'benign' | 'operational' | 'bug'} ErrorTelemetryCategory */
 
@@ -74,8 +93,6 @@ const OPERATIONAL_MESSAGE_MARKERS = [
   'package.xml vacío',
   'ApexTestQueueServlet'
 ];
-
-const SFOC_STACK_MARKERS = ['/code/', '/shared/', '/background/', '/popup/'];
 
 /**
  * Fallos de red, Salesforce o validación de entrada que no son bugs de aplicación.
@@ -156,14 +173,35 @@ export function toError(error) {
 }
 
 /**
+ * Nombre + mensaje (sin stack). Es lo que se usa para reconocer marcadores de texto:
+ * mirar el stack completo hacía que una línea cualquiera (p. ej. un frame de Monaco
+ * o la palabra `parentElement`) descartara un bug real de nuestro código.
  * @param {unknown} error
  * @param {Record<string, unknown>} [context]
  */
 function errorText(error, context = {}) {
   const err = toError(error);
-  const parts = [err.name, err.message, String(context.message || '')];
-  if (typeof err.stack === 'string') parts.push(err.stack);
-  return parts.join('\n');
+  return [err.name, err.message, String(context.message || '')].join('\n');
+}
+
+/** Primer frame del stack (`at fn (file:line:col)`), donde nació el error. */
+function topStackFrame(err) {
+  const stack = typeof err.stack === 'string' ? err.stack : '';
+  for (const line of stack.split('\n')) {
+    if (/^\s*at\s/.test(line)) return line.trim();
+  }
+  return '';
+}
+
+/**
+ * Texto sobre el que se decide si un error es ruido benigno: nombre, mensaje y
+ * solo el frame superior del stack.
+ * @param {unknown} error
+ * @param {Record<string, unknown>} [context]
+ */
+export function benignProbeText(error, context = {}) {
+  const err = toError(error);
+  return `${errorText(err, context)}\n${topStackFrame(err)}`;
 }
 
 /**
@@ -200,7 +238,39 @@ export function isBenignErrorText(text, context = {}) {
   return false;
 }
 
+/** Errores de JavaScript que indican un fallo de nuestro código. */
+const CODE_DEFECT_ERROR_NAMES = new Set(['TypeError', 'ReferenceError', 'RangeError', 'SyntaxError', 'EvalError', 'URIError']);
+
 /**
+ * `JSON.parse` / `res.json()` sobre una respuesta que no es JSON: casi siempre una
+ * página HTML de login, de mantenimiento o de un proxy corporativo, no un bug.
+ * @param {string} text
+ */
+function isNonJsonResponseParseText(text) {
+  return (
+    /\bis not valid JSON\b/.test(text) ||
+    /Unexpected token '?<'?/.test(text) ||
+    /Unexpected end of JSON input/.test(text) ||
+    /JSON\.parse: unexpected character/.test(text)
+  );
+}
+
+/**
+ * Es un fallo de una petición que construimos nosotros, con plantilla fija, y que
+ * Salesforce rechaza por mal formada. Solo cuenta si el llamador declara que la
+ * operación es propia (`sfoc_own_request`), ver `OWN_REQUEST_HANDLERS`.
+ * @param {unknown} error
+ * @param {Record<string, unknown>} [context]
+ */
+export function isOwnMalformedRequest(error, context = {}) {
+  if (context.sfoc_own_request !== true && context.sfoc_own_request !== 1) return false;
+  const info = getSalesforceErrorInfo(error);
+  const code = String(context.salesforceErrorCode || info.errorCode || '');
+  return OWN_REQUEST_FAULT_CODES.has(code);
+}
+
+/**
+ * Fallo causado por el usuario, la org, Salesforce o la red: nunca es culpa nuestra.
  * @param {unknown} error
  * @param {Record<string, unknown>} [context]
  */
@@ -213,25 +283,33 @@ export function isOperationalError(error, context = {}) {
     if (context.operational === true || context.operational === 1) return true;
   }
 
+  // Cualquier respuesta de error de Salesforce (HTTP, código o SOAP fault): la petición
+  // llegó y Salesforce la rechazó por permisos, datos, límites, sesión o sintaxis.
+  if (getSalesforceErrorInfo(error).isSalesforceApi) return true;
+  if (Number(context.status) >= 400 || context.salesforceErrorCode) return true;
+
   const hay = errorText(error, context);
   for (const m of OPERATIONAL_MESSAGE_MARKERS) {
     if (hay.includes(m)) return true;
   }
 
   if (isSalesforceOrNetworkOperationalText(hay)) return true;
+  // Solo para `Error` genéricos: un `SyntaxError: Invalid regular expression` es nuestro.
+  if (!isCodeDefect(error) && isUserInputValidationText(toError(error).message)) return true;
+  if (isNonJsonResponseParseText(hay)) return true;
 
   return false;
 }
 
 /**
+ * Error manejado que identificamos como fallo de código propio. Los errores
+ * genéricos (`new Error('...')`) lanzados al manejar una respuesta no cuentan:
+ * son mensajes de estado para el usuario, no defectos.
  * @param {unknown} error
- * @param {Record<string, unknown>} [context]
  */
-function hasSfocAppStack(error) {
+function isCodeDefect(error) {
   const err = toError(error);
-  const stack = String(err.stack || '');
-  if (!stack) return false;
-  return SFOC_STACK_MARKERS.some((m) => stack.includes(m));
+  return CODE_DEFECT_ERROR_NAMES.has(String(err.name || '')) || err.sfocBug === true;
 }
 
 /**
@@ -243,23 +321,17 @@ export function classifyError(error, context = {}) {
   if (context.force_bug) return 'bug';
   // Logi entitlement outcomes are EXPECTED, never bugs: a user outside the PostHog
   // cohort (LogiEntitlementError / LOGI_NOT_ENTITLED) or with telemetry off is not an
-  // incident, and must not become an $exception. A transient "check unavailable" is
-  // operational (analytics only).
+  // incident, and must not become an $exception.
   if (isLogiExpectedError(error) || isLogiExpectedError(String(context.reason || ''))) {
     const code = extractLogiReasonCode(error) || extractLogiReasonCode(String(context.reason || ''));
     return code === 'LOGI_ENTITLEMENT_UNAVAILABLE' ? 'operational' : 'benign';
   }
-  const hay = errorText(error, context);
-  if (isBenignErrorText(hay, context)) return 'benign';
+  if (isBenignErrorText(benignProbeText(error, context), context)) return 'benign';
+  if (isOwnMalformedRequest(error, context)) return 'bug';
   if (isOperationalError(error, context)) return 'operational';
 
-  const err = toError(error);
   const handled = context.error_handled === 1 || context.error_handled === true;
-
-  if (handled && !hasSfocAppStack(err)) {
-    const msg = String(err.message || '').trim();
-    if (msg && !hay.includes('chrome-extension://')) return 'operational';
-  }
+  if (handled) return isCodeDefect(error) ? 'bug' : 'operational';
 
   return 'bug';
 }

@@ -8,6 +8,7 @@
 import { state } from '../core/state.js';
 import { bg } from '../core/bridge.js';
 import { t } from '../../shared/i18n.js';
+import { formatShortcut } from '../../shared/platformShortcuts.js';
 import {
   buildConnectedUserTooltipLines,
   hasConnectedUser
@@ -447,7 +448,7 @@ export function refreshOrgUserDropdowns() {
     const { select, trigger, label, badge } = entry;
 
     label.textContent = selectedOptionLabel(select);
-    const shortcut = side === 'left' ? 'Alt+1' : 'Alt+2';
+    const shortcut = formatShortcut(side === 'left' ? 'Alt+1' : 'Alt+2');
     const keyboardLabel = t(side === 'left'
       ? 'orgDropdown.keyboardPrimary'
       : 'orgDropdown.keyboardSecondary', { shortcut });

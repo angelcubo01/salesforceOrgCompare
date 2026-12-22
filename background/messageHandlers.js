@@ -367,8 +367,9 @@ import {
 import { DEBUG_LOGS } from './config.js';
 import { appendTelemetryOptInLog, appendTelemetryOptOutLog, appendUsageLog, escapeSoqlLiteral } from './usageLog.js';
 import { captureLogiUsage } from './logi/posthogLogiTelemetry.js';
-import { sendPosthogException, sendPosthogOperationalFailure, maybeSendFirstOrgConnectedTelemetry } from './posthogTelemetry.js';
+import { sendPosthogException, maybeSendFirstOrgConnectedTelemetry } from './posthogTelemetry.js';
 import { classifyError, toError } from '../shared/errorTelemetryPolicy.js';
+import { getSalesforceErrorInfo, isOwnRequestHandler } from '../shared/salesforceErrorInfo.js';
 import { resolveTelemetryUserLabel } from './telemetryUserResolver.js';
 import { resolveOrgConnectedUser, resolveOrgConnectedUsers } from './orgConnectedUser.js';
 import {
@@ -500,26 +501,31 @@ import {
  */
 function replyHandlerError(reply, e, ctx = {}) {
   const err = toError(e);
+  const sf = getSalesforceErrorInfo(err);
+  const handlerType = String(reply?.handlerType || ctx.handler || '').slice(0, 64);
   const telemetryCtx = {
     error_handled: 1,
     error_source: 'service_worker.handler',
-    handler: String(ctx.handler || '').slice(0, 64),
+    handler: handlerType,
     artifact_type: String(ctx.artifact_type || 'ServiceWorker').slice(0, 64),
-    phase: String(ctx.phase || ctx.handler || 'handler').slice(0, 64),
-    reason: String(ctx.reason || err.code || '').slice(0, 64)
+    phase: String(ctx.phase || handlerType || 'handler').slice(0, 64),
+    reason: String(ctx.reason || err.code || '').slice(0, 64),
+    // Only handlers whose Salesforce requests are fully built by the extension can
+    // blame a "malformed request" answer on us (see OWN_REQUEST_HANDLERS).
+    ...(isOwnRequestHandler(handlerType) ? { sfoc_own_request: true } : {}),
+    ...(sf.status ? { status: sf.status } : {}),
+    ...(sf.errorCode ? { salesforceErrorCode: sf.errorCode } : {})
   };
-  const category = classifyError(err, telemetryCtx);
-  if (category === 'bug') {
+  // Failures caused by the user, the org, Salesforce or the network are not reported.
+  if (classifyError(err, telemetryCtx) === 'bug') {
     void sendPosthogException(err, telemetryCtx);
-  } else if (category === 'operational') {
-    void sendPosthogOperationalFailure({
-      artifactType: telemetryCtx.artifact_type,
-      phase: telemetryCtx.phase,
-      reason: telemetryCtx.reason || err.message,
-      error: String(err.message || '').slice(0, 200)
-    });
   }
-  reply({ ok: false, error: sanitizeUiError(e) });
+  reply({
+    ok: false,
+    error: sanitizeUiError(e),
+    ...(sf.errorCode ? { errorCode: sf.errorCode } : {}),
+    ...(sf.status ? { status: sf.status } : {})
+  });
 }
 
 /**
@@ -782,6 +788,8 @@ export function installMessageHandlers() {
         rawRespond(payload);
       }
     };
+    // Lets `replyHandlerError` know which handler failed without touching every call site.
+    reply.handlerType = typeof message?.type === 'string' ? message.type : '';
     (async () => {
       try {
         if (isSfInjectMessageType(message?.type)) {
@@ -1285,6 +1293,11 @@ export function installMessageHandlers() {
               const err = new Error(String(message.message || 'unknown').slice(0, 2000));
               if (message.name) err.name = String(message.name).slice(0, 128);
               if (message.stack) err.stack = String(message.stack).slice(0, 8000);
+              if (Number.isInteger(message.status)) err.status = message.status;
+              if (typeof message.salesforceErrorCode === 'string') {
+                err.salesforceErrorCode = message.salesforceErrorCode.slice(0, 64);
+              }
+              if (message.soapFault === true) err.soapFault = true;
               const ctx =
                 message.context && typeof message.context === 'object' ? message.context : {};
               const sent = await sendPosthogException(err, ctx);
@@ -2119,7 +2132,7 @@ export function installMessageHandlers() {
           }
           case 'environmentStatus:getAll': {
             try {
-              const result = await fetchAllEnvironmentStatusRows({ locale: message.locale, force: !!message.force });
+              const result = await fetchAllEnvironmentStatusRows({ locale: message.locale, force: !!message.force, activeOnly: message.activeOnly === true });
               reply(result);
             } catch (e) {
               replyHandlerError(reply, e);

@@ -1,6 +1,7 @@
 import { t } from '../../shared/i18n.js';
 import { classifyError, toError } from '../../shared/errorTelemetryPolicy.js';
 import { captureUsageLogOnClient } from '../../shared/posthogClient.js';
+import { recordHomeMilestone } from '../workbench/homeMilestones.js';
 
 /**
  * Mensajería con el service worker (background).
@@ -13,6 +14,7 @@ export async function bg(message) {
     }
     if (message?.type === 'usage:log') {
       void captureUsageLogOnClient(message.entry || {});
+      if (message.entry?.kind === 'codeComparison') void recordHomeMilestone('firstComparison');
     }
     const res = await chrome.runtime.sendMessage(message);
     if (res === undefined) {
@@ -22,20 +24,13 @@ export async function bg(message) {
   } catch (e) {
     const err = toError(e);
     const msg = String(err.message || e);
-    const category = classifyError(err, {});
     const phase = String(message?.type || 'sendMessage').slice(0, 64);
+    const ctx = { artifact_type: 'Bridge', phase, error_handled: 1 };
     try {
-      if (category === 'bug') {
+      // Solo fallos de código; SW dormido, extensión recargada o red no se reportan.
+      if (classifyError(err, ctx) === 'bug') {
         const { reportBug } = await import('../../shared/posthogClient.js');
-        reportBug(err, { artifact_type: 'Bridge', phase, error_handled: 1 });
-      } else if (category === 'operational') {
-        const { reportOperationalFailure } = await import('../../shared/posthogClient.js');
-        void reportOperationalFailure({
-          artifactType: 'Bridge',
-          phase,
-          reason: msg,
-          error: msg
-        });
+        reportBug(err, ctx);
       }
     } catch {
       /* telemetría no debe romper el bridge */

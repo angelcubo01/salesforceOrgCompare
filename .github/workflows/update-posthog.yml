@@ -1,0 +1,79 @@
+name: Update PostHog
+
+# Keeps the vendored posthog-js (vendor/posthog-js/) on the latest stable release.
+# Opens a pull request only when npm's `latest` tag is newer than what package.json pins.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Resolve latest stable posthog-js
+        id: version
+        run: |
+          latest=$(npm view posthog-js dist-tags.latest)
+          current=$(node -p "require('./package.json').devDependencies['posthog-js'].replace(/^[^0-9]*/, '')")
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          if [ "$latest" = "$current" ]; then
+            echo "posthog-js already at $current"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install the new version and regenerate vendored bundles
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          npm install "posthog-js@${{ steps.version.outputs.latest }}" --save-dev --ignore-scripts
+          # posthog-js can raise its dompurify requirement; keep that vendored copy aligned too.
+          npm run vendor:posthog-js
+          npm run vendor:dompurify
+
+      - name: Update version notices
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          ph=$(node -p "require('./node_modules/posthog-js/package.json').version")
+          dp=$(node -p "require('./node_modules/dompurify/package.json').version")
+          sed -i -E "s/^(\| PostHog JS \| )[0-9.]+( \|)/\1${ph}\2/" THIRD_PARTY_NOTICES.md
+          sed -i -E "s/^(\| DOMPurify \| )[0-9.]+( \|)/\1${dp}\2/" THIRD_PARTY_NOTICES.md
+          sed -i -E "s/(DOMPurify )[0-9.]+( is vendored)/\1${dp}\2/" THIRD_PARTY_NOTICES.md
+          sed -i -E "s/(\`posthog-js\` \^)[0-9.]+/\1${ph}/" docs/production-readiness/05-testing-ci-y-operaciones.md
+
+      - name: Run unit tests
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          node tests/ensureTelemetryConfig.mjs
+          npm test
+
+      - name: Open pull request
+        if: steps.version.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: chore/update-posthog-js
+          commit-message: 'chore: update posthog-js to ${{ steps.version.outputs.latest }}'
+          title: 'chore: update posthog-js to ${{ steps.version.outputs.latest }}'
+          body: |
+            Updates the vendored `posthog-js` from ${{ steps.version.outputs.current }} to ${{ steps.version.outputs.latest }} (npm `latest` tag).
+
+            - Regenerated `vendor/posthog-js/dist/` and `vendor/dompurify/` from `node_modules`.
+            - Unit tests passed in the workflow.
+            - Not run here: the Playwright e2e suite. Run the survey and onboarding specs before merging.
+
+            🤖 Opened by the Update PostHog workflow.
+          delete-branch: true

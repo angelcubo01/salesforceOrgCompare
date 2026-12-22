@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MARKETING_CAPABILITIES,
-  MARKETING_STEPS,
-  MARKETING_TRUST_ITEMS
+  MARKETING_STEPS
 } from '../code/workbench/landingContentRegistry.js';
 import { getCanonicalToolIds } from '../code/workbench/workspaceRegistry.js';
 import { USED_ICON_NAMES } from '../code/workbench/iconRegistry.js';
@@ -19,16 +18,13 @@ describe('landingContentRegistry', () => {
   it('solo utiliza iconos incluidos en el sprite local', () => {
     const iconNames = [
       ...MARKETING_CAPABILITIES.map(({ icon }) => icon),
-      ...MARKETING_STEPS.map(({ icon }) => icon),
-      ...MARKETING_TRUST_ITEMS.map(({ icon }) => icon)
+      ...MARKETING_STEPS.map(({ icon }) => icon)
     ];
     for (const icon of iconNames) expect(USED_ICON_NAMES).toContain(icon);
   });
 
-  it('declara el flujo en tres pasos y los cuatro estados de contexto', () => {
+  it('declara el flujo en tres pasos, cada uno con un ejemplo', () => {
     expect(MARKETING_STEPS.map(({ id }) => id)).toEqual(['connect', 'inspect', 'act']);
-    expect(MARKETING_TRUST_ITEMS.map(({ id }) => id)).toEqual([
-      'production', 'sandbox', 'read-only', 'risk'
-    ]);
+    for (const step of MARKETING_STEPS) expect(step.exampleKey).toMatch(/.example$/);
   });
 });

@@ -64,8 +64,6 @@ test('los picklists y las herramientas de una o dos orgs se manejan solo con tec
   const page = await openExtensionPage(context, extensionId, 'code/code.html');
   await waitForCodeBoot(page);
 
-  await expect(page.locator('.workbench-landing-shortcuts')).toContainText('Alt+1');
-  await expect(page.locator('.workbench-landing-shortcuts')).toContainText('↑↓ + Enter');
   await page.locator('#workbenchMarketingPrimaryCta').click();
   await expect(page.locator('#leftOrg')).toHaveValue('org-keyboard-a');
 
@@ -131,10 +129,10 @@ test('Classic y V2 comparten página y el popup aplica el cambio en la siguiente
   await expect(v2.locator('#workbenchMarketingHero')).toBeVisible();
   await expect(v2.locator('#workbenchLandingLogo')).toBeVisible();
   await expect(v2.locator('#workbenchLandingLogo')).toHaveAttribute('src', /logo-horizontal\.png$/);
-  await expect(v2.locator('#workbenchMarketingHero')).toContainText('Tus orgs Salesforce, bajo control.');
-  await expect(v2.locator('#workbenchCapabilityGrid .workbench-capability-card')).toHaveCount(6);
+  await expect(v2.locator('#workbenchMarketingHero')).toContainText('Haz más con tus orgs Salesforce.');
+  await expect(v2.locator('#workbenchCapabilityGrid .workbench-tool-card').first()).toBeVisible();
   await expect(v2.locator('.workbench-workflow-step')).toHaveCount(3);
-  await expect(v2.locator('.workbench-trust-badge')).toHaveCount(4);
+  await expect(v2.locator('.workbench-trust-badge')).toHaveCount(0);
 
   await v2.keyboard.press('Control+K');
   await expect(v2.locator('#quickOpenOverlay')).toHaveAttribute('aria-hidden', 'false');
@@ -224,17 +222,26 @@ test('la Home adapta sus capacidades a sfoc_feature_controls', async ({ extensio
 
   const page = await openExtensionPage(context, extensionId, 'code/code.html');
   await waitForCodeBoot(page);
-  await expect(page.locator('[data-capability-id="comparison"]')).toBeVisible();
-  await expect(page.locator('[data-capability-id="operations"]')).toHaveCount(0);
+  // Las herramientas ocultas por feature controls no se ofrecen en la Home; el resto sí.
+  const cards = page.locator('#workbenchCapabilityGrid .workbench-tool-card');
+  await expect(cards.first()).toBeVisible();
+  const titles = await cards.locator('.workbench-tool-card-title').allTextContents();
+  expect(titles.length).toBeGreaterThan(0);
+  for (const hidden of ['Debug Log Browser', 'Event Monitor', 'Org Limits', 'Deploy Status', 'Bulk Job Monitor', 'Field History', 'Dashboard de Límites', 'Historial de campos']) {
+    expect(titles.join('|')).not.toContain(hidden);
+  }
+  expect(titles.join('|')).toMatch(/Comparator|Comparador/);
+  // Con todas sus herramientas ocultas, la sección de operaciones desaparece del catálogo.
+  const sections = await page.locator('#workbenchCapabilityGrid .workbench-tool-catalog-section h3').allTextContents();
+  expect(sections.join('|')).not.toMatch(/Operations|Operaciones/);
   await expect(page.locator('#workbenchCategory-monitoring')).toBeHidden();
-  await expect(page.locator('#workbenchCapabilityGrid .workbench-capability-card')).toHaveCount(5);
 });
 
 test('barra superior, subbarra, herramientas sin vistas y command palette son operables por teclado', async ({ extensionContext: context, extensionId }) => {
   const page = await openExtensionPage(context, extensionId, 'code/code.html');
   await waitForCodeBoot(page);
   await expect(page.locator('#workbenchShell')).toBeVisible();
-  await expect(page.locator('.workbench-category-button')).toHaveCount(6);
+  await expect(page.locator('.workbench-category-button')).toHaveCount(7);
 
   await page.locator('#workbenchMarketingPrimaryCta').click();
   await expect(page.locator('body')).toHaveAttribute('data-workbench-workspace', 'comparator');
@@ -263,7 +270,7 @@ test('barra superior, subbarra, herramientas sin vistas y command palette son op
   const development = page.locator('#workbenchCategory-development');
   await development.click();
   await expect(page.locator('#workbenchSubbarRegion')).toHaveAttribute('aria-hidden', 'false');
-  await expect(page.locator('#workbenchToolSubbar .workbench-tool-button')).toHaveCount(6);
+  await expect(page.locator('#workbenchToolSubbar .workbench-tool-button')).toHaveCount(8);
   const apexWorkspaceButton = page.getByRole('button', { name: /Calidad Apex/ });
   await apexWorkspaceButton.click();
   await expect(page.locator('#workbenchSubbarRegion')).toHaveAttribute('aria-hidden', 'true');

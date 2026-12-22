@@ -42,6 +42,45 @@ export function isTabContentBlockedByAuth(tab, kind = 'apex') {
   return !tabHasSfocLocalSave(tab, kind);
 }
 
+/** Salesforce does not return the source of code it hides (managed packages): the body arrives as this literal text. */
+export const HIDDEN_SOURCE_MARKER = '(hidden)';
+
+/**
+ * Hidden source has nothing real to edit, validate or deploy, so the editor must be read-only.
+ * @param {unknown} content
+ * @returns {boolean}
+ */
+export function isHiddenSourceContent(content) {
+  return typeof content === 'string' && content.trim() === HIDDEN_SOURCE_MARKER;
+}
+
+/**
+ * A bundle (LWC/Aura) cannot be validated or deployed if ANY of its files is hidden: the deploy sends the whole bundle, so the text
+ * "(hidden)" would go where the code should be.
+ * @param {Map<string, { content?: string }> | Array<{ content?: string }> | null | undefined} files
+ * @returns {boolean}
+ */
+export function bundleHasHiddenSource(files) {
+  const list = files instanceof Map ? [...files.values()] : Array.isArray(files) ? files : [];
+  return list.some((file) => isHiddenSourceContent(file?.content));
+}
+
+/**
+ * Whether the editor must be read-only for this tab: no session and no local copy, or the source is hidden by Salesforce.
+ * For a bundle (LWC/Aura) the decision is per FILE, because a bundle can hold hidden and visible files.
+ * @param {{ sourceOrgId?: string | null, content?: string, files?: Array<{ fileName?: string, content?: string }> | Map<string, { content?: string }> }} tab
+ * @param {'apex' | 'bundle'} [kind]
+ * @param {string} [activeFileName]
+ * @returns {boolean}
+ */
+export function isTabEditorReadOnly(tab, kind = 'apex', activeFileName = '') {
+  if (!tab) return false;
+  if (isTabContentBlockedByAuth(tab, kind)) return true;
+  if (kind !== 'bundle') return isHiddenSourceContent(tab.content);
+  const files = tab.files instanceof Map ? tab.files : new Map((Array.isArray(tab.files) ? tab.files : []).map((file) => [file.fileName, file]));
+  return isHiddenSourceContent(files.get(activeFileName)?.content);
+}
+
 /**
  * @param {{ sourceOrgId?: string | null, pendingRemoteLoad?: boolean }} tab
  * @returns {boolean}

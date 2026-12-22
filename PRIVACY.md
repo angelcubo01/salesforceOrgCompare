@@ -81,7 +81,9 @@ When usage telemetry is enabled, PostHog also receives survey display and dismis
 
 ### Technical error reports (always on when PostHog is configured)
 
-Sanitized technical error reports (`$exception`) are sent to PostHog to improve stability **even when usage telemetry is disabled**. These reports exclude credentials, session tokens, and chat/log content; only error type, message, and truncated stack traces from extension code are included.
+Sanitized technical error reports (`$exception`) are sent to PostHog to improve stability **even when usage telemetry is disabled**. These reports exclude credentials, session tokens, and chat/log content; only error type, message, and truncated stack traces from extension code are included. Salesforce record and org IDs, e-mail addresses, org hostnames and long quoted values are masked in the message before it is sent.
+
+Only failures that are the extension's own are reported: defects in the extension's code, uncaught errors, and requests the extension builds itself that Salesforce rejects as malformed. Failures caused by what you do or by your org are **not** reported. Examples are an invalid SOQL query or REST request, an object you cannot describe because of permissions, a rejected deploy or record save, an expired session, API limits, network errors and invalid input.
 
 ### Logi usage telemetry
 

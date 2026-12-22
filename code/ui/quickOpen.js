@@ -25,15 +25,17 @@ import {
 import { createIcon } from '../workbench/iconRegistry.js';
 import { getToolIcon, getWorkspaceById } from '../workbench/workspaceRegistry.js';
 import { isCommandPaletteShortcut } from '../../shared/commandPaletteBridge.js';
+import { recordHomeMilestone } from '../workbench/homeMilestones.js';
+import { formatShortcut } from '../../shared/platformShortcuts.js';
 
 export { isCommandPaletteShortcut } from '../../shared/commandPaletteBridge.js';
 
 const MAX_TOTAL_RESULTS = 18;
 
 /** Icon for a metadata result, by artifact type; anything unknown gets the generic file icon. */
-const METADATA_ICONS = Object.freeze({
+export const METADATA_ICONS = Object.freeze({
   ApexClass: 'file-code', ApexTrigger: 'activity', ApexPage: 'file-code', ApexComponent: 'file-code',
-  LWC: 'components', Aura: 'components', PermissionSet: 'shield-check', Profile: 'shield-check', FlexiPage: 'table-options'
+  LWC: 'package-open', Aura: 'package-open', PermissionSet: 'shield-check', Profile: 'shield-check', FlexiPage: 'table-options'
 });
 const SCRIPT_ICON = 'terminal-2';
 const GENERIC_ICON = 'file-code';
@@ -66,8 +68,7 @@ let resultSequence = 0;
 
 /** Etiqueta del atajo principal para la UI. */
 export function getQuickOpenShortcutLabel() {
-  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || '');
-  return mac ? '⌘K' : 'Ctrl+K';
+  return formatShortcut('Ctrl+K');
 }
 
 function isV2() {
@@ -370,6 +371,7 @@ function runQuickOpenSearch() {
 
 export function openQuickOpen() {
   if (document.body.dataset.sfocModalOpen === 'true') return;
+  void recordHomeMilestone('commandPalette');
   const overlay = document.getElementById('quickOpenOverlay');
   const input = /** @type {HTMLInputElement | null} */ (document.getElementById('quickOpenInput'));
   const results = document.getElementById('quickOpenResults');

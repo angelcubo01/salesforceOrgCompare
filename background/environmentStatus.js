@@ -167,7 +167,10 @@ export async function fetchAllEnvironmentStatusRows(options = {}) {
   const locale = normalizeTrustLocale(options.locale || 'es');
   const [orgs, knownKeys] = await Promise.all([getOrderedSavedOrgs(), readKnownInstanceKeys()]);
   const authEntries = await Promise.all(orgs.map(async (org) => [org.id, await checkOrgAuthStatus(org, true)]));
-  const rows = await mapWithConcurrency(orgs, CONCURRENCY, (org) => collectSalesforceState(org, Object.fromEntries(authEntries)[org.id] || 'expired', knownKeys));
+  const authById = Object.fromEntries(authEntries);
+  // La home solo muestra orgs conectadas: las de sesión caducada no se consultan (ni Salesforce ni Trust).
+  const targetOrgs = options.activeOnly ? orgs.filter((org) => authById[org.id] === 'active') : orgs;
+  const rows = await mapWithConcurrency(targetOrgs, CONCURRENCY, (org) => collectSalesforceState(org, authById[org.id] || 'expired', knownKeys));
   await rememberInstanceKeys(Object.fromEntries(rows.filter((row) => row.instanceKey).map((row) => [row.orgId, row.instanceKey])));
 
   const keys = [...new Set(rows.map((row) => row.instanceKey).filter(Boolean))];

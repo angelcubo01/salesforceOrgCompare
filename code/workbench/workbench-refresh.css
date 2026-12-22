@@ -3764,30 +3764,26 @@ body[data-ui-mode="v2"] .workbench-tool-card-icon {
   color: var(--tool-color);
 }
 
-body[data-ui-mode="v2"] .workbench-tool-card-category {
-  color: var(--tool-color);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .065em;
-  text-transform: uppercase;
-}
-
+/* El título de la herramienta ocupa el sitio de la categoría (la sección ya agrupa las tarjetas): más grande y en blanco. */
 body[data-ui-mode="v2"] .workbench-tool-card-title {
   display: block;
-  margin: 17px 0 0;
-  color: var(--sfoc-text);
-  font-size: 16px;
-  font-weight: 760;
-  letter-spacing: -.015em;
-  line-height: 1.25;
+  min-width: 0;
+  margin: 0;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 780;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .workbench-tool-card-title { color: var(--sfoc-text); }
 
 body[data-ui-mode="v2"] .workbench-tool-card-description {
   display: block;
-  margin: 8px 0 0;
+  margin: 14px 0 0;
   color: var(--sfoc-text-muted);
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 body[data-ui-mode="v2"] .sfoc-driver-popover .sfoc-driver-step-badge {
@@ -3930,7 +3926,7 @@ body[data-ui-mode="v2"] .workbench-tool-card-action {
   margin-top: auto;
   padding-top: 14px;
   color: var(--tool-color);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 760;
 }
 
@@ -8510,3 +8506,83 @@ body[data-ui-mode="v2"] .permission-access-suggestion-notice {
   cursor: default;
 }
 html[data-ui-theme="light"] body[data-ui-mode="v2"] .permission-access-suggestion-notice { color: #92400e; }
+
+/* --- Edit code (Apex/Visualforce and LWC/Aura): one card ------------------------------------------------------------------------- */
+/* The loaded-file bar, the tabs and the editor used to be three separate blocks. They are rows of ONE card now: the panel body is the
+ * card and its rows are separated by hairlines, not by gaps. The empty state shows only while nothing is loaded and it is its own
+ * dotted surface; once a file is open there is no dotted background anywhere. */
+body[data-ui-mode="v2"] .quick-edit-panel-body {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--workbench-border);
+  border-radius: 14px;
+  background: var(--sfoc-bg-elevated);
+}
+
+/* row 1: file name + actions. It is part of the card, so no box of its own (this overrides the older boxed look) */
+body[data-ui-mode="v2"] .quick-edit-panel-body > .quick-edit-editor-toolbar,
+body[data-ui-mode="v2"] .quick-edit-panel-body:has(> .vscode-editor-shell > .vscode-tabs:not([hidden])) > .quick-edit-editor-toolbar {
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--workbench-border);
+  border-radius: 0;
+  background: var(--sfoc-bg-elevated);
+}
+
+/* row 2 + 3: tabs and editor, in a shell with no frame of its own */
+body[data-ui-mode="v2"] .quick-edit-panel-body > .vscode-editor-shell {
+  flex: 1 1 auto;
+  min-height: max(420px, calc(100dvh - 330px));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* tabs in the app's colours instead of the fixed VS Code greys */
+body[data-ui-mode="v2"] .quick-edit-panel .vscode-tabs {
+  --vscode-tab-bg: var(--sfoc-bg-elevated);
+  --vscode-tab-active-bg: var(--workbench-surface, var(--sfoc-bg-panel));
+  --vscode-tab-hover-bg: var(--workbench-hover);
+  --vscode-tab-inactive-fg: var(--workbench-muted);
+  --vscode-tab-active-fg: var(--workbench-text);
+  --vscode-tab-separator: var(--workbench-border);
+  --vscode-tab-accent: var(--sfoc-accent);
+  --vscode-tab-height: 38px;
+  border-bottom: 1px solid var(--workbench-border);
+}
+body[data-ui-mode="v2"] .quick-edit-panel .vscode-tab { font-size: 12.5px; font-weight: 600; }
+
+/* the empty state: only when nothing is loaded. With a file open it does not exist, so the dotted background cannot show under or
+ * beside the editor. :not(:has(...)) is tied to the tab bar, the same signal the rest of the panel already uses. */
+body[data-ui-mode="v2"] .quick-edit-panel .vscode-editor-shell > .vscode-tabs:not([hidden]) ~ .quick-edit-empty { display: none !important; }
+body[data-ui-mode="v2"] .quick-edit-panel .vscode-editor-shell > .vscode-tabs[hidden] ~ .quick-edit-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* nothing loaded: the card IS the dotted surface, so the empty state fills it and the card frame stays */
+body[data-ui-mode="v2"] .quick-edit-panel-body:has(> .vscode-editor-shell > .vscode-tabs[hidden]) {
+  background-color: var(--workbench-surface-muted, var(--workbench-surface));
+}
+
+/* the status lines sit inside the card too */
+body[data-ui-mode="v2"] .quick-edit-panel-body > :is(.quick-edit-status, .quick-edit-deploy-status):not(:empty) {
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--workbench-border);
+  background: var(--sfoc-bg-elevated);
+}
+body[data-ui-mode="v2"] .quick-edit-panel-body > :is(.quick-edit-status, .quick-edit-deploy-status):empty { display: none; }
+
+/* --- Home: the tool catalog shows four cards per row on wide screens ------------------------------------------------------------- */
+/* Steps down with the width so a card never gets too narrow to read its description: 4 -> 3 -> 2 -> 1. */
+body[data-ui-mode="v2"] .workbench-tool-catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1280px) { body[data-ui-mode="v2"] .workbench-tool-catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 960px) { body[data-ui-mode="v2"] .workbench-tool-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { body[data-ui-mode="v2"] .workbench-tool-catalog-grid { grid-template-columns: minmax(0, 1fr); } }

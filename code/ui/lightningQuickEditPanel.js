@@ -23,11 +23,13 @@ import {
 } from '../lib/quickEditDeployContext.js';
 import { setupCodeEditorSearch } from './codeEditorSearch.js';
 import { renderVscodeTabBar } from './vscodeTabs.js';
-import { pickNewestSourceMetadata, updateCodeEditorToolbarDisplay, findCodeEditorTabByArtifact, formatCodeEditorTabLabel, getOrgDisplayLabel, applyQuickEditLocalEditActionsVisibility, resolveCodeEditorLocalSavedAt } from './codeEditorToolbar.js';
+import { pickNewestSourceMetadata, updateCodeEditorToolbarDisplay, findCodeEditorTabByArtifact, formatCodeEditorTabLabel, formatCodeEditorDocTabLabel, getOrgDisplayLabel, applyQuickEditLocalEditActionsVisibility, resolveCodeEditorLocalSavedAt } from './codeEditorToolbar.js';
 import {
   isTabOrgAuthExpired,
   isOrgAuthActive,
   isTabContentBlockedByAuth,
+  isTabEditorReadOnly,
+  bundleHasHiddenSource,
   setTabPendingRemoteLoad,
   tabNeedsRemoteReload,
   markTabsPendingForRecoveredOrgs,
@@ -459,7 +461,7 @@ function syncEditorReadOnly() {
   const editor = lightningWorkbench.getEditor();
   if (!editor) return;
   const tab = getActiveTab();
-  editor.updateOptions({ readOnly: tab ? isTabContentBlockedByAuth(tab, 'bundle') : false });
+  editor.updateOptions({ readOnly: tab ? isTabEditorReadOnly({ ...tab, files: bundleState?.files }, 'bundle', bundleState?.activeFileName) : false });
 }
 
 function showTabAuthExpiredStatus(tab) {
@@ -760,7 +762,8 @@ function updateEditorActionButtons() {
   const isModified = hasBundle && hasActiveBundleUnsavedChanges();
   const deployOrgId = getDeployTargetOrgId();
   const isSandbox = isOrgSandbox(deployOrgId);
-  const canValidate = hasBundle && !isDeploying;
+  // a bundle with any hidden file (managed package) has no real source to validate or deploy
+  const canValidate = hasBundle && !isDeploying && !bundleHasHiddenSource(bundleState?.files);
   const canDeploy = canValidate && isSandbox;
 
   deployBtn.disabled = !canDeploy;
@@ -950,7 +953,7 @@ function renderBundleDocTabs() {
   renderVscodeTabBar(tabsEl, {
     tabs: editorSession.tabs.map((tab, index) => ({
       id: tab.id,
-      label: formatCodeEditorTabLabel(tab.bundleName, tab.sourceOrgId),
+      label: formatCodeEditorDocTabLabel(tab.bundleName, tab.sourceOrgId, editorSession.tabs, (item) => String(item.bundleName ?? '')),
       prefix: tab.artType,
       iconKind: tab.artType.toLowerCase(),
       sourceOrgId: tab.sourceOrgId || null,

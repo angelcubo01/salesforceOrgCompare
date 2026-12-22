@@ -34,6 +34,7 @@ import {
   toError
 } from '../shared/errorTelemetryPolicy.js';
 import { sanitizeExceptionContext } from '../shared/sanitizeExceptionContext.js';
+import { scrubExceptionText } from '../shared/scrubExceptionText.js';
 import { resolveTelemetryUserLabel, resolveSfUserContextForOrg } from './telemetryUserResolver.js';
 import { orgFieldsForTelemetry } from '../shared/telemetryOrgContext.js';
 import { buildSfocAiUserProperties } from '../shared/posthogAiUserContext.js';
@@ -500,8 +501,24 @@ export async function maybeReportInitialTelemetryPreference() {
 }
 
 /**
+ * Copy of the error whose message is scrubbed of customer data (IDs, e-mails, org
+ * hosts, quoted values). The stack is left as is: it only holds extension code paths.
+ * @param {Error} err
+ */
+function scrubbedErrorCopy(err) {
+  const copy = new Error(scrubExceptionText(String(err.message || 'unknown')));
+  copy.name = String(err.name || 'Error');
+  copy.stack = typeof err.stack === 'string' ? err.stack : undefined;
+  return copy;
+}
+
+/**
  * Envía `$exception` al Capture API (service worker).
  * No respeta `telemetryEnabled`: los errores técnicos se envían siempre (P0-001 transparencia).
+ *
+ * Solo llegan aquí los fallos de código de la extensión y las peticiones propias mal
+ * formadas (ver `classifyError`). Los fallos causados por el usuario, la org,
+ * Salesforce o la red se descartan sin enviar nada.
  * @param {unknown} error
  * @param {Record<string, string | number | boolean>} [context]
  */
@@ -518,47 +535,19 @@ export async function sendPosthogException(error, context = {}) {
   const installId = await getOrCreateTelemetryInstallId();
   const handled = context.error_handled === 1 || context.error_handled === true;
   const safeContext = sanitizeExceptionContext(context);
+  const safeErr = scrubbedErrorCopy(err);
 
   return postCaptureException(installId, {
     ...audienceParamsForEvent(ctx.audience),
     sfoc_source: 'extension',
-    $exception_type: String(err.name || 'Error').slice(0, 128),
-    $exception_message: String(err.message || 'unknown').slice(0, 2000),
+    $exception_type: String(safeErr.name || 'Error').slice(0, 128),
+    $exception_message: String(safeErr.message || 'unknown').slice(0, 2000),
     $exception_level: 'error',
-    $exception_fingerprint: buildPosthogExceptionFingerprint(err),
-    $exception_list: buildPosthogExceptionList(err, { handled }),
+    $exception_fingerprint: buildPosthogExceptionFingerprint(safeErr),
+    $exception_list: buildPosthogExceptionList(safeErr, { handled }),
     ...bugExceptionContext(context),
     ...safeContext
   });
-}
-
-/**
- * Fallo operacional (analytics, respeta telemetryEnabled).
- * @param {Record<string, unknown>} entry
- */
-export async function sendPosthogOperationalFailure(entry) {
-  try {
-    const cfg = await loadExtensionSettings();
-    if (cfg.telemetryEnabled === false) return false;
-  } catch {
-    return false;
-  }
-
-  const ctx = await telemetryContext();
-  const mapped = usageEntryToPosthogEvent(
-    { kind: 'extension_failure', ok: false, ...entry },
-    ctx
-  );
-  if (!mapped) return false;
-
-  const installId = await getOrCreateTelemetryInstallId();
-  const sfUser = await resolveSfUserForTelemetry();
-  const sfProps = sfUserPersonProps(sfUser);
-  return postCapture(
-    mapped.name,
-    { ...mapped.properties, ...sfProps },
-    { installId, personProperties: { ...buildPostHogPersonProperties(ctx.audience), ...sfProps } }
-  );
 }
 
 /** Errores no capturados en el service worker → PostHog `$exception`. */

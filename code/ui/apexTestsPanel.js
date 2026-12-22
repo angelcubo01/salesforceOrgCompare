@@ -19,6 +19,7 @@ import {
   rememberApexTestRunJob,
   updateApexTestsHubPollingState,
   stopApexTestsHubPolling,
+  markApexTestsHubClosed,
   initApexTestsCoverageModal,
   initApexTestsViewTestModal,
   initApexTestsViewLogModal,
@@ -1552,6 +1553,7 @@ export async function readApexTestResultForLogi(orgId, jobId, isCurrent = () => 
 export async function refreshApexTestsPanel() {
   if (getSelectedArtifactType() !== 'ApexTests') {
     stopApexTestsHubPolling();
+    markApexTestsHubClosed();
     return;
   }
   syncApexTestsHubStatus();

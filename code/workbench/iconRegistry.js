@@ -23,7 +23,7 @@ export const TOOL_ICONS = Object.freeze({
   ApexTests: 'test-pipe',
   ApexCoverageCompare: 'chart-donut',
   QuickEdit: 'file-code',
-  LightningQuickEdit: 'components',
+  LightningQuickEdit: 'package-open',
   AnonymousApex: 'terminal-2',
   QueryExplorer: 'database-search',
   RestExplorer: 'api',
@@ -105,6 +105,12 @@ export const QUICK_LINK_ICONS = Object.freeze([
   'activity', 'shield-lock', 'help-circle', 'file-code'
 ]);
 
+/**
+ * Iconos que se piden por nombre desde otras superficies (home, Flow Analyzer) y no pasan por los registros de arriba. Si no
+ * se registran aquí el sprite los descarta y se pintan como "desconocido".
+ */
+export const SURFACE_ICONS = Object.freeze(['components']);
+
 export const USED_ICON_NAMES = Object.freeze(
   [...new Set([
     ...Object.values(CATEGORY_ICONS),
@@ -112,7 +118,8 @@ export const USED_ICON_NAMES = Object.freeze(
     ...Object.values(STATE_ICONS),
     ...Object.values(ACTION_ICONS),
     LOGI_ICON,
-    ...QUICK_LINK_ICONS
+    ...QUICK_LINK_ICONS,
+    ...SURFACE_ICONS
   ])].sort()
 );
 

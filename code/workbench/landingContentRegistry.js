@@ -77,23 +77,19 @@ export const MARKETING_STEPS = Object.freeze([
   Object.freeze({
     id: 'connect', icon: 'building-factory-2',
     titleKey: 'workbench.marketing.step.connect.title',
-    descriptionKey: 'workbench.marketing.step.connect.description'
+    descriptionKey: 'workbench.marketing.step.connect.description',
+    exampleKey: 'workbench.marketing.step.connect.example'
   }),
   Object.freeze({
     id: 'inspect', icon: 'search',
     titleKey: 'workbench.marketing.step.inspect.title',
-    descriptionKey: 'workbench.marketing.step.inspect.description'
+    descriptionKey: 'workbench.marketing.step.inspect.description',
+    exampleKey: 'workbench.marketing.step.inspect.example'
   }),
   Object.freeze({
     id: 'act', icon: 'circle-check',
     titleKey: 'workbench.marketing.step.act.title',
-    descriptionKey: 'workbench.marketing.step.act.description'
+    descriptionKey: 'workbench.marketing.step.act.description',
+    exampleKey: 'workbench.marketing.step.act.example'
   })
-]);
-
-export const MARKETING_TRUST_ITEMS = Object.freeze([
-  Object.freeze({ id: 'production', icon: 'building-factory-2', tone: 'production', labelKey: 'workbench.marketing.trust.production' }),
-  Object.freeze({ id: 'sandbox', icon: 'flask', tone: 'sandbox', labelKey: 'workbench.marketing.trust.sandbox' }),
-  Object.freeze({ id: 'read-only', icon: 'lock', tone: 'readonly', labelKey: 'workbench.marketing.trust.readOnly' }),
-  Object.freeze({ id: 'risk', icon: 'alert-triangle', tone: 'risk', labelKey: 'workbench.marketing.trust.risk' })
 ]);

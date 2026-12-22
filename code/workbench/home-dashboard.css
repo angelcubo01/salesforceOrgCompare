@@ -1,0 +1,208 @@
+/* Home dashboard (Trust, primeros pasos, consejo, novedades). Usa los tokens de la UI v2: sirve en claro y oscuro. */
+body[data-ui-mode="v2"] .workbench-home-dashboard {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+body[data-ui-mode="v2"] .workbench-home-dashboard-slot:empty { display: none; }
+
+body[data-ui-mode="v2"] .workbench-home-section-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  max-width: none;
+}
+body[data-ui-mode="v2"] .workbench-home-section-header h2,
+body[data-ui-mode="v2"] .workbench-home-section-header p { grid-column: 1; }
+body[data-ui-mode="v2"] .workbench-home-refresh { grid-column: 2; grid-row: 1; justify-self: end; display: inline-flex; gap: 6px; align-items: center; }
+body[data-ui-mode="v2"] .workbench-home-muted { margin: 0; color: var(--sfoc-text-muted); }
+
+/* Bloques de la home: el espaciado lo da el contenedor, no los márgenes de sección */
+body[data-ui-mode="v2"] .workbench-home-dashboard-slot,
+body[data-ui-mode="v2"] .workbench-home-tip-host,
+body[data-ui-mode="v2"] .workbench-home-tip,
+body[data-ui-mode="v2"] .workbench-home-trust,
+body[data-ui-mode="v2"] .workbench-home-checklist,
+body[data-ui-mode="v2"] .workbench-workflow { margin-top: 0; }
+
+/* Trust */
+body[data-ui-mode="v2"] .workbench-home-trust-overall {
+  display: inline-flex; gap: 8px; align-items: center; margin: 0 0 12px;
+  padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: 13px;
+  border: 1px solid var(--workbench-border); background: var(--sfoc-surface-2);
+}
+body[data-ui-mode="v2"] .workbench-home-trust-overall--operational,
+body[data-ui-mode="v2"] .workbench-home-trust-card--operational .workbench-home-trust-health { color: var(--sfoc-success); }
+body[data-ui-mode="v2"] .workbench-home-trust-overall--major,
+body[data-ui-mode="v2"] .workbench-home-trust-card--major .workbench-home-trust-health { color: var(--sfoc-danger); }
+body[data-ui-mode="v2"] .workbench-home-trust-overall--minor,
+body[data-ui-mode="v2"] .workbench-home-trust-overall--maintenance,
+body[data-ui-mode="v2"] .workbench-home-trust-card--minor .workbench-home-trust-health,
+body[data-ui-mode="v2"] .workbench-home-trust-card--maintenance .workbench-home-trust-health { color: #b45309; }
+html[data-ui-theme="dark"] body[data-ui-mode="v2"] .workbench-home-trust-overall--minor,
+html[data-ui-theme="dark"] body[data-ui-mode="v2"] .workbench-home-trust-overall--maintenance,
+html[data-ui-theme="dark"] body[data-ui-mode="v2"] .workbench-home-trust-card--minor .workbench-home-trust-health,
+html[data-ui-theme="dark"] body[data-ui-mode="v2"] .workbench-home-trust-card--maintenance .workbench-home-trust-health { color: #fbbf24; }
+
+body[data-ui-mode="v2"] .workbench-home-trust-grid {
+  display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(220px, calc((100% - 5 * 12px) / 6))), 1fr));
+}
+body[data-ui-mode="v2"] .workbench-home-trust-card {
+  display: grid; gap: 8px; padding: 14px 16px; min-width: 0;
+  border: 1px solid var(--workbench-border); border-radius: 12px; background: var(--sfoc-bg-panel);
+}
+body[data-ui-mode="v2"] .workbench-home-trust-card-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+body[data-ui-mode="v2"] .workbench-home-trust-heading { display: grid; gap: 2px; min-width: 0; }
+body[data-ui-mode="v2"] .workbench-home-trust-company { font-size: 12px; color: var(--sfoc-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body[data-ui-mode="v2"] .workbench-home-trust-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body[data-ui-mode="v2"] .workbench-home-trust-env { font-size: 12px; color: var(--sfoc-text-muted); }
+body[data-ui-mode="v2"] .workbench-home-trust-health { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; font-size: 13px; }
+body[data-ui-mode="v2"] .workbench-home-trust-meta { display: grid; gap: 4px; margin: 0; font-size: 13px; }
+body[data-ui-mode="v2"] .workbench-home-trust-meta > div { display: flex; justify-content: space-between; gap: 12px; }
+body[data-ui-mode="v2"] .workbench-home-trust-meta dt { color: var(--sfoc-text-muted); }
+body[data-ui-mode="v2"] .workbench-home-trust-meta dd { margin: 0; text-align: right; }
+/* Pasos de la home: ejemplo concreto bajo cada paso */
+body[data-ui-mode="v2"] .workbench-workflow-example { display: grid; gap: 2px; margin-top: 12px; padding: 8px 10px; border-left: 3px solid var(--sfoc-accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--sfoc-accent) 8%, transparent); font-size: 12px; }
+body[data-ui-mode="v2"] .workbench-workflow-example-label { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sfoc-accent); }
+
+/* Checklist */
+body[data-ui-mode="v2"] .workbench-home-checklist-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+body[data-ui-mode="v2"] .workbench-home-checklist-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--workbench-border); border-radius: 10px; background: var(--sfoc-surface-2);
+}
+body[data-ui-mode="v2"] .workbench-home-checklist-item.is-done { opacity: 0.75; }
+body[data-ui-mode="v2"] .workbench-home-checklist-item.is-done .workbench-home-checklist-mark { color: var(--sfoc-success); }
+body[data-ui-mode="v2"] .workbench-home-checklist-copy { display: grid; gap: 2px; }
+body[data-ui-mode="v2"] .workbench-home-checklist-copy span { color: var(--sfoc-text-muted); font-size: 13px; }
+body[data-ui-mode="v2"] .workbench-home-checklist-item.is-done .workbench-home-checklist-copy strong { text-decoration: line-through; }
+
+/* Sabías que */
+body[data-ui-mode="v2"] .workbench-home-tip {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center;
+  height: 132px; box-sizing: border-box; overflow: hidden;
+  padding: 16px 20px; border: 1px solid var(--workbench-border); border-radius: 12px; background: var(--sfoc-bg-panel);
+}
+body[data-ui-mode="v2"] .workbench-home-tip-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sfoc-text-muted); }
+body[data-ui-mode="v2"] .workbench-home-tip-copy { display: grid; gap: 2px; }
+body[data-ui-mode="v2"] .workbench-home-tip-copy p { margin: 0; color: var(--sfoc-text-muted); }
+body[data-ui-mode="v2"] .workbench-home-tip-icon {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px;
+  background: color-mix(in srgb, var(--sfoc-accent) 16%, transparent); color: var(--sfoc-accent);
+}
+body[data-ui-mode="v2"] .workbench-home-tip-head { display: flex; gap: 10px; align-items: center; }
+body[data-ui-mode="v2"] .workbench-home-tip-copy strong { font-size: 15px; }
+body[data-ui-mode="v2"] .workbench-home-tip-copy p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+body[data-ui-mode="v2"] .workbench-home-tip-next { align-self: center; white-space: nowrap; }
+
+
+@media (max-width: 720px) {
+  body[data-ui-mode="v2"] .workbench-home-section-header { grid-template-columns: minmax(0, 1fr); }
+  body[data-ui-mode="v2"] .workbench-home-refresh { grid-column: 1; grid-row: auto; justify-self: start; }
+  body[data-ui-mode="v2"] .workbench-home-tip { grid-template-columns: auto minmax(0, 1fr); }
+  body[data-ui-mode="v2"] .workbench-home-tip > button { grid-column: 1 / -1; justify-self: start; }
+  body[data-ui-mode="v2"] .workbench-home-checklist-item { grid-template-columns: auto minmax(0, 1fr); }
+  body[data-ui-mode="v2"] .workbench-home-checklist-go { grid-column: 1 / -1; justify-self: start; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body[data-ui-mode="v2"] .workbench-home-trust-card { transition: border-color 120ms ease; }
+}
+
+/* --- Tarjeta principal: Comparar orgs y el buscador en la misma fila --- */
+body[data-ui-mode="v2"] .workbench-marketing-hero .workbench-marketing-hero-copy .workbench-marketing-actions {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch;
+}
+body[data-ui-mode="v2"] .workbench-marketing-hero .workbench-marketing-hero-copy .workbench-marketing-actions > * { margin: 0; min-height: 48px; }
+body[data-ui-mode="v2"] .workbench-marketing-hero .workbench-marketing-hero-copy .workbench-marketing-actions .workbench-marketing-search--hero {
+  flex: 1 1 280px; width: auto; max-width: none;
+}
+body[data-ui-mode="v2"] .workbench-marketing-hero-copy .workbench-marketing-lead { max-width: 62ch; }
+
+/* --- Tarjeta de estado de las orgs: verde, ámbar o rojo --- */
+body[data-ui-mode="v2"] .workbench-hero-status {
+  --status-color: var(--sfoc-success);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center;
+  margin-top: 16px; padding: 12px 14px 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--status-color) 45%, var(--workbench-border));
+  border-left-width: 4px; border-left-color: var(--status-color);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--status-color) 12%, var(--sfoc-bg-panel));
+}
+body[data-ui-mode="v2"] .workbench-hero-status[hidden] { display: none; }
+body[data-ui-mode="v2"] .workbench-hero-status--warning { --status-color: #d97706; }
+body[data-ui-mode="v2"] .workbench-hero-status--danger { --status-color: var(--sfoc-danger); }
+html[data-ui-theme="dark"] body[data-ui-mode="v2"] .workbench-hero-status--ok { --status-color: #34d399; }
+html[data-ui-theme="dark"] body[data-ui-mode="v2"] .workbench-hero-status--warning { --status-color: #fbbf24; }
+html[data-ui-theme="dark"] body[data-ui-mode="v2"] .workbench-hero-status--danger { --status-color: #f87171; }
+body[data-ui-mode="v2"] .workbench-hero-status-icon {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px;
+  background: color-mix(in srgb, var(--status-color) 20%, transparent); color: var(--status-color);
+}
+body[data-ui-mode="v2"] .workbench-hero-status-copy { display: grid; gap: 2px; min-width: 0; }
+body[data-ui-mode="v2"] .workbench-hero-status-copy strong { color: var(--sfoc-text); font-size: 14px; }
+body[data-ui-mode="v2"] .workbench-hero-status-copy span { color: var(--sfoc-text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body[data-ui-mode="v2"] .workbench-hero-status-link {
+  display: inline-flex; gap: 4px; align-items: center; padding: 7px 10px 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--status-color) 50%, transparent); border-radius: 999px;
+  background: transparent; color: var(--status-color); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+body[data-ui-mode="v2"] .workbench-hero-status-link:hover { background: color-mix(in srgb, var(--status-color) 16%, transparent); }
+body[data-ui-mode="v2"] .workbench-hero-status-link:focus-visible { outline: 2px solid var(--workbench-focus); outline-offset: 2px; }
+
+/* --- Al llegar desde "Ver estado" solo se desplaza la vista --- */
+body[data-ui-mode="v2"] .workbench-home-trust { scroll-margin-top: 16px; }
+body[data-ui-mode="v2"] #workbenchHomeTrustTitle:focus { outline: none; }
+
+/* --- Acciones del panel de estado: abrir la herramienta y actualizar --- */
+body[data-ui-mode="v2"] .workbench-home-trust-actions { grid-column: 2; grid-row: 1; justify-self: end; display: flex; gap: 8px; }
+body[data-ui-mode="v2"] .workbench-home-trust-actions .workbench-home-refresh { grid-column: auto; grid-row: auto; }
+body[data-ui-mode="v2"] .workbench-home-open-tool { display: inline-flex; gap: 6px; align-items: center; }
+
+@media (max-width: 720px) {
+  body[data-ui-mode="v2"] .workbench-hero-status { grid-template-columns: auto minmax(0, 1fr); }
+  body[data-ui-mode="v2"] .workbench-hero-status-link { grid-column: 1 / -1; justify-self: start; }
+  body[data-ui-mode="v2"] .workbench-home-trust-actions { grid-column: 1; grid-row: auto; justify-self: start; }
+}
+
+/* --- Instancia: pastilla con borde e icono, para que se vea que es un enlace --- */
+body[data-ui-mode="v2"] .workbench-home-trust-instance {
+  --link-color: #1d4ed8;
+  display: inline-flex; gap: 6px; align-items: center;
+  padding: 3px 9px 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--link-color) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--link-color) 10%, transparent);
+  color: var(--link-color); font-weight: 700; font-size: 12px; letter-spacing: 0.02em; text-decoration: none;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+html[data-ui-theme="dark"] body[data-ui-mode="v2"] .workbench-home-trust-instance { --link-color: #7cc0ff; }
+body[data-ui-mode="v2"] .workbench-home-trust-instance:hover {
+  background: color-mix(in srgb, var(--link-color) 22%, transparent);
+  border-color: var(--link-color);
+}
+body[data-ui-mode="v2"] .workbench-home-trust-instance:focus-visible { outline: 2px solid var(--workbench-focus); outline-offset: 2px; }
+
+/* --- La tarjeta de estado entra con la misma animación que el resto de la tarjeta principal.
+ * Aparece cuando llega la respuesta de Trust, así que la animación arranca en ese momento. --- */
+@media (prefers-reduced-motion: no-preference) {
+  body[data-ui-mode="v2"].app-mode-home .workbench-hero-status:not([hidden]) {
+    animation: sfoc-home-copy-in 480ms cubic-bezier(.2, .8, .2, 1) both;
+  }
+}
+
+/* --- "The workspace for your Salesforce orgs": etiqueta legible junto al logo --- */
+body[data-ui-mode="v2"] .workbench-marketing-hero .workbench-marketing-eyebrow > span:last-child {
+  display: inline-flex; align-items: center;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--sfoc-accent) 40%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sfoc-accent) 14%, transparent);
+  color: #cfe6ff;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+}
+html[data-ui-theme="light"] body[data-ui-mode="v2"] .workbench-marketing-hero .workbench-marketing-eyebrow > span:last-child {
+  border-color: color-mix(in srgb, var(--sfoc-accent-strong) 35%, transparent);
+  background: color-mix(in srgb, var(--sfoc-accent-strong) 9%, #ffffff);
+  color: var(--sfoc-accent-strong);
+}

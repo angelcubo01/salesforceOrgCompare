@@ -11,7 +11,14 @@ const ALLOWED_KEYS = new Set([
   'kind',
   'sfoc_source',
   'ok',
-  'success'
+  'success',
+  'artifact_type',
+  'phase',
+  'error_source',
+  'filename',
+  'lineno',
+  'colno',
+  'session_replay_url'
 ]);
 
 const FORBIDDEN_SUBSTRINGS = ['token', 'password', 'secret', 'apikey', 'api_key', 'authorization', 'sid'];

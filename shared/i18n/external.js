@@ -1,3 +1,4 @@
+import { localizeShortcutText } from '../platformShortcuts.js';
 // Shared interface translations used by the app and Salesforce integration.
 export const external_es = {
   "external.flowReview.elements": "Elementos",
@@ -2605,7 +2606,7 @@ export function externalGroup(lang, group, nested = false) {
     const path = nested ? key.slice(prefix.length).split('.') : [key.slice(prefix.length)];
     let target = result;
     for (const segment of path.slice(0, -1)) target = target[segment] ||= {};
-    target[path.at(-1)] = value;
+    target[path.at(-1)] = localizeShortcutText(value);
   }
   groupCache.set(cacheKey, result);
   return result;

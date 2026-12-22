@@ -102,7 +102,12 @@ export async function buildAlignedDiff(leftText, rightText) {
     jsDiffPending.delete(id);
     try {
       const { reportBug } = await import('../../shared/posthogClient.js');
-      reportBug(e, { artifact_type: 'Diff', phase: 'jsdiff_worker' });
+      // A crashed worker is our defect; a timeout depends on how big the compared files are.
+      reportBug(e, {
+        artifact_type: 'Diff',
+        phase: 'jsdiff_worker',
+        ...(e?.message === 'worker_timeout' ? {} : { force_bug: true })
+      });
     } catch {
       /* ignore telemetry errors */
     }

@@ -14,9 +14,11 @@ import {
 } from '../../shared/featureControls.js';
 import { getCachedFeatureControlsConfig } from '../../shared/posthogFeatureControlsFlag.js';
 import { getCurrentLang, t } from '../../shared/i18n.js';
+import { formatShortcut } from '../../shared/platformShortcuts.js';
 import { ACTION_ICONS, CATEGORY_ICONS, STATE_ICONS, TOOL_ICONS, createIcon, updateIcon } from './iconRegistry.js';
 import { comparisonToggleIdForTool } from '../ui/appComparisonToggle.js';
-import { MARKETING_STEPS, MARKETING_TRUST_ITEMS } from './landingContentRegistry.js';
+import { MARKETING_STEPS } from './landingContentRegistry.js';
+import { renderHomeDashboard, renderHomeTip } from './homeDashboardUi.js';
 import {
   WORKBENCH_CATEGORIES,
   WORKBENCH_WORKSPACES,
@@ -448,7 +450,7 @@ function renderWorkbenchNavigation() {
     syncToolSubbarState();
   }
   renderMarketingCapabilities();
-  renderMarketingRecents();
+  renderMarketingRecentsStat();
   syncCategoryButtons();
   setSubbarAccessibility(!!openCategoryId);
 }
@@ -1347,8 +1349,7 @@ async function loadReadOnlyMap() {
 }
 
 function createMarketingSearchButton(className = '') {
-  const isMac = navigator.platform?.toLowerCase().includes('mac');
-  const shortcut = isMac ? '⌘K' : 'Ctrl+K';
+  const shortcut = formatShortcut('Ctrl+K');
   const search = el('button', `workbench-marketing-search ${className}`.trim());
   search.type = 'button';
   search.appendChild(createIcon(ACTION_ICONS.search, { size: 20 }));
@@ -1393,9 +1394,8 @@ function createToolCard(item, tabInfo, index) {
   const icon = el('span', 'workbench-tool-card-icon');
   icon.appendChild(createIcon(TOOL_ICONS[tabInfo.toolId] || item.icon, { size: 22 }));
   top.appendChild(icon);
-  top.appendChild(el('span', 'workbench-tool-card-category', categoryLabel(item.categoryId)));
+  top.appendChild(el('span', 'workbench-tool-card-title', toolLabel(tabInfo.toolId)));
   card.appendChild(top);
-  card.appendChild(el('span', 'workbench-tool-card-title', toolLabel(tabInfo.toolId)));
   card.appendChild(el('span', 'workbench-tool-card-description', translatedDescription(item)));
   const action = el('span', 'workbench-tool-card-action', t('workbench.marketing.catalog.open'));
   action.appendChild(createIcon(ACTION_ICONS.forward, { size: 16 }));
@@ -1432,27 +1432,17 @@ function setStatValue(key, target) {
   requestAnimationFrame(step);
 }
 
-function renderMarketingRecents() {
-  const section = document.getElementById('workbenchRecents');
-  if (!section) return;
-  const grid = section.querySelector('.workbench-tool-catalog-grid');
-  const empty = section.querySelector('.workbench-recents-empty');
-  const items = [];
+/** Contador "recientes" del encabezado: solo herramientas visibles y disponibles. */
+function renderMarketingRecentsStat() {
+  let count = 0;
   for (const toolId of getToolRecentsSnapshot().recents) {
     const route = getWorkspaceRouteForTool(toolId);
     const item = route ? getWorkspaceById(route.workspaceId) : null;
     const tabInfo = route ? getTabById(route.workspaceId, route.tabId) : null;
     if (!item || !tabInfo || !tabVisibility(tabInfo).visible || tabVisibility(tabInfo).disabled) continue;
-    items.push({ item, tabInfo });
+    count += 1;
   }
-  const signature = `${getCurrentLang()}|${items.map(({ item, tabInfo }) => `${item.id}:${tabInfo.id}`).join(',')}`;
-  if (grid && grid.dataset.renderSignature !== signature) {
-    grid.dataset.renderSignature = signature;
-    grid.replaceChildren(...items.map(({ item, tabInfo }, index) => createToolCard(item, tabInfo, index)));
-  }
-  if (empty) empty.hidden = items.length > 0;
-  if (grid) grid.hidden = items.length === 0;
-  setStatValue('recents', items.length);
+  setStatValue('recents', count);
 }
 
 function renderMarketingCapabilities() {
@@ -1501,8 +1491,6 @@ function renderMarketingCapabilities() {
   document.getElementById('workbenchCapabilities')?.toggleAttribute('hidden', visible.length === 0);
   const count = document.getElementById('workbenchCapabilityCount');
   if (count) count.textContent = t('workbench.marketing.catalog.count', { count: visible.length });
-  setStatValue('tools', visible.length);
-  setStatValue('areas', sections.length);
   const comparatorAvailable = marketingComparatorIsAvailable();
   for (const button of document.querySelectorAll('[data-marketing-action="compare"]')) {
     button.hidden = !comparatorAvailable;
@@ -1649,61 +1637,14 @@ function decorateLanding() {
   );
   compare.dataset.marketingAction = 'compare';
   actions.appendChild(compare);
-  actions.appendChild(createMarketingButton(
-    'workbenchMarketingExploreCta', 'workbench.marketing.secondary', ACTION_ICONS.forward,
-    'is-secondary', () => {
-      document.getElementById('workbenchCapabilities')?.scrollIntoView({
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        block: 'start'
-      });
-    }
-  ));
+  actions.appendChild(createMarketingSearchButton('workbench-marketing-search--hero'));
   heroCopy.appendChild(actions);
-  heroCopy.appendChild(createMarketingSearchButton('workbench-marketing-search--hero'));
+  const heroStatus = el('div', 'workbench-hero-status');
+  heroStatus.id = 'workbenchHeroStatus';
+  heroStatus.setAttribute('aria-live', 'polite');
+  heroStatus.hidden = true;
+  heroCopy.appendChild(heroStatus);
 
-  const shortcuts = el('div', 'workbench-landing-shortcuts');
-  for (const [labelKey, shortcut] of [
-    ['workbench.shortcut.environmentPrimary', 'Alt+1'],
-    ['workbench.shortcut.environmentSecondary', 'Alt+2'],
-    ['workbench.shortcut.picklists', '↑↓ + Enter']
-  ]) {
-    const chip = el('span', 'workbench-shortcut-chip');
-    chip.appendChild(el('span', '', t(labelKey)));
-    chip.appendChild(el('kbd', '', shortcut));
-    shortcuts.appendChild(chip);
-  }
-  heroCopy.appendChild(shortcuts);
-
-  const chips = el('div', 'workbench-marketing-chips');
-  for (const [iconName, labelKey] of [
-    ['building-factory-2', 'workbench.marketing.chip.environments'],
-    ['arrows-diff', 'workbench.marketing.chip.comparison'],
-    ['shield-check', 'workbench.marketing.chip.control']
-  ]) {
-    const chip = el('span', 'workbench-marketing-chip');
-    chip.appendChild(createIcon(iconName, { size: 16 }));
-    chip.appendChild(el('span', '', t(labelKey)));
-    chips.appendChild(chip);
-  }
-  heroCopy.appendChild(chips);
-
-  const stats = el('dl', 'workbench-marketing-stats');
-  for (const [key, iconName, labelKey] of [
-    ['tools', 'components', 'workbench.marketing.stats.tools'],
-    ['areas', 'stack-forward', 'workbench.marketing.stats.areas'],
-    ['recents', 'history', 'workbench.marketing.stats.recents']
-  ]) {
-    const stat = el('div', `workbench-marketing-stat workbench-marketing-stat--${key}`);
-    const icon = el('span', 'workbench-marketing-stat-icon');
-    icon.appendChild(createIcon(iconName, { size: 18 }));
-    stat.appendChild(icon);
-    const value = el('dd', 'workbench-marketing-stat-value', '0');
-    value.dataset.stat = key;
-    stat.appendChild(value);
-    stat.appendChild(el('dt', 'workbench-marketing-stat-label', t(labelKey)));
-    stats.appendChild(stat);
-  }
-  heroCopy.appendChild(stats);
   header.appendChild(heroCopy);
   header.appendChild(createMarketingVideo());
 
@@ -1742,48 +1683,20 @@ function decorateLanding() {
     item.appendChild(marker);
     item.appendChild(el('h3', '', t(step.titleKey)));
     item.appendChild(el('p', '', t(step.descriptionKey)));
+    const example = el('p', 'workbench-workflow-example');
+    example.appendChild(el('span', 'workbench-workflow-example-label', t('workbench.marketing.step.exampleLabel')));
+    example.appendChild(el('span', '', t(step.exampleKey)));
+    item.appendChild(example);
     steps.appendChild(item);
   });
   workflow.appendChild(steps);
-  inner.insertBefore(workflow, capabilities);
-
-  const recents = el('section', 'workbench-marketing-section workbench-recents');
-  recents.id = 'workbenchRecents';
-  recents.setAttribute('aria-labelledby', 'workbenchRecentsTitle');
-  const recentsHeader = el('div', 'workbench-marketing-section-header workbench-recents-header');
-  const recentsIcon = el('span', 'workbench-recents-icon');
-  recentsIcon.appendChild(createIcon('history', { size: 20 }));
-  recentsHeader.appendChild(recentsIcon);
-  const recentsCopy = el('div', 'workbench-recents-copy');
-  const recentsTitle = el('h2', '', t('workbench.marketing.recents.title'));
-  recentsTitle.id = 'workbenchRecentsTitle';
-  recentsCopy.appendChild(recentsTitle);
-  recentsCopy.appendChild(el('p', '', t('workbench.marketing.recents.lead')));
-  recentsHeader.appendChild(recentsCopy);
-  recents.appendChild(recentsHeader);
-  recents.appendChild(el('div', 'workbench-tool-catalog-grid workbench-recents-grid'));
-  const recentsEmpty = el('p', 'workbench-recents-empty', t('workbench.marketing.recents.empty'));
-  recents.appendChild(recentsEmpty);
-  inner.insertBefore(recents, workflow);
-
-  const trust = el('section', 'workbench-marketing-section workbench-trust-band');
-  trust.setAttribute('aria-labelledby', 'workbenchTrustTitle');
-  const trustCopy = el('div', 'workbench-marketing-section-header');
-  const trustTitle = el('h2', '', t('workbench.marketing.trust.title'));
-  trustTitle.id = 'workbenchTrustTitle';
-  trustCopy.appendChild(trustTitle);
-  trustCopy.appendChild(el('p', '', t('workbench.marketing.trust.lead')));
-  trust.appendChild(trustCopy);
-  const badges = el('ul', 'workbench-trust-badges');
-  MARKETING_TRUST_ITEMS.forEach((entry, index) => {
-    const badge = el('li', `workbench-trust-badge workbench-trust-badge--${entry.tone}`);
-    badge.style.setProperty('--landing-delay', `${index * 70}ms`);
-    badge.appendChild(createIcon(entry.icon, { size: 18 }));
-    badge.appendChild(el('span', '', t(entry.labelKey)));
-    badges.appendChild(badge);
-  });
-  trust.appendChild(badges);
-  inner.insertBefore(trust, inner.querySelector('.app-landing-help-hint, .app-landing-footer'));
+  const homeTip = el('div', 'workbench-home-tip-host');
+  homeTip.id = 'workbenchHomeTipHost';
+  inner.insertBefore(homeTip, header.nextSibling);
+  inner.insertBefore(workflow, homeTip.nextSibling);
+  const homeDashboard = el('div', 'workbench-home-dashboard-slot');
+  homeDashboard.id = 'workbenchHomeDashboardSlot';
+  inner.insertBefore(homeDashboard, workflow.nextSibling);
 
   const finalCta = el('section', 'workbench-final-cta');
   finalCta.setAttribute('aria-labelledby', 'workbenchFinalTitle');
@@ -1805,7 +1718,9 @@ function decorateLanding() {
   inner.insertBefore(finalCta, inner.querySelector('.app-landing-help-hint, .app-landing-footer'));
 
   renderMarketingCapabilities();
-  renderMarketingRecents();
+  renderMarketingRecentsStat();
+  void renderHomeTip(homeTip);
+  void renderHomeDashboard(homeDashboard);
 }
 
 function decorateV2Surfaces() {

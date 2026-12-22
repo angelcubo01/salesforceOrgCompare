@@ -24,11 +24,13 @@ import {
 } from '../lib/quickEditDeployContext.js';
 import { setupCodeEditorSearch } from './codeEditorSearch.js';
 import { renderVscodeTabBar } from './vscodeTabs.js';
-import { updateCodeEditorToolbarDisplay, findCodeEditorTabByArtifact, formatCodeEditorTabLabel, getOrgDisplayLabel, applyQuickEditLocalEditActionsVisibility, resolveCodeEditorLocalSavedAt } from './codeEditorToolbar.js';
+import { updateCodeEditorToolbarDisplay, findCodeEditorTabByArtifact, formatCodeEditorTabLabel, formatCodeEditorDocTabLabel, getOrgDisplayLabel, applyQuickEditLocalEditActionsVisibility, resolveCodeEditorLocalSavedAt } from './codeEditorToolbar.js';
 import {
   isTabOrgAuthExpired,
   isOrgAuthActive,
   isTabContentBlockedByAuth,
+  isTabEditorReadOnly,
+  isHiddenSourceContent,
   setTabPendingRemoteLoad,
   tabNeedsRemoteReload,
   markTabsPendingForRecoveredOrgs,
@@ -359,7 +361,7 @@ function syncEditorReadOnly() {
   const editor = quickEditWorkbench.getEditor();
   if (!editor) return;
   const tab = getActiveTab();
-  editor.updateOptions({ readOnly: tab ? isTabContentBlockedByAuth(tab) : false });
+  editor.updateOptions({ readOnly: tab ? isTabEditorReadOnly(tab) : false });
 }
 
 function showTabAuthExpiredStatus(tab) {
@@ -582,7 +584,8 @@ function updateEditorActionButtons() {
   const isModified = hasItem && hasActiveTabUnsavedChanges();
   const deployOrgId = getDeployTargetOrgId();
   const isSandbox = isOrgSandbox(deployOrgId);
-  const canValidate = hasContent && hasItem && !isDeploying;
+  // Salesforce hides the source of managed-package classes as the text "(hidden)": there is nothing real to validate or deploy
+  const canValidate = hasContent && hasItem && !isDeploying && !isHiddenSourceContent(quickEditWorkbench.getActiveValue());
   const canDeploy = canValidate && isSandbox;
 
   deployBtn.disabled = !canDeploy;
@@ -812,7 +815,7 @@ function renderDocTabs() {
   renderVscodeTabBar(tabsEl, {
     tabs: editorSession.tabs.map((tab, index) => ({
       id: tab.id,
-      label: formatCodeEditorTabLabel(tab.name, tab.sourceOrgId),
+      label: formatCodeEditorDocTabLabel(tab.name, tab.sourceOrgId, editorSession.tabs),
       sourceOrgId: tab.sourceOrgId || null,
       isActive:
         editorSession.activeTabIndex != null

@@ -10,11 +10,13 @@ import { logiWave3Es, logiWave3En } from './i18n/logiWave3.js';
 import { logiUiEs, logiUiEn } from './i18n/logiUi.js';
 import { logiSettingsEs, logiSettingsEn } from './i18n/logiSettings.js';
 import { supportEs, supportEn } from './i18n/support.js';
+import { homeDashboardEs, homeDashboardEn, homeDashboardFr } from './i18n/homeDashboard.js';
 
 import { saveBootPresentationPrefs } from './bootPresentationPrefs.js';
+import { localizeShortcutText } from './platformShortcuts.js';
 
 const translations = {
-  fr: { ...fr, ...external_fr },
+  fr: { ...fr, ...external_fr, ...homeDashboardFr },
   es: {
     ...external_es,
     'flowAnalyzer.title': 'Flow Analyzer',
@@ -203,7 +205,7 @@ const translations = {
     'workbench.landing.search': 'Buscar herramientas, metadata o scripts',
     'workbench.marketing.eyebrow': 'El workspace para tus orgs Salesforce',
     'workbench.marketing.title': 'Haz más con tus orgs Salesforce.',
-    'workbench.marketing.subtitle': 'Un espacio claro para explorar, revisar y trabajar con tus entornos sin perder el contexto de cada acción.',
+    'workbench.marketing.subtitle': 'Compara metadata entre orgs, revisa permisos, lanza tests y lee logs sin salir de un mismo sitio. Todo con la sesión de Salesforce que ya tienes abierta.',
     'workbench.marketing.primary': 'Comparar orgs',
     'workbench.marketing.secondary': 'Ver qué puedes hacer',
     'workbench.marketing.search': 'Busca una herramienta, metadata o script',
@@ -246,20 +248,18 @@ const translations = {
     'workbench.marketing.capability.manifests.label': 'Manifiestos',
     'workbench.marketing.capability.manifests.title': 'Prepara paquetes con una visión más fiable',
     'workbench.marketing.capability.manifests.description': 'Genera package.xml y compara tipos de metadata para construir el alcance correcto antes de recuperar o desplegar.',
-    'workbench.marketing.workflow.title': 'Tu trabajo, en tres movimientos',
-    'workbench.marketing.workflow.lead': 'Un recorrido visual para pasar de una necesidad a una decisión sin perder tiempo entre pantallas.',
-    'workbench.marketing.step.connect.title': 'Elige tu objetivo',
-    'workbench.marketing.step.connect.description': 'Empieza por la tarea que necesitas resolver y abre el flujo adecuado.',
-    'workbench.marketing.step.inspect.title': 'Haz visible lo importante',
-    'workbench.marketing.step.inspect.description': 'Reúne la información y los resultados que te ayudan a decidir mejor.',
-    'workbench.marketing.step.act.title': 'Da el siguiente paso',
-    'workbench.marketing.step.act.description': 'Continúa con claridad desde el análisis hasta la acción que toque.',
-    'workbench.marketing.trust.title': 'El contexto importante nunca queda oculto',
-    'workbench.marketing.trust.lead': 'Los entornos y las acciones sensibles se identifican con texto, iconos y estados accesibles; no dependen solo del color.',
-    'workbench.marketing.trust.production': 'Producción identificada',
-    'workbench.marketing.trust.sandbox': 'Sandbox identificado',
-    'workbench.marketing.trust.readOnly': 'Modo solo lectura',
-    'workbench.marketing.trust.risk': 'Riesgo antes de ejecutar',
+    'workbench.marketing.workflow.title': 'Tu trabajo, en tres pasos',
+    'workbench.marketing.workflow.lead': 'Así se usa la extensión de principio a fin: eliges qué quieres hacer, miras los datos reales de tus orgs y actúas con la información delante.',
+    'workbench.marketing.step.connect.title': '1. Elige qué quieres hacer',
+    'workbench.marketing.step.connect.description': 'Abre la herramienta que encaja con tu tarea: comparar orgs, revisar permisos, lanzar tests o leer logs. También puedes buscarla con Ctrl+K.',
+    'workbench.marketing.step.inspect.title': '2. Mira lo que hay de verdad',
+    'workbench.marketing.step.inspect.description': 'La extensión lee tus orgs con la sesión que ya tienes abierta y te enseña las diferencias, dependencias y resultados, sin copiar nada a mano.',
+    'workbench.marketing.step.act.title': '3. Decide y actúa',
+    'workbench.marketing.step.act.description': 'Con el análisis delante, genera el paquete, despliega o corrige. Las acciones que modifican una org piden confirmación antes de ejecutarse.',
+    'workbench.marketing.step.exampleLabel': 'Ejemplo',
+    'workbench.marketing.step.connect.example': 'Ejemplo: comparar Profiles entre producción y sandbox.',
+    'workbench.marketing.step.inspect.example': 'Ejemplo: ver qué componentes usan un campo antes de borrarlo.',
+    'workbench.marketing.step.act.example': 'Ejemplo: generar el package.xml y revisar el deploy.',
     'workbench.marketing.stats.tools': 'herramientas disponibles',
     'workbench.marketing.stats.areas': 'áreas de trabajo',
     'workbench.marketing.stats.recents': 'usadas recientemente',
@@ -726,7 +726,7 @@ const translations = {
     'settings.sfInjectSetupCommandPaletteConfigureTitle': 'Configurar paleta de configuración',
     'settings.sfInjectSetupCommandPaletteShortcut': 'Combinación de teclado',
     'settings.sfInjectSetupCommandPaletteShortcutHint':
-      'Pulsa la combinación deseada. Debe incluir Ctrl (⌘ en Mac se interpreta como Ctrl).',
+      'Pulsa la combinación deseada. Debe incluir Ctrl.',
     'settings.sfInjectSetupCommandPaletteShortcutReset': 'Restaurar Ctrl+K',
     'settings.sfInjectSetupCommandPaletteShortcutSave': 'Guardar atajo',
     'settings.sfInjectSaved': 'Salesforce UI Integration guardada.',
@@ -1026,8 +1026,6 @@ const translations = {
     'code.downloadRetrieve': 'Retrieve metadatos',
     'code.landingTitle': 'Salesforce Org Compare',
     'code.landingDiscoverBanner': '¿Buscas algo? Encuéntralo al instante:',
-    'code.landingDiscoverBannerWinLabel': 'Windows / Linux',
-    'code.landingDiscoverBannerMacLabel': 'Mac',
     'code.landingEnvironmentShortcut': 'Cambia la organización Salesforce desde cualquier herramienta:',
     'code.landingEnvironmentPrimary': 'org principal o única',
     'code.landingEnvironmentSecondary': 'segunda org (si existe)',
@@ -3547,7 +3545,7 @@ const translations = {
     'settings.sfInjectRecordViewerConfigure': 'Shortcut',
     'settings.sfInjectRecordViewerConfigureTitle': 'Shortcut de View All Data & Editor',
     'settings.sfInjectRecordViewerShortcut': 'Combinación de teclas',
-    'settings.sfInjectRecordViewerShortcutHint': 'Pulsa la combinación que quieres usar. En macOS Ctrl representa Cmd.',
+    'settings.sfInjectRecordViewerShortcutHint': 'Pulsa la combinación que quieres usar. Debe incluir Ctrl.',
     'settings.sfInjectRecordViewerShortcutReset': 'Restablecer valor predeterminado',
     'settings.sfInjectRecordViewerShortcutSave': 'Guardar atajo',
 
@@ -3660,6 +3658,7 @@ const translations = {
     ...logiWave3Es,
     ...logiUiEs,
     ...logiSettingsEs,
+    ...homeDashboardEs,
   },
 
   en: {
@@ -3849,7 +3848,7 @@ const translations = {
     'workbench.landing.search': 'Search tools, metadata, or scripts',
     'workbench.marketing.eyebrow': 'The workspace for your Salesforce orgs',
     'workbench.marketing.title': 'Do more with your Salesforce orgs.',
-    'workbench.marketing.subtitle': 'A clear place to explore, review, and work across your environments without losing the context of each action.',
+    'workbench.marketing.subtitle': 'Compare metadata across orgs, review permissions, run tests and read logs without leaving one place. All with the Salesforce session you already have open.',
     'workbench.marketing.primary': 'Compare orgs',
     'workbench.marketing.secondary': 'See what you can do',
     'workbench.marketing.search': 'Find a tool, metadata, or script',
@@ -3892,20 +3891,18 @@ const translations = {
     'workbench.marketing.capability.manifests.label': 'Manifests',
     'workbench.marketing.capability.manifests.title': 'Build packages with a more reliable view',
     'workbench.marketing.capability.manifests.description': 'Generate package.xml and compare metadata types to define the right scope before retrieval or deployment.',
-    'workbench.marketing.workflow.title': 'Your work in three moves',
-    'workbench.marketing.workflow.lead': 'A visual path from a need to a decision, without wasting time between screens.',
-    'workbench.marketing.step.connect.title': 'Choose your goal',
-    'workbench.marketing.step.connect.description': 'Start with the task you need to solve and open the right flow.',
-    'workbench.marketing.step.inspect.title': 'Make what matters visible',
-    'workbench.marketing.step.inspect.description': 'Bring together the information and results that help you decide better.',
-    'workbench.marketing.step.act.title': 'Take the next step',
-    'workbench.marketing.step.act.description': 'Move with clarity from analysis to the action that follows.',
-    'workbench.marketing.trust.title': 'Important context is never hidden',
-    'workbench.marketing.trust.lead': 'Environments and sensitive actions are identified with text, icons, and accessible states, never by color alone.',
-    'workbench.marketing.trust.production': 'Production identified',
-    'workbench.marketing.trust.sandbox': 'Sandbox identified',
-    'workbench.marketing.trust.readOnly': 'Read-only mode',
-    'workbench.marketing.trust.risk': 'Risk before execution',
+    'workbench.marketing.workflow.title': 'Your work in three steps',
+    'workbench.marketing.workflow.lead': 'This is how the extension works from start to finish: you choose what to do, look at the real data in your orgs and act with the information in front of you.',
+    'workbench.marketing.step.connect.title': '1. Choose what you want to do',
+    'workbench.marketing.step.connect.description': 'Open the tool that fits your task: compare orgs, review permissions, run tests or read logs. You can also find it with Ctrl+K.',
+    'workbench.marketing.step.inspect.title': '2. See what is really there',
+    'workbench.marketing.step.inspect.description': 'The extension reads your orgs using the session you already have open and shows you differences, dependencies and results, with nothing to copy by hand.',
+    'workbench.marketing.step.act.title': '3. Decide and act',
+    'workbench.marketing.step.act.description': 'With the analysis in front of you, generate the package, deploy or fix. Actions that change an org ask for confirmation before they run.',
+    'workbench.marketing.step.exampleLabel': 'Example',
+    'workbench.marketing.step.connect.example': 'Example: compare Profiles between production and sandbox.',
+    'workbench.marketing.step.inspect.example': 'Example: see which components use a field before you delete it.',
+    'workbench.marketing.step.act.example': 'Example: generate the package.xml and review the deployment.',
     'workbench.marketing.stats.tools': 'tools available',
     'workbench.marketing.stats.areas': 'work areas',
     'workbench.marketing.stats.recents': 'used recently',
@@ -4380,7 +4377,7 @@ const translations = {
     'settings.sfInjectSetupCommandPaletteConfigureTitle': 'Configure Setup palette',
     'settings.sfInjectSetupCommandPaletteShortcut': 'Keyboard shortcut',
     'settings.sfInjectSetupCommandPaletteShortcutHint':
-      'Press the desired shortcut. It must include Ctrl (⌘ on Mac is interpreted as Ctrl).',
+      'Press the desired shortcut. It must include Ctrl.',
     'settings.sfInjectSetupCommandPaletteShortcutReset': 'Restore Ctrl+K',
     'settings.sfInjectSetupCommandPaletteShortcutSave': 'Save shortcut',
     'settings.sfInjectSaved': 'Salesforce UI Integration saved.',
@@ -4682,8 +4679,6 @@ const translations = {
     'code.downloadRetrieve': 'Download metadata (retrieve)',
     'code.landingTitle': 'Salesforce Org Compare',
     'code.landingDiscoverBanner': 'Looking for something? Find it instantly:',
-    'code.landingDiscoverBannerWinLabel': 'Windows / Linux',
-    'code.landingDiscoverBannerMacLabel': 'Mac',
     'code.landingEnvironmentShortcut': 'Switch Salesforce orgs from any tool:',
     'code.landingEnvironmentPrimary': 'primary or only org',
     'code.landingEnvironmentSecondary': 'second org (when available)',
@@ -7205,7 +7200,7 @@ const translations = {
     'settings.sfInjectRecordViewerConfigure': 'Shortcut',
     'settings.sfInjectRecordViewerConfigureTitle': 'View All Data & Editor shortcut',
     'settings.sfInjectRecordViewerShortcut': 'Keyboard shortcut',
-    'settings.sfInjectRecordViewerShortcutHint': 'Press the shortcut to use. On macOS Ctrl represents Cmd.',
+    'settings.sfInjectRecordViewerShortcutHint': 'Press the shortcut to use. It must include Ctrl.',
     'settings.sfInjectRecordViewerShortcutReset': 'Reset to default',
     'settings.sfInjectRecordViewerShortcutSave': 'Save shortcut',
 
@@ -7320,6 +7315,7 @@ const translations = {
     ...logiWave3En,
     ...logiUiEn,
     ...logiSettingsEn,
+    ...homeDashboardEn,
   }
 };
 
@@ -7333,7 +7329,7 @@ let currentLang = 'en';
 
 export function t(key, params) {
   const dict = translations[currentLang] || translations.en;
-  let text = dict[key] ?? translations.en[key] ?? key;
+  let text = localizeShortcutText(dict[key] ?? translations.en[key] ?? key);
   if (params) {
     for (const [k, v] of Object.entries(params)) {
       text = text.replaceAll(`{${k}}`, String(v ?? ''));

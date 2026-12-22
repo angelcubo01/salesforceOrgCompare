@@ -1,4 +1,5 @@
 import { externalGroup } from '../../shared/i18n/external.js';
+import { formatShortcut } from '../../shared/platformShortcuts.js';
 import { SETUP_PALETTE_PAGES } from './setupPaletteCatalog.js';
 import { isQuickLinksSalesforcePage } from './matchers/quickLinksPages.js';
 import { SFOC_TOOL_MODES, buildCustomQuickLinkUrl } from '../lib/quickLinkNavigation.js';
@@ -225,7 +226,7 @@ function createPalette(doc, ctx) {
   input.setAttribute('autocomplete', 'off');
   const hint = doc.createElement('p');
   hint.className = 'sfoc-setup-palette-hint';
-  hint.textContent = `${copy.hint} · ${ctx.shortcut || DEFAULT_SETUP_COMMAND_PALETTE_SHORTCUT}`;
+  hint.textContent = `${copy.hint} · ${formatShortcut(ctx.shortcut || DEFAULT_SETUP_COMMAND_PALETTE_SHORTCUT)}`;
   const results = doc.createElement('div');
   results.className = 'sfoc-setup-palette-results';
   results.setAttribute('role', 'listbox');

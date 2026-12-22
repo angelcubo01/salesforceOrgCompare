@@ -169,7 +169,7 @@ export async function loadMonaco() {
       }, reject);
     } catch (e) {
       void import('../../shared/posthogClient.js').then(({ reportBug }) => {
-        reportBug(e, { artifact_type: 'Monaco', phase: 'load', error_handled: 1 });
+        reportBug(e, { artifact_type: 'Monaco', phase: 'load', error_handled: 1, force_bug: true });
       });
       reject(e);
     }

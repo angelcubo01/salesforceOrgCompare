@@ -37,8 +37,11 @@ import { sanitizeUiError } from '../../shared/sanitizeUiError.js';
 import { randomStagingId } from '../../shared/randomId.js';
 import {
   APEX_TEST_JOBS_TTL_MS,
-  pruneExpiredStoredJobs
+  orgIdsWithoutSession,
+  pruneExpiredStoredJobs,
+  removeJobsOfOrgs
 } from '../../shared/apexTestRunJobPrune.js';
+import { showStateCard } from './stateCard.js';
 import {
   apexTestRunHasFailures,
   getApexTestRunOutcomeSummary,
@@ -72,6 +75,8 @@ let pollInFlight = false;
 let pendingHubTick = false;
 /** @type {string | null} clave `orgId:jobId` */
 let expandedRunKey = null;
+/** True until the first poll of this opening has been resolved: while it is, the hub shows a loading card instead of rows. */
+let hubFirstLoadPending = true;
 /** @type {Map<string, { rows: unknown[], error?: string }>} */
 const failuresCache = new Map();
 /** @type {Map<string, { rows: unknown[], error?: string }>} */
@@ -1389,6 +1394,34 @@ async function persistPrunedJobsIfNeeded(raw, pruned) {
   }
 }
 
+/**
+ * Drops the stored runs of orgs that are no longer authenticated, silently: no toast, no error line. The runs of an org with no session
+ * cannot be shown or refreshed, so keeping them only fills the table with "No session" rows. It re-reads the stored list at this moment
+ * (a run may have been saved while the poll was in flight) and removes only the given orgs from it.
+ * @param {Iterable<string>} orgIds
+ * @returns {Promise<boolean>} whether anything was removed
+ */
+async function purgeStoredJobsOfOrgs(orgIds) {
+  const gone = [...orgIds];
+  if (!gone.length) return false;
+  try {
+    const res = await chrome.storage.local.get(STORAGE_KEY);
+    const current = Array.isArray(res[STORAGE_KEY]) ? res[STORAGE_KEY] : [];
+    const next = removeJobsOfOrgs(current, gone);
+    if (next.length === current.length) return false;
+    await chrome.storage.local.set({ [STORAGE_KEY]: next });
+    for (const orgId of gone) {
+      for (const cache of [failuresCache, methodsCache]) {
+        for (const key of [...cache.keys()]) if (String(key).startsWith(`${orgId}:`)) cache.delete(key);
+      }
+      if (expandedRunKey && String(expandedRunKey).startsWith(`${orgId}:`)) expandedRunKey = null;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function loadAllStoredJobs() {
   try {
     const res = await chrome.storage.local.get(STORAGE_KEY);
@@ -1441,6 +1474,14 @@ export async function rememberApexTestRunJob(orgId, jobId, envLabel, runBody, tr
   lastPollResult = null;
   consecutiveAllMissingPolls = 0;
   /* No llamar a tick aquí: si el runner sigue visible, tick aborta y la tabla no se actualiza. */
+}
+
+/**
+ * Call when the user LEAVES the Apex tests tool. The next time it opens, the hub shows its loading card again until the first poll
+ * resolves (and the runs of orgs that lost their session have been removed), instead of flashing rows that are about to disappear.
+ */
+export function markApexTestsHubClosed() {
+  hubFirstLoadPending = true;
 }
 
 export function stopApexTestsHubPolling() {
@@ -3364,6 +3405,16 @@ async function refreshOtherOrgQueuePanel(list, enriched) {
 
   scrollEl.querySelector('.apex-tests-other-runs-first-loading')?.remove();
 
+  // Every org this panel looked at answered "no session": there is no queue to show and a red line per org would be the only content.
+  // Hide the whole panel instead (the reconnect cue is the org bar at the top). One org answering, or failing for any other reason,
+  // keeps it visible exactly as before. It comes back on the next refresh as soon as an org has a session again.
+  const noSession = orgIdsWithoutSession(Object.fromEntries(results));
+  if (results.length > 0 && noSession.size === results.length) {
+    details.classList.add('hidden');
+    return;
+  }
+  details.classList.remove('hidden');
+
   const wantOrgs = new Set(orgIds);
   for (const sec of [...scrollEl.querySelectorAll('section[data-other-org-id]')]) {
     const id = sec.dataset.otherOrgId;
@@ -3383,6 +3434,16 @@ async function refreshOtherOrgQueuePanel(list, enriched) {
  * @param {{ reusePoll?: boolean }} [opts]
  */
 async function renderHubRunsTable(opts = {}) {
+  try {
+    return await renderHubRunsTableInner(opts);
+  } finally {
+    // do not clear while the second pass after a purge is about to run: the inner call returns it, so this is already the last exit
+    hubFirstLoadPending = false;
+    showStateCard(document.querySelector('.apex-tests-hub-runs'), null);
+  }
+}
+
+async function renderHubRunsTableInner(opts = {}) {
   const tbody = document.getElementById('apexTestsRunsTbody');
   const wrap = document.getElementById('apexTestsRunsTableWrap');
   const empty = document.getElementById('apexTestsRunsEmpty');
@@ -3391,10 +3452,16 @@ async function renderHubRunsTable(opts = {}) {
 
   ensureApexRunsMoreMenuDismiss();
   initApexTestsClearRunsButton();
+  const hubSection = document.querySelector('.apex-tests-hub-runs');
   const rawJobs = await loadAllStoredJobs();
   let list = pruneExpiredStoredJobs(rawJobs);
   await persistPrunedJobsIfNeeded(rawJobs, list);
   syncClearRunsButtonState(list.length);
+  // First pass of this opening with runs to check: show the loading card on the dotted surface instead of rows that may be about to
+  // disappear (runs of an org that is no longer authenticated are removed below).
+  if (hubFirstLoadPending && list.length && hubSection) {
+    showStateCard(hubSection, { kind: 'loading', text: t('toast.loading') });
+  }
   const pollKey = list.map((j) => `${j.orgId}:${j.jobId}`).join('|');
 
   if (errEl) {
@@ -3437,6 +3504,17 @@ async function renderHubRunsTable(opts = {}) {
     );
     pollsByOrgId = Object.fromEntries(pairs);
     lastPollResult = { key: pollKey, pollsByOrgId };
+  }
+
+  // An org with no session cannot be polled and its runs are dead weight: remove them quietly and draw what is left. Only an explicit
+  // NO_SID counts (see orgIdsWithoutSession); a network error never deletes anything. The guard stops a second pass.
+  if (!opts.afterPurge) {
+    const gone = orgIdsWithoutSession(pollsByOrgId);
+    if (gone.size && await purgeStoredJobsOfOrgs(gone)) {
+      lastPollResult = null;
+      closeAllApexRunsMoreMenus();
+      return renderHubRunsTableInner({ ...opts, afterPurge: true, reusePoll: false });
+    }
   }
 
   const pollValues = Object.values(pollsByOrgId || {});

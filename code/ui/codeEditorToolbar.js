@@ -105,6 +105,21 @@ export function formatCodeEditorTabLabel(baseName, sourceOrgId) {
 }
 
 /**
+ * The label of a document tab. The bar above the editor already shows the file with its org chip and author, so repeating the org
+ * on the tab is noise. The org is added only when it is what tells two open tabs apart: the same file name opened from two orgs.
+ * @param {string} baseName
+ * @param {string | null | undefined} sourceOrgId
+ * @param {Array<{ name?: string, bundleName?: string }>} [openTabs] every tab currently open, this one included
+ * @param {(tab: { name?: string, bundleName?: string }) => string} [nameOf]
+ */
+export function formatCodeEditorDocTabLabel(baseName, sourceOrgId, openTabs = [], nameOf = (tab) => String(tab?.name ?? tab?.bundleName ?? '')) {
+  const base = String(baseName || '');
+  if (!base) return base;
+  const sameName = (Array.isArray(openTabs) ? openTabs : []).filter((tab) => nameOf(tab) === base).length;
+  return sameName > 1 ? formatCodeEditorTabLabel(base, sourceOrgId) : base;
+}
+
+/**
  * @param {HTMLElement | null} titleEl
  * @param {string} baseTitle
  * @param {string | null | undefined} sourceOrgId

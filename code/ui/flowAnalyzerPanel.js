@@ -63,6 +63,12 @@ function reportFailure(error, phase) {
   const reason = error?.flowReadFailure ? error.message : 'UNEXPECTED_ERROR';
   // Avoid sending Flow metadata or arbitrary Salesforce responses in error messages.
   const safeError = new Error(reason);
+  // Keep the original class and stack (never the message) so a real code defect such as a
+  // TypeError is still reported; a flow read failure stays a plain Error and is dropped.
+  if (!error?.flowReadFailure && error instanceof Error) {
+    safeError.name = error.name;
+    safeError.stack = error.stack;
+  }
   void handleToolError(safeError, {
     artifact_type: 'FlowAnalyzer', phase,
     ...(error?.flowReadFailure ? { reason, ok: false } : {})
